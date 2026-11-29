@@ -228,6 +228,23 @@ export default function TeacherExams({
           </div>
         )}
       </ExamHeading>
+      {e && (e.startsAt || e.endsAt) && (
+        <div className="oe-info">
+          <Clock3 size={18} />
+          <p>
+            {e.startsAt && (
+              <>শুরু: {new Date(e.startsAt).toLocaleString("bn-BD")} · </>
+            )}
+            {e.endsAt ? (
+              <>
+                সবার পরীক্ষা শেষ: {new Date(e.endsAt).toLocaleString("bn-BD")}
+              </>
+            ) : (
+              "আপনি বন্ধ করলে ফলাফল প্রকাশ হবে।"
+            )}
+          </p>
+        </div>
+      )}
       {error && (
         <div className="oe-alert" role="alert">
           {error} <button onClick={() => void load()}>আবার লোড করুন</button>
@@ -730,6 +747,14 @@ export default function TeacherExams({
   );
 }
 
+function localScheduleValue(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+
 function ExamWizard({ catalog }: { catalog: Catalog }) {
   const [step, setStep] = useState(0),
     [setup, setSetup] = useState<ExamSetup>({
@@ -1053,6 +1078,7 @@ function ExamWizard({ catalog }: { catalog: Catalog }) {
                   সবার জন্য শুরুর সময় (ঐচ্ছিক)
                   <input
                     type="datetime-local"
+                    value={localScheduleValue(setup.startsAt)}
                     onChange={(e) =>
                       setSetup((p) => ({
                         ...p,
@@ -1067,6 +1093,7 @@ function ExamWizard({ catalog }: { catalog: Catalog }) {
                   সবার জন্য শেষের সময় (ঐচ্ছিক)
                   <input
                     type="datetime-local"
+                    value={localScheduleValue(setup.endsAt)}
                     onChange={(e) =>
                       setSetup((p) => ({
                         ...p,
@@ -1100,6 +1127,31 @@ function ExamWizard({ catalog }: { catalog: Catalog }) {
                   }
                 />
               </label>
+              <div className="oe-review-facts">
+                <h3>পরীক্ষার সারসংক্ষেপ</h3>
+                <p>
+                  {setup.category} · {setup.subjects.join(" · ")}
+                </p>
+                <p>
+                  {bn(setup.topics.length)}টি অধ্যায় · {bn(setup.count)}টি
+                  প্রশ্ন · {bn(setup.minutes)} মিনিট
+                </p>
+                <p>
+                  নেগেটিভ মার্কিং: {setup.negative ? bn(setup.negative) : "নেই"}
+                </p>
+                <p>
+                  শুরু:{" "}
+                  {setup.startsAt
+                    ? new Date(setup.startsAt).toLocaleString("bn-BD")
+                    : "প্রকাশের পর শিক্ষার্থী শুরু করতে পারবে"}
+                </p>
+                <p>
+                  শেষ:{" "}
+                  {setup.endsAt
+                    ? new Date(setup.endsAt).toLocaleString("bn-BD")
+                    : "আপনি বন্ধ করলে"}
+                </p>
+              </div>
               <h3>শিক্ষার্থীরা যেভাবে অংশ নেবে</h3>
               <ul>
                 <li>আপনার লিংক বা কোড দিয়ে নাম ও রোল লিখবে; লগইন লাগবে না।</li>

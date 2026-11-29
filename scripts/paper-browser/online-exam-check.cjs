@@ -157,6 +157,19 @@ const tools =
       await page.getByLabel("বহুনির্বাচনি প্রশ্ন (MCQ)").fill("5");
       await page.getByLabel("প্রতি শিক্ষার্থী যত মিনিট পাবে").fill("5");
       await proof(page, `wizard-settings-${width}`);
+      await page
+        .getByLabel("সবার জন্য শুরুর সময় (ঐচ্ছিক)")
+        .fill("2027-12-01T12:30");
+      await page.getByRole("button", { name: "পরের ধাপ" }).click();
+      await page
+        .getByRole("heading", { name: "পরীক্ষার সারসংক্ষেপ" })
+        .waitFor();
+      await page.getByRole("button", { name: "পেছনে", exact: true }).click();
+      assert.equal(
+        await page.getByLabel("সবার জন্য শুরুর সময় (ঐচ্ছিক)").inputValue(),
+        "2027-12-01T12:30",
+      );
+      await page.getByLabel("সবার জন্য শুরুর সময় (ঐচ্ছিক)").fill("");
       await page.getByRole("button", { name: "পরের ধাপ" }).click();
       await page.getByLabel("পরীক্ষার নাম").fill("সাপ্তাহিক গণিত মূল্যায়ন");
       await proof(page, `wizard-review-${width}`);
