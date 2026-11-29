@@ -10,6 +10,7 @@ import {
   bankMCQ,
   codeSchema,
   deadline,
+  draftExamSettings,
   examClosed,
   examSetup,
   finished,
@@ -317,7 +318,12 @@ export async function teacherExamDetail(ownerId: string, code: string) {
 export async function changeTeacherExam(
   ownerId: string,
   code: string,
-  raw: { action: string; version?: string; questionId?: string },
+  raw: {
+    action: string;
+    version?: string;
+    questionId?: string;
+    settings?: unknown;
+  },
 ) {
   return locked(code, async (tx, e) => {
     ownerCheck(e, ownerId);
@@ -332,8 +338,15 @@ export async function changeTeacherExam(
       e.closedAt = Date.now();
     } else {
       if (e.status !== "DRAFT")
-        throw new OnlineExamError("প্রকাশের পরে প্রশ্ন বদলানো যাবে না।");
-      if (raw.action === "publish") {
+        throw new OnlineExamError(
+          "প্রকাশের পরে প্রশ্ন বা সেটিংস বদলানো যাবে না।",
+        );
+      if (raw.action === "settings") {
+        const settings = draftExamSettings.parse(raw.settings);
+        if (settings.endsAt && Date.parse(settings.endsAt) <= Date.now())
+          throw new OnlineExamError("পরীক্ষা শেষের সময় ভবিষ্যতে দিন।");
+        Object.assign(e, settings);
+      } else if (raw.action === "publish") {
         if (!e.questions.length)
           throw new OnlineExamError("প্রশ্ন ছাড়া পরীক্ষা প্রকাশ করা যাবে না।");
         if (e.endsAt && Date.parse(e.endsAt) <= Date.now())
@@ -389,6 +402,59 @@ export async function changeTeacherExam(
     return { ok: true };
   });
 }
+type DeviceProfiles = { active: string; keys: string[]; registered: boolean };
+const deviceKey = (code: string, token: string) =>
+  `${prefix}device:${code}:${hash(token)}`;
+async function deviceProfiles(
+  store: Prisma.TransactionClient,
+  code: string,
+  token: string,
+): Promise<DeviceProfiles> {
+  const legacy = attemptKey(code, token);
+  if (!/^[a-f0-9]{64}$/.test(token))
+    return { active: legacy, keys: [], registered: false };
+  const row = await store.setting.findUnique({
+    where: { key: deviceKey(code, token) },
+  });
+  if (!row) return { active: legacy, keys: [legacy], registered: false };
+  const value = JSON.parse(row.value) as DeviceProfiles;
+  if (
+    !Array.isArray(value.keys) ||
+    value.keys.length > 20 ||
+    !value.keys.includes(value.active) ||
+    value.keys.some(
+      (k) =>
+        !k.startsWith(attemptPrefix(code)) ||
+        !/^[a-f0-9]{64}$/.test(k.slice(attemptPrefix(code).length)),
+    )
+  )
+    throw new Error("Invalid device registry");
+  return { ...value, registered: true };
+}
+async function deviceView(
+  store: Prisma.TransactionClient,
+  e: OnlineExam,
+  a: OnlineAttempt | null,
+  device: DeviceProfiles,
+) {
+  const profiles = await store.setting.findMany({
+    where: { key: { in: device.keys } },
+  });
+  return {
+    ...guestView(e, a),
+    profileId: device.active.slice(attemptPrefix(e.code).length),
+    profiles: profiles.map((row) => {
+      const own = parseAttempt(row.value);
+      return {
+        id: row.key.slice(attemptPrefix(e.code).length),
+        name: own.name,
+        roll: own.roll,
+        done: finished(e, own),
+        started: own.startedAt !== null,
+      };
+    }),
+  };
+}
 export async function guestExamRead(code: string, token: string) {
   codeSchema.parse(code);
   const r = await db.setting.findUnique({ where: { key: examKey(code) } });
@@ -396,11 +462,12 @@ export async function guestExamRead(code: string, token: string) {
   const e = parseExam(r.value);
   if (e.status === "DRAFT")
     throw new OnlineExamError("পরীক্ষাটি এখনো প্রকাশিত হয়নি।");
+  const device = await deviceProfiles(db, code, token);
   const a = /^[a-f0-9]{64}$/.test(token)
-    ? await db.setting.findUnique({ where: { key: attemptKey(code, token) } })
+    ? await db.setting.findUnique({ where: { key: device.active } })
     : null;
   const attempt = a ? parseAttempt(a.value) : null,
-    result = guestView(e, attempt);
+    result = await deviceView(db, e, attempt, device);
   if (result.result && attempt) {
     const rows = await db.setting.findMany({
       where: { key: { startsWith: attemptPrefix(code) } },
@@ -431,8 +498,7 @@ export async function guestExamRead(code: string, token: string) {
         (a, b) =>
           b.score - a.score || a.time - b.time || a.a.joinedAt - b.a.joinedAt,
       );
-    result.result.rank =
-      ranking.findIndex((r) => r.key === attemptKey(code, token)) + 1;
+    result.result.rank = ranking.findIndex((r) => r.key === device.active) + 1;
     result.result.participants = ranking.length;
   }
   return result;
@@ -446,12 +512,62 @@ export async function guestExamWrite(
   return locked(code, async (tx, e) => {
     if (e.status === "DRAFT")
       throw new OnlineExamError("পরীক্ষাটি এখনো প্রকাশিত হয়নি।");
-    const key = attemptKey(code, token),
+    const device = await deviceProfiles(tx, code, token);
+    if (
+      (device.registered || raw.profileId !== undefined) &&
+      raw.profileId !== device.active.slice(attemptPrefix(code).length)
+    )
+      throw new OnlineExamError(
+        "অন্য ট্যাবে শিক্ষার্থী বদলেছে। রিফ্রেশ করুন; অন্য শিক্ষার্থীর উত্তর সেভ করা হয়নি।",
+      );
+    const key = device.active,
       existing = await tx.setting.findUnique({ where: { key } });
     let a = existing ? parseAttempt(existing.value) : null;
     const now = Date.now();
+    if (raw.action === "switch" || raw.action === "resume") {
+      if (a && a.startedAt !== null && !finished(e, a, now))
+        throw new OnlineExamError(
+          "চলমান পরীক্ষা জমা দেওয়ার আগে শিক্ষার্থী বদলানো যাবে না।",
+        );
+      if (raw.action === "resume") {
+        const target =
+          typeof raw.targetProfileId === "string"
+            ? attemptPrefix(code) + raw.targetProfileId
+            : "";
+        if (!device.keys.includes(target))
+          throw new OnlineExamError("এই ব্রাউজারে ওই শিক্ষার্থীর অনুমতি নেই।");
+        const row = await tx.setting.findUnique({ where: { key: target } });
+        if (!row)
+          throw new OnlineExamError("আগের অংশগ্রহণের তথ্য পাওয়া যায়নি।");
+        device.active = target;
+        a = parseAttempt(row.value);
+      } else {
+        if (!a) return deviceView(tx, e, null, device);
+        if (examClosed(e, now))
+          throw new OnlineExamError(
+            "পরীক্ষাটি বন্ধ। নতুন শিক্ষার্থী যোগ দিতে পারবে না।",
+          );
+        if (device.keys.length >= 20)
+          throw new OnlineExamError(
+            "এই ব্রাউজারে ২০ জনের সীমা পূর্ণ হয়েছে। আগের শিক্ষার্থীর ফলাফল দেখতে পারবেন।",
+          );
+        device.active = attemptKey(code, newGuestToken());
+        device.keys.push(device.active);
+        a = null;
+      }
+      const value = JSON.stringify({
+        active: device.active,
+        keys: device.keys,
+      });
+      await tx.setting.upsert({
+        where: { key: deviceKey(code, token) },
+        create: { key: deviceKey(code, token), value },
+        update: { value },
+      });
+      return deviceView(tx, e, a, device);
+    }
     if (raw.action === "join") {
-      if (a) return guestView(e, a);
+      if (a) return deviceView(tx, e, a, device);
       if (examClosed(e, now))
         throw new OnlineExamError(
           "পরীক্ষাটি বন্ধ। নতুন করে যোগ দেওয়া যাবে না।",
@@ -480,11 +596,11 @@ export async function guestExamWrite(
       };
       await tx.setting.create({ data: { key: rollKey, value: key } });
       await tx.setting.create({ data: { key, value: JSON.stringify(a) } });
-      return guestView(e, a);
+      return deviceView(tx, e, a, device);
     }
     if (!a) throw new OnlineExamError("প্রথমে নাম ও রোল দিয়ে যোগ দিন।");
     if (raw.action === "start") {
-      if (a.startedAt !== null) return guestView(e, a);
+      if (a.startedAt !== null) return deviceView(tx, e, a, device);
       if (examClosed(e, now)) throw new OnlineExamError("পরীক্ষাটি বন্ধ।");
       if (e.startsAt && now < Date.parse(e.startsAt))
         throw new OnlineExamError("নির্ধারিত সময়ে পরীক্ষা শুরু হবে।");
@@ -493,7 +609,7 @@ export async function guestExamWrite(
       if (a.startedAt === null)
         throw new OnlineExamError("প্রথমে পরীক্ষা শুরু করুন।");
       // Late requests may finalize SAVED answers, never add/change expired answers.
-      if (finished(e, a, now)) return guestView(e, a);
+      if (finished(e, a, now)) return deviceView(tx, e, a, device);
       const responses = validateResponses(raw, e.questions.length);
       if (responses.revision !== a.revision)
         throw new OnlineExamError(
@@ -509,7 +625,7 @@ export async function guestExamWrite(
       where: { key },
       data: { value: JSON.stringify(a) },
     });
-    return guestView(e, a);
+    return deviceView(tx, e, a, device);
   });
 }
 /** Fixed-key persistent per-IP join budget. Not a substitute for platform WAF. */

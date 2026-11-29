@@ -1784,3 +1784,33 @@ body:has(.oe-student) .qm-site-footer {
 .oe-review-facts p + p {
   margin-top: 6px;
 }
+
+.oe-device-profiles {
+  padding: 22px;
+  margin-bottom: 22px;
+}
+.oe-device-profiles p {
+  font-size: 15px;
+  color: var(--oe-muted);
+  margin: 9px 0 16px;
+}
+.oe-switch-student {
+  margin-left: 10px;
+  margin-top: 12px;
+}
+.oe-dialog form > h2 {
+  margin-bottom: 10px;
+}
+.oe-dialog form > p {
+  color: var(--oe-muted);
+  margin-bottom: 18px;
+}
+@media (max-width: 700px) {
+  .oe-switch-student {
+    display: flex;
+    margin: 15px auto 0;
+  }
+  .oe-device-profiles {
+    padding: 18px;
+  }
+}

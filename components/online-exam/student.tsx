@@ -31,6 +31,7 @@ export default function StudentExam({ code }: { code: string }) {
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
+    [profileMismatch, setProfileMismatch] = useState(false),
     [index, setIndex] = useState(0),
     [now, setNow] = useState(Date.now()),
     [offset, setOffset] = useState(0),
@@ -48,6 +49,7 @@ export default function StudentExam({ code }: { code: string }) {
       savedSequence: 0,
     }),
     inflight = useRef(false),
+    actionPending = useRef(false),
     initialized = useRef(false),
     viewRef = useRef<GuestView | null>(null);
   const endpoint = `?mode=guest&code=${code}`;
@@ -55,6 +57,24 @@ export default function StudentExam({ code }: { code: string }) {
     viewRef.current = v;
     setView(v);
     setOffset(v.serverNow - Date.now());
+    if (initial) {
+      setIndex(0);
+      setGrid(false);
+      setSaved("");
+    }
+    if (initial && !v.attempt) {
+      state.current = {
+        answers: {},
+        flags: [],
+        leaves: 0,
+        revision: 0,
+        sequence: 0,
+        savedSequence: 0,
+      };
+      setAnswers({});
+      setFlags([]);
+      initialized.current = false;
+    }
     if (initial && v.attempt) {
       const a = v.attempt;
       state.current = {
@@ -72,8 +92,16 @@ export default function StudentExam({ code }: { code: string }) {
   }
   const load = useCallback(async () => {
     setError("");
+    const before = viewRef.current;
     try {
       const v = await examAPI<GuestView>(endpoint);
+      // Ignore an older GET that overlapped an intentional profile action/save.
+      if (actionPending.current || viewRef.current !== before) return;
+      if (viewRef.current && viewRef.current.profileId !== v.profileId) {
+        setProfileMismatch(true);
+        viewRef.current = null;
+        return;
+      }
       accept(v, !initialized.current);
       if (!v.attempt) initialized.current = false;
     } catch (e) {
@@ -89,13 +117,19 @@ export default function StudentExam({ code }: { code: string }) {
     const t = setInterval(() => setNow(Date.now() + offset), 1000);
     return () => clearInterval(t);
   }, [offset]);
-  const active = !!view?.attempt?.startedAt && !view.attempt.done,
+  const active =
+      !profileMismatch && !!view?.attempt?.startedAt && !view.attempt.done,
     remaining = Math.min(
       (view?.exam.minutes ?? 180) * 60,
       Math.max(0, Math.ceil(((view?.attempt?.deadline ?? now) - now) / 1000)),
     );
-  async function action(action: string, identity?: unknown) {
-    if (busy) return;
+  async function action(
+    action: string,
+    identity?: unknown,
+    targetProfileId?: string,
+  ) {
+    if (busy || inflight.current || actionPending.current) return;
+    actionPending.current = true;
     setBusy(true);
     setError("");
     try {
@@ -104,11 +138,14 @@ export default function StudentExam({ code }: { code: string }) {
         code,
         action,
         identity,
+        profileId: viewRef.current?.profileId,
+        targetProfileId,
       });
       accept(v, true);
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      actionPending.current = false;
       setBusy(false);
     }
   }
@@ -134,6 +171,7 @@ export default function StudentExam({ code }: { code: string }) {
         const v = await examAPI<GuestView>("", {
           mode: "guest",
           code,
+          profileId: current.profileId,
           action: submit ? "submit" : "save",
           revision: snapshot.revision,
           answers: snapshot.answers,
@@ -204,11 +242,18 @@ export default function StudentExam({ code }: { code: string }) {
     };
   }, [active, persist]);
   useEffect(() => {
-    if (!view?.attempt) return;
+    if (!view?.attempt || profileMismatch) return;
     const t = setInterval(async () => {
-      if (document.hidden || inflight.current) return;
+      if (document.hidden || inflight.current || actionPending.current) return;
+      const before = viewRef.current;
       try {
         const v = await examAPI<GuestView>(endpoint);
+        if (actionPending.current || viewRef.current !== before) return;
+        if (viewRef.current && v.profileId !== viewRef.current.profileId) {
+          setProfileMismatch(true);
+          viewRef.current = null;
+          return;
+        }
         if (v.attempt?.done || v.exam.status === "CLOSED") accept(v);
         else {
           setOffset(v.serverNow - Date.now());
@@ -232,7 +277,7 @@ export default function StudentExam({ code }: { code: string }) {
       }
     }, 15000);
     return () => clearInterval(t);
-  }, [endpoint, !!view?.attempt]);
+  }, [endpoint, !!view?.attempt, profileMismatch]);
   const e = view?.exam,
     a = view?.attempt,
     q = view?.questions[index],
@@ -255,6 +300,41 @@ export default function StudentExam({ code }: { code: string }) {
     state.current.sequence++;
     setFlags(next);
   }
+  if (profileMismatch)
+    return (
+      <main className="oe-root oe-student">
+        <ExamHeading
+          title="এই ট্যাবের শিক্ষার্থী বদলেছে"
+          subtitle="অন্য ট্যাবে এই ফোনের সক্রিয় শিক্ষার্থী পরিবর্তন করা হয়েছে। আগের শিক্ষার্থীর উত্তর অন্য কারও খাতায় সেভ করা হয়নি।"
+        />
+        <button className="oe-btn oe-primary" onClick={() => location.reload()}>
+          রিফ্রেশ করে বর্তমান শিক্ষার্থী দেখুন
+        </button>
+      </main>
+    );
+  const profiles = view?.profiles ?? [];
+  const profilePicker =
+    !active && profiles.some((p) => p.id !== view?.profileId) ? (
+      <section className="oe-panel oe-device-profiles oe-no-print">
+        <h3>এই ডিভাইসের পরীক্ষার্থী</h3>
+        <p>
+          এই ব্রাউজার ব্যবহারকারীরা এখানে সংরক্ষিত নাম–রোল ও ফলাফল দেখতে পারবে।
+          একসঙ্গে এক শিক্ষার্থী পরীক্ষা দেবে।
+        </p>
+        <div className="oe-chips">
+          {profiles.map((p) => (
+            <button
+              key={p.id}
+              disabled={busy || p.id === view?.profileId}
+              onClick={() => void action("resume", undefined, p.id)}
+            >
+              {p.name} · রোল: {p.roll}
+              {p.id === view?.profileId ? " · নির্বাচিত" : ""}
+            </button>
+          ))}
+        </div>
+      </section>
+    ) : null;
   return (
     <main className={`oe-root oe-student ${active ? "oe-taking" : ""}`}>
       {!active && (
@@ -268,6 +348,7 @@ export default function StudentExam({ code }: { code: string }) {
           }
         />
       )}
+      {profilePicker}
       {error && (
         <div className="oe-alert" role="alert">
           {error}
@@ -349,7 +430,11 @@ export default function StudentExam({ code }: { code: string }) {
                     <Users size={16} /> শিক্ষার্থীর পরিচয়
                   </span>
                   <h2>কে পরীক্ষা দিচ্ছে?</h2>
-                  <p>এই তথ্য শুধু আপনার শিক্ষক দেখবেন। ফোন ও ইমেইল ঐচ্ছিক।</p>
+                  <p>
+                    এই তথ্য পরীক্ষার শিক্ষক দেখবেন। একই ডিভাইস ভাগ করে ব্যবহার
+                    করলে আগের শিক্ষার্থীর নাম–রোল ও ফলাফলও দেখা যেতে পারে। ফোন ও
+                    ইমেইল ঐচ্ছিক।
+                  </p>
                   <label>
                     তোমার নাম
                     <input
@@ -522,6 +607,15 @@ export default function StudentExam({ code }: { code: string }) {
                   >
                     <RefreshCw size={16} /> অবস্থা দেখুন
                   </button>
+                  {e.status !== "CLOSED" && (
+                    <button
+                      className="oe-btn oe-primary oe-no-print oe-switch-student"
+                      disabled={busy}
+                      onClick={() => void action("switch")}
+                    >
+                      <Users size={16} /> এই ফোনে অন্য শিক্ষার্থী
+                    </button>
+                  )}
                 </div>
                 {view.result && view.review && (
                   <section className="oe-question-list">

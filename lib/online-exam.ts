@@ -19,6 +19,23 @@ export const examSetup = z
       !s.startsAt || !s.endsAt || Date.parse(s.endsAt) > Date.parse(s.startsAt),
     "শেষের সময় শুরুর পরে হতে হবে।",
   );
+/** Only these fields may change on an owned draft. Published attempts stay immutable. */
+export const draftExamSettings = z
+  .object({
+    title: z.string().trim().min(3).max(120),
+    minutes: z.number().int().min(1).max(180),
+    negative: z.union([z.literal(0), z.literal(0.25), z.literal(0.5)]),
+    startsAt: z.string().datetime().nullable(),
+    endsAt: z.string().datetime().nullable(),
+  })
+  .strict()
+  .refine(
+    (s) =>
+      !s.startsAt || !s.endsAt || Date.parse(s.endsAt) > Date.parse(s.startsAt),
+    "শেষের সময় শুরুর পরে হতে হবে।",
+  );
+export type DraftExamSettings = z.infer<typeof draftExamSettings>;
+
 export type ExamSetup = z.infer<typeof examSetup>;
 export type OnlineQuestion = {
   id: string;

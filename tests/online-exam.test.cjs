@@ -599,3 +599,355 @@ test("multi-subject selection guarantees at least one compatible question from e
     /ইতিহাস/,
   );
 });
+
+const settingsInput = {
+  title: "সম্পাদিত পরীক্ষা",
+  minutes: 30,
+  negative: 0.5,
+  startsAt: null,
+  endsAt: null,
+};
+test("owned draft settings edit keeps original question snapshots and scope", async () => {
+  const e = await s.createTeacherExam("teacher-one", setup);
+  await s.changeTeacherExam("teacher-one", e.code, {
+    action: "settings",
+    version: e.version,
+    settings: settingsInput,
+  });
+  const next = (await s.teacherExamDetail("teacher-one", e.code)).exam;
+  assert.equal(next.title, settingsInput.title);
+  assert.equal(next.minutes, 30);
+  assert.equal(next.negative, 0.5);
+  assert.notEqual(next.version, e.version);
+  assert.deepEqual(next.questions, e.questions);
+  assert.deepEqual(next.topics, e.topics);
+});
+test("draft settings cannot change owner, questions, count or violate schedule/bounds", async () => {
+  const e = await s.createTeacherExam("teacher-one", setup);
+  for (const extra of [
+    { ownerId: "attacker" },
+    { questions: [] },
+    { count: 1 },
+    { minutes: 0 },
+    { negative: 1 },
+    { startsAt: "2027-02-02T00:00:00Z", endsAt: "2027-02-01T00:00:00Z" },
+    { endsAt: "2020-01-01T00:00:00Z" },
+  ])
+    await assert.rejects(() =>
+      s.changeTeacherExam("teacher-one", e.code, {
+        action: "settings",
+        version: e.version,
+        settings: { ...settingsInput, ...extra },
+      }),
+    );
+  assert.deepEqual((await s.teacherExamDetail("teacher-one", e.code)).exam, e);
+});
+test("settings require ownership/current version and stay locked after publish", async () => {
+  const e = await s.createTeacherExam("teacher-one", setup);
+  for (const [owner, version] of [
+    ["other", e.version],
+    ["teacher-one", "stale"],
+  ])
+    await assert.rejects(() =>
+      s.changeTeacherExam(owner, e.code, {
+        action: "settings",
+        version,
+        settings: settingsInput,
+      }),
+    );
+  await s.changeTeacherExam("teacher-one", e.code, {
+    action: "publish",
+    version: e.version,
+  });
+  const current = (await s.teacherExamDetail("teacher-one", e.code)).exam;
+  await assert.rejects(
+    () =>
+      s.changeTeacherExam("teacher-one", e.code, {
+        action: "settings",
+        version: current.version,
+        settings: settingsInput,
+      }),
+    /প্রকাশের পরে/,
+  );
+});
+async function submitOwn(e, token, profileId, answers = { 0: 0 }) {
+  return s.guestExamWrite(e.code, token, {
+    action: "submit",
+    profileId,
+    revision: 0,
+    answers,
+    flags: [],
+  });
+}
+test("shared phone switches student without losing original saved result and resumes it later", async () => {
+  const e = await open(),
+    { token, view } = await start(e, "12");
+  await submitOwn(e, token, view.profileId);
+  const blank = await s.guestExamWrite(e.code, token, {
+    action: "switch",
+    profileId: view.profileId,
+  });
+  assert.equal(blank.attempt, null);
+  assert.notEqual(blank.profileId, view.profileId);
+  assert.equal(blank.profiles[0].roll, "12");
+  let second = await s.guestExamWrite(e.code, token, {
+    action: "join",
+    profileId: blank.profileId,
+    identity: { name: "দ্বিতীয় শিক্ষার্থী", roll: "13" },
+  });
+  assert.equal(second.attempt.roll, "13");
+  await s.guestExamWrite(e.code, token, {
+    action: "start",
+    profileId: blank.profileId,
+  });
+  await submitOwn(e, token, blank.profileId, { 1: 1 });
+  await s.changeTeacherExam("teacher-one", e.code, {
+    action: "close",
+    version: e.version,
+  });
+  const resumed = await s.guestExamWrite(e.code, token, {
+    action: "resume",
+    profileId: blank.profileId,
+    targetProfileId: view.profileId,
+  });
+  assert.equal(resumed.attempt.roll, "12");
+  assert.equal(resumed.result.score, 1);
+  const read = await s.guestExamRead(e.code, token);
+  assert.equal(read.profileId, view.profileId);
+  assert.equal(read.result.participants, 2);
+  assert.equal(read.result.rank, 1);
+  assert.equal(read.profiles.length, 2);
+});
+test("active student cannot switch or resume to bypass running timer", async () => {
+  const e = await open(),
+    { token, view } = await start(e);
+  for (const action of ["switch", "resume"])
+    await assert.rejects(
+      () =>
+        s.guestExamWrite(e.code, token, {
+          action,
+          profileId: view.profileId,
+          targetProfileId: view.profileId,
+        }),
+      /চলমান/,
+    );
+  assert.equal(
+    (await s.guestExamRead(e.code, token)).attempt.startedAt,
+    view.attempt.startedAt,
+  );
+});
+test("stale or legacy tab cannot write into a newly selected student even at revision zero", async () => {
+  const e = await open(),
+    { token, view } = await start(e);
+  await submitOwn(e, token, view.profileId);
+  const blank = await s.guestExamWrite(e.code, token, {
+    action: "switch",
+    profileId: view.profileId,
+  });
+  await s.guestExamWrite(e.code, token, {
+    action: "join",
+    profileId: blank.profileId,
+    identity: { name: "অন্য শিক্ষার্থী", roll: "99" },
+  });
+  await s.guestExamWrite(e.code, token, {
+    action: "start",
+    profileId: blank.profileId,
+  });
+  for (const profileId of [view.profileId, undefined])
+    await assert.rejects(
+      () =>
+        s.guestExamWrite(e.code, token, {
+          action: "save",
+          profileId,
+          revision: 0,
+          answers: { 0: 3 },
+          flags: [],
+        }),
+      /অন্য ট্যাবে/,
+    );
+  assert.deepEqual((await s.guestExamRead(e.code, token)).attempt.answers, {});
+});
+test("device history is isolated from every other browser and forged target IDs", async () => {
+  const e = await open(),
+    { token, view } = await start(e);
+  await submitOwn(e, token, view.profileId);
+  const blank = await s.guestExamWrite(e.code, token, {
+    action: "switch",
+    profileId: view.profileId,
+  });
+  const other = s.newGuestToken(),
+    outside = await s.guestExamRead(e.code, other);
+  assert.deepEqual(outside.profiles, []);
+  await assert.rejects(
+    () =>
+      s.guestExamWrite(e.code, other, {
+        action: "resume",
+        targetProfileId: view.profileId,
+      }),
+    /অনুমতি নেই/,
+  );
+  await assert.rejects(
+    () =>
+      s.guestExamWrite(e.code, token, {
+        action: "resume",
+        profileId: blank.profileId,
+        targetProfileId: "a".repeat(64),
+      }),
+    /অনুমতি নেই/,
+  );
+  assert.ok(
+    blank.profiles.every(
+      (p) => !("phone" in p) && !("email" in p) && !("answers" in p),
+    ),
+  );
+});
+test("closed exams allow authorized history but never a new participant switch", async () => {
+  const e = await open(),
+    { token, view } = await start(e);
+  await submitOwn(e, token, view.profileId);
+  await s.changeTeacherExam("teacher-one", e.code, {
+    action: "close",
+    version: e.version,
+  });
+  await assert.rejects(
+    () =>
+      s.guestExamWrite(e.code, token, {
+        action: "switch",
+        profileId: view.profileId,
+      }),
+    /বন্ধ/,
+  );
+  const v = await s.guestExamWrite(e.code, token, {
+    action: "resume",
+    profileId: view.profileId,
+    targetProfileId: view.profileId,
+  });
+  assert.equal(v.result.score, 1);
+});
+test("concurrent student switches create exactly one new slot", async () => {
+  const e = await open(),
+    { token, view } = await start(e);
+  await submitOwn(e, token, view.profileId);
+  const results = await Promise.allSettled(
+    [1, 2].map(() =>
+      s.guestExamWrite(e.code, token, {
+        action: "switch",
+        profileId: view.profileId,
+      }),
+    ),
+  );
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  const key = [...settings.keys()].find((k) => k.startsWith("oe:v1:device:"));
+  assert.equal(JSON.parse(settings.get(key)).keys.length, 2);
+});
+test("device registry contains hashes only and bounds participant slots", async () => {
+  const e = await open(),
+    { token, view } = await start(e);
+  await submitOwn(e, token, view.profileId);
+  const blank = await s.guestExamWrite(e.code, token, {
+    action: "switch",
+    profileId: view.profileId,
+  });
+  const key = [...settings.keys()].find((k) => k.startsWith("oe:v1:device:"));
+  assert.ok(!settings.get(key).includes(token));
+  const resumed = await s.guestExamWrite(e.code, token, {
+    action: "resume",
+    profileId: blank.profileId,
+    targetProfileId: view.profileId,
+  });
+  const registry = JSON.parse(settings.get(key));
+  while (registry.keys.length < 20)
+    registry.keys.push(
+      `oe:v1:attempt:${e.code}:` +
+        String(registry.keys.length).padStart(64, "0"),
+    );
+  settings.set(key, JSON.stringify(registry));
+  await assert.rejects(
+    () =>
+      s.guestExamWrite(e.code, token, {
+        action: "switch",
+        profileId: resumed.profileId,
+      }),
+    /২০ জনের/,
+  );
+});
+test("old single-student cookie remains compatible without a device migration", async () => {
+  const e = await open(),
+    { token, view } = await start(e);
+  await s.guestExamWrite(e.code, token, {
+    action: "save",
+    revision: 0,
+    answers: { 0: 0 },
+    flags: [],
+  });
+  const next = await s.guestExamRead(e.code, token);
+  assert.equal(next.profileId, view.profileId);
+  assert.equal(next.attempt.answers[0], 0);
+  assert.equal(
+    [...settings.keys()].some((k) => k.startsWith("oe:v1:device:")),
+    false,
+  );
+});
+test("login returns existing authorized teacher/admin to exam, preserving every other role default", async () => {
+  const fs = require("node:fs"),
+    ts = require("typescript"),
+    Module = require("node:module");
+  let state;
+  const m = new Module("exam-login", module);
+  m.paths = module.paths;
+  m.require = (id) =>
+    id === "@/auth"
+      ? { auth: async () => ({ user: { id: "verified" } }) }
+      : id === "@/lib/account-onboarding"
+        ? { accountChoiceState: async () => state }
+        : id === "next/navigation"
+          ? {
+              redirect: (target) => {
+                throw new Error(target);
+              },
+            }
+          : require(id);
+  m._compile(
+    ts.transpileModule(fs.readFileSync("app/auth/landing/page.tsx", "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    }).outputText,
+    "exam-login.js",
+  );
+  for (const role of ["TEACHER", "ADMIN"]) {
+    state = { role, identity: "TEACHER", needsChoice: false };
+    await assert.rejects(
+      () =>
+        m.exports.default({
+          searchParams: Promise.resolve({ next: "/online-exams/new" }),
+        }),
+      { message: "/online-exams/new" },
+    );
+  }
+  state = { role: "STUDENT", identity: "STUDENT", needsChoice: false };
+  await assert.rejects(
+    () =>
+      m.exports.default({
+        searchParams: Promise.resolve({ next: "/online-exams/new" }),
+      }),
+    { message: "/model-test" },
+  );
+  state = { role: "STUDENT", identity: "PENDING", needsChoice: true };
+  await assert.rejects(
+    () =>
+      m.exports.default({
+        searchParams: Promise.resolve({ next: "/online-exams" }),
+      }),
+    { message: "/auth/onboarding" },
+  );
+  state = { role: "TEACHER", identity: "TEACHER", needsChoice: false };
+  await assert.rejects(
+    () =>
+      m.exports.default({
+        searchParams: Promise.resolve({ next: "https://evil.test" }),
+      }),
+    { message: "/dashboard" },
+  );
+});

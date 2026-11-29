@@ -182,6 +182,37 @@ const tools =
         .waitFor();
       const code = page.url().split("/").pop();
       await proof(page, `teacher-draft-${width}`);
+      await page
+        .getByRole("button", { name: "সময় ও নিয়ম", exact: true })
+        .click();
+      await page
+        .getByRole("dialog")
+        .getByLabel("প্রতি শিক্ষার্থীর সময় (মিনিট)")
+        .fill("6");
+      await proof(page, `draft-settings-edit-${width}`);
+      await page.getByRole("button", { name: "সেটিংস সেভ করুন" }).click();
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      await page
+        .getByRole("button", { name: "সময় ও নিয়ম", exact: true })
+        .click();
+      assert.equal(
+        await page
+          .getByRole("dialog")
+          .getByLabel("প্রতি শিক্ষার্থীর সময় (মিনিট)")
+          .inputValue(),
+        "6",
+      );
+      await page
+        .getByRole("dialog")
+        .getByLabel("প্রতি শিক্ষার্থীর সময় (মিনিট)")
+        .fill("99");
+      await page
+        .getByRole("button", { name: "বাতিল করুন", exact: true })
+        .click();
+      await page.reload();
+      await page
+        .getByRole("heading", { name: "প্রশ্নপত্রের প্রিভিউ" })
+        .waitFor();
       const old = await page.locator(".oe-question-stem").first().innerText();
       await page.getByRole("button", { name: "বদলান" }).first().click();
       await page.waitForFunction(
@@ -264,8 +295,77 @@ const tools =
         .waitFor();
       await proof(student, `student-waiting-${width}`);
       assert.equal(await student.locator(".oe-score").count(), 0);
+      const stale = await studentCtx.newPage();
+      await stale.goto(`${base}/join/${code}`);
+      await stale.getByRole("button", { name: "অবস্থা দেখুন" }).waitFor();
+      // An older successful GET must not undo an intentional same-tab switch.
+      let releaseRead, markRead;
+      const holdRead = new Promise((r) => (releaseRead = r)),
+        readCaptured = new Promise((r) => (markRead = r));
+      await student.route(
+        "**/api/online-exams?mode=guest*",
+        async (r) => {
+          const response = await r.fetch();
+          markRead();
+          await holdRead;
+          await r.fulfill({ response });
+        },
+        { times: 1 },
+      );
+      await student.getByRole("button", { name: "অবস্থা দেখুন" }).click();
+      await readCaptured;
+      await student
+        .getByRole("button", { name: "এই ফোনে অন্য শিক্ষার্থী", exact: true })
+        .click();
+      await student
+        .getByRole("heading", { name: "কে পরীক্ষা দিচ্ছে?" })
+        .waitFor();
+      const oldReadDone = student.waitForResponse(
+        (r) => r.request().method() === "GET" && r.url().includes("mode=guest"),
+      );
+      releaseRead();
+      await oldReadDone;
+      await student.waitForTimeout(150);
+      assert.equal(
+        await student
+          .getByRole("heading", { name: "এই ট্যাবের শিক্ষার্থী বদলেছে" })
+          .count(),
+        0,
+      );
+      await proof(student, `shared-phone-entry-${width}`);
+      await stale.getByRole("button", { name: "অবস্থা দেখুন" }).click();
+      await stale
+        .getByRole("heading", { name: "এই ট্যাবের শিক্ষার্থী বদলেছে" })
+        .waitFor();
+      await proof(stale, `shared-phone-stale-tab-${width}`);
+      await stale.close();
+      await student.locator("input[name=name]").fill("করিম উদ্দিন");
+      await student.locator("input[name=roll]").fill("১৩");
+      await student.getByRole("button", { name: "পরের ধাপ" }).click();
+      await student.getByRole("button", { name: "পরীক্ষা শুরু করুন" }).click();
+      await student.getByRole("radiogroup").waitFor();
+      assert.equal(
+        await student.getByRole("radio", { checked: true }).count(),
+        0,
+      );
+      await student.getByRole("radio").nth(2).click();
+      await student.getByText("সব উত্তর সেভ হয়েছে", { exact: true }).waitFor();
+      await student
+        .getByRole("button", { name: "জমা দিন", exact: true })
+        .click();
+      await student
+        .getByRole("button", { name: "জমা দাও", exact: true })
+        .click();
+      await student
+        .getByRole("heading", { name: "তোমার পরীক্ষা জমা হয়েছে" })
+        .waitFor();
+      await student.getByRole("button", { name: /রাহিম উদ্দিন.*12/ }).click();
+      await student
+        .getByText("রাহিম উদ্দিন · রোল: 12", { exact: true })
+        .waitFor();
+      await proof(student, `shared-phone-resume-${width}`);
       await page.reload();
-      await page.locator(".oe-table tbody tr").waitFor();
+      await page.locator(".oe-table tbody tr").first().waitFor();
       await proof(page, `teacher-results-open-${width}`);
       await page.getByRole("button", { name: "পরীক্ষা বন্ধ করুন" }).click();
       await page.getByRole("button", { name: "নিশ্চিত করুন" }).click();
@@ -276,6 +376,7 @@ const tools =
       await proof(page, `teacher-results-closed-${width}`);
       await page
         .getByRole("button", { name: "খাতা দেখুন", exact: true })
+        .first()
         .click();
       await page.locator(".oe-participant-review").waitFor();
       await proof(page, `teacher-answer-sheet-${width}`);
@@ -313,7 +414,7 @@ const tools =
       await proof(page, `dashboard-populated-${width}`);
       results.push({
         width,
-        flow: "create/exchange/remove/publish/QR/guest-join/start/save/reload/flag/submit/hidden-result/close/result/rank/report",
+        flow: "create/edit-settings/cancel/exchange/remove/publish/QR/guest-join/start/save/reload/flag/submit/shared-phone/new-student/old-result/stale-tab-guard/hidden-result/close/result/rank/report",
         passed: true,
       });
       await studentCtx.close();

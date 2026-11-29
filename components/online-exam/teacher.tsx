@@ -38,7 +38,7 @@ import {
   type TeacherDetail,
   type TeacherList,
 } from "./shared";
-import type { ExamSetup } from "@/lib/online-exam";
+import type { DraftExamSettings, ExamSetup } from "@/lib/online-exam";
 
 export default function TeacherExams({
   code,
@@ -59,6 +59,7 @@ export default function TeacherExams({
     [qr, setQr] = useState(""),
     [confirm, setConfirm] = useState<"publish" | "close" | null>(null),
     [showKeys, setShowKeys] = useState(false),
+    [editing, setEditing] = useState(false),
     [selectedRoll, setSelectedRoll] = useState<string | null>(null);
   const load = useCallback(async () => {
     setError("");
@@ -95,7 +96,11 @@ export default function TeacherExams({
     }, 20000);
     return () => clearInterval(timer);
   }, [code, detail?.exam.status, busy, load]);
-  async function change(action: string, questionId?: string) {
+  async function change(
+    action: string,
+    questionId?: string,
+    settings?: DraftExamSettings,
+  ) {
     if (!detail || busy) return;
     setBusy(true);
     setError("");
@@ -104,16 +109,20 @@ export default function TeacherExams({
         action,
         code,
         questionId,
+        settings,
         version: detail.exam.version,
       });
       setConfirm(null);
+      setEditing(false);
       await load();
       setNotice(
         action === "publish"
           ? "পরীক্ষা প্রকাশিত হয়েছে। এখন লিংক শেয়ার করতে পারবেন।"
           : action === "close"
             ? "পরীক্ষা বন্ধ হয়েছে। শিক্ষার্থীরা এখন ফলাফল দেখতে পারবে।"
-            : "প্রশ্নপত্র সংরক্ষিত হয়েছে।",
+            : action === "settings"
+              ? "পরীক্ষার নাম, সময় ও নিয়ম সংরক্ষিত হয়েছে।"
+              : "প্রশ্নপত্র সংরক্ষিত হয়েছে।",
       );
     } catch (e) {
       setError((e as Error).message);
@@ -207,6 +216,18 @@ export default function TeacherExams({
             >
               <RefreshCw size={16} /> রিফ্রেশ
             </button>
+            {e.status === "DRAFT" && (
+              <button
+                className="oe-btn"
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setEditing(true);
+                }}
+              >
+                <Clock3 size={17} /> সময় ও নিয়ম
+              </button>
+            )}
             {e.status === "DRAFT" && (
               <button
                 className="oe-btn oe-primary"
@@ -702,6 +723,15 @@ export default function TeacherExams({
           </>
         )
       )}
+      {editing && e && (
+        <DraftSettingsEditor
+          initial={e}
+          busy={busy}
+          error={error}
+          onClose={() => setEditing(false)}
+          onSave={(settings) => change("settings", undefined, settings)}
+        />
+      )}
       {confirm && (
         <ExamDialog
           titleId="oe-confirm-title"
@@ -709,6 +739,11 @@ export default function TeacherExams({
           disabled={busy}
         >
           <LockKeyhole size={30} />
+          {error && (
+            <div className="oe-alert" role="alert">
+              {error}
+            </div>
+          )}
           <h2 id="oe-confirm-title">
             {confirm === "publish"
               ? "পরীক্ষা প্রকাশ করবেন?"
@@ -744,6 +779,144 @@ export default function TeacherExams({
         </ExamDialog>
       )}
     </main>
+  );
+}
+
+function DraftSettingsEditor({
+  initial,
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  initial: DraftExamSettings;
+  busy: boolean;
+  error: string;
+  onClose: () => void;
+  onSave: (settings: DraftExamSettings) => Promise<void>;
+}) {
+  const [value, setValue] = useState<DraftExamSettings>({
+    title: initial.title,
+    minutes: initial.minutes,
+    negative: initial.negative,
+    startsAt: initial.startsAt,
+    endsAt: initial.endsAt,
+  });
+  return (
+    <ExamDialog
+      titleId="oe-edit-settings-title"
+      onClose={onClose}
+      disabled={busy}
+    >
+      <form
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          void onSave(value);
+        }}
+      >
+        <h2 id="oe-edit-settings-title">পরীক্ষার সময় ও নিয়ম</h2>
+        <p>
+          শুধু খসড়ায় পরিবর্তন করা যাবে। বাছাই করা প্রশ্নগুলো অপরিবর্তিত থাকবে।
+        </p>
+        {error && (
+          <div className="oe-alert" role="alert">
+            {error}
+          </div>
+        )}
+        <label>
+          পরীক্ষার নাম
+          <input
+            autoFocus
+            value={value.title}
+            required
+            minLength={3}
+            maxLength={120}
+            onChange={(ev) =>
+              setValue((p) => ({ ...p, title: ev.target.value }))
+            }
+          />
+        </label>
+        <label>
+          প্রতি শিক্ষার্থীর সময় (মিনিট)
+          <input
+            type="number"
+            min={1}
+            max={180}
+            required
+            value={value.minutes}
+            onChange={(ev) =>
+              setValue((p) => ({ ...p, minutes: Number(ev.target.value) }))
+            }
+          />
+        </label>
+        <label>
+          ভুল উত্তরের জন্য নম্বর কাটা
+          <select
+            value={value.negative}
+            onChange={(ev) =>
+              setValue((p) => ({
+                ...p,
+                negative: Number(
+                  ev.target.value,
+                ) as DraftExamSettings["negative"],
+              }))
+            }
+          >
+            <option value={0}>নেই</option>
+            <option value={0.25}>০.২৫ নম্বর</option>
+            <option value={0.5}>০.৫ নম্বর</option>
+          </select>
+        </label>
+        <label>
+          সবার জন্য শুরুর সময় (ঐচ্ছিক)
+          <input
+            type="datetime-local"
+            value={localScheduleValue(value.startsAt)}
+            onChange={(ev) =>
+              setValue((p) => ({
+                ...p,
+                startsAt: ev.target.value
+                  ? new Date(ev.target.value).toISOString()
+                  : null,
+              }))
+            }
+          />
+        </label>
+        <label>
+          সবার জন্য শেষের সময় (ঐচ্ছিক)
+          <input
+            type="datetime-local"
+            value={localScheduleValue(value.endsAt)}
+            onChange={(ev) =>
+              setValue((p) => ({
+                ...p,
+                endsAt: ev.target.value
+                  ? new Date(ev.target.value).toISOString()
+                  : null,
+              }))
+            }
+          />
+        </label>
+        <div className="oe-actions">
+          <button
+            type="button"
+            className="oe-btn"
+            disabled={busy}
+            onClick={onClose}
+          >
+            বাতিল করুন
+          </button>
+          <button className="oe-btn oe-primary" disabled={busy}>
+            {busy ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <Check size={16} />
+            )}{" "}
+            সেটিংস সেভ করুন
+          </button>
+        </div>
+      </form>
+    </ExamDialog>
   );
 }
 
