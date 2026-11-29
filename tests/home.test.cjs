@@ -69,10 +69,10 @@ test("failed statistics show unavailable message rather than a fake zero total",
   assert.match(html, /লোড করা যায়নি/);
   assert.doesNotMatch(html, /মোট প্রশ্ন/);
 });
-test("homepage is class/book marketplace, not legacy creation/package sections", () => {
+test("homepage is PDF-library first, not legacy creation/package sections", () => {
   const page = fs.readFileSync("app/page.tsx", "utf8");
-  assert.match(page, /marketSubjects\(grade\)/);
-  assert.match(page, /marketCatalogPage/);
+  assert.match(page, /PdfLibraryHome/);
+  assert.match(page, /readyLibrary\(\)/);
   assert.doesNotMatch(
     page,
     /HomeStarter|HomeStats|PaperAnimation|pkg.price|CreationPaths/,
@@ -121,6 +121,6 @@ test("subject whitespace uses exact existing DB value, not zero-count curriculum
 });
 test("new homepage uses only approved public catalog and does not query private pending bank", () => {
   const page = fs.readFileSync("app/page.tsx", "utf8");
-  assert.match(page, /marketCatalogPage/);
+  assert.match(page, /readyLibrary\(\)/);
   assert.doesNotMatch(page, /visibleQuestions|starterBank|db.question/);
 });
