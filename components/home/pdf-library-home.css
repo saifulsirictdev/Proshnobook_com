@@ -146,3 +146,7 @@
 .dark .ph-home .rp-paper-grade, .dark .ph-home .rp-paper-source, .dark .ph-home .rp-paper-group, .dark .ph-home .rp-library-results-bar { color: #a5b4c8; }
 .dark .ph-upload { background: #182f35; border-color: #2c494b; }
 .dark .ph-upload p { color: #b5c9ce; }
+
+/* Keep the original creation cards intact; the online exam is a separate third route. */
+.ph-create-online { background: linear-gradient(130deg, #203a68, #316f91); grid-column: 1 / -1; min-height: 116px; }
+@media (min-width: 1100px) { .ph-create { grid-template-columns: repeat(3,minmax(0,1fr)); } .ph-create-online { grid-column: auto; min-height: 140px; } .ph-create-card { padding: 22px 18px; gap: 12px; } .ph-create-icon { width: 45px; height: 50px; } .ph-create-copy strong { font-size: 20px; } }

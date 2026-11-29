@@ -1,0 +1,361 @@
+/** Real online-exam React components + real HTTP handlers/services, with an in-memory
+ * Prisma/auth double. Exercises no production database, accounts, cookies or bank writes. */
+const fs = require("node:fs"),
+  path = require("node:path"),
+  http = require("node:http"),
+  assert = require("node:assert/strict");
+const root = path.resolve(__dirname, "../.."),
+  out = path.join(root, ".cache/online-exam-browser");
+fs.mkdirSync(out, { recursive: true });
+const h = require("../../tests/helpers/online-exam.cjs"),
+  route = require("../../app/api/online-exams/route.ts"),
+  { NextRequest } = require("next/server");
+const tools =
+  "/home/user/Proshnobook_com/.cache/homepage-redesign/tools/node_modules";
+(async () => {
+  fs.writeFileSync(
+    path.join(out, "entry.jsx"),
+    `import React from 'react';import{createRoot}from'react-dom/client';import Teacher from '${root}/components/online-exam/teacher';import Student from '${root}/components/online-exam/student';import{ExamWelcome}from'${root}/components/online-exam/shared';import Home from '${root}/components/home/pdf-library-home';import {readyPaperCatalog} from '${root}/lib/ready-paper-catalog';import '${root}/components/online-exam/online-exam.css';import '${root}/components/home/pdf-library-home.css';import '${root}/components/ready-papers/ready.css';const p=location.pathname.split('/');createRoot(document.getElementById('root')).render(p[1]==='join'?<Student code={p[2]}/>:p[1]==='welcome'?<ExamWelcome/>:p[1]==='home'?<Home papers={[]} catalog={readyPaperCatalog} initial={{q:'',grade:'',subject:'',kind:'',year:''}}/>:<Teacher create={p[2]==='new'} code={p[2]!=='new'?p[2]:undefined}/>);`,
+  );
+  await require(path.join(tools, "esbuild")).build({
+    entryPoints: [path.join(out, "entry.jsx")],
+    bundle: true,
+    outfile: path.join(out, "app.js"),
+    jsx: "automatic",
+    alias: { "@": root },
+    nodePaths: [path.join(root, "node_modules")],
+    loader: { ".woff2": "dataurl" },
+    plugins: [
+      {
+        name: "link",
+        setup(b) {
+          b.onResolve({ filter: /^next\/link$/ }, (a) => ({
+            path: a.path,
+            namespace: "link",
+          }));
+          b.onLoad({ filter: /.*/, namespace: "link" }, () => ({
+            contents:
+              'import React from "react";export default function Link({href,children,...props}){return <a href={href} {...props}>{children}</a>}',
+            loader: "jsx",
+            resolveDir: root,
+          }));
+        },
+      },
+    ],
+  });
+  require("node:child_process").execFileSync(
+    path.join(root, "node_modules/.bin/tailwindcss"),
+    [
+      "-i",
+      path.join(root, "app/globals.css"),
+      "-o",
+      path.join(out, "global.css"),
+      "--content",
+      path.join(root, "components/**/*.{tsx,css}"),
+      "--minify",
+    ],
+    { stdio: "pipe" },
+  );
+  const html =
+    '<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/global.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/katex.css"><style>:root{--qm-bangla:QmPaperKalpurush;--font-bn:QmPaperKalpurush;--qk-head:QmPaperKalpurush;--qk-body:QmPaperKalpurush;--font-en:serif;--qm-latin:serif}body{font-family:QmPaperKalpurush,serif;margin:0;background:#f5f7fb}a{color:inherit}*{box-sizing:border-box}</style><body class="qm-app"><header class="qm-site-header" style="padding:16px 28px;border-bottom:1px solid #e1e7ef;background:white"><b style="color:#183247;font:700 22px QmPaperKalpurush">প্রশ্নবুক.কম</b></header><div id="root"></div><script src="/app.js"></script></body></html>';
+  const server = http.createServer(async (req, res) => {
+    try {
+      const u = new URL(req.url, "http://local");
+      if (u.pathname === "/api/online-exams") {
+        const chunks = [];
+        for await (const b of req) chunks.push(b);
+        const url = `http://${req.headers.host}${req.url}`;
+        const n = new NextRequest(url, {
+          method: req.method,
+          headers: req.headers,
+          ...(req.method === "POST" ? { body: Buffer.concat(chunks) } : {}),
+        });
+        const response = await route[req.method](n);
+        res.writeHead(response.status, Object.fromEntries(response.headers));
+        return res.end(Buffer.from(await response.arrayBuffer()));
+      }
+      let file;
+      if (
+        u.pathname === "/app.js" ||
+        u.pathname === "/app.css" ||
+        u.pathname === "/global.css"
+      )
+        file = path.join(out, u.pathname.slice(1));
+      else if (u.pathname === "/katex.css")
+        file = path.join(root, "node_modules/katex/dist/katex.min.css");
+      else if (u.pathname.startsWith("/fonts/"))
+        file = path.join(root, "public/fonts", path.basename(u.pathname));
+      if (file) {
+        res.setHeader(
+          "Content-Type",
+          file.endsWith(".js")
+            ? "text/javascript"
+            : file.endsWith(".css")
+              ? "text/css"
+              : "font/woff2",
+        );
+        return res.end(fs.readFileSync(file));
+      }
+      res.setHeader("Content-Type", "text/html");
+      res.end(html);
+    } catch (err) {
+      console.error(err);
+      res.writeHead(500);
+      res.end("Harness error");
+    }
+  });
+  await new Promise((r) => server.listen(0, "0.0.0.0", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const { chromium } = require(path.join(tools, "playwright-core")),
+    browser = await chromium.launch({
+      executablePath: "/tmp/chromium",
+      headless: true,
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    });
+  const results = [],
+    errors = [];
+  async function proof(page, name) {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: path.join(out, name + ".png"),
+      fullPage: true,
+    });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth + 1,
+    );
+    assert.equal(overflow, false, `Overflow: ${name}`);
+  }
+  try {
+    for (const width of [390, 768, 1440]) {
+      h.reset();
+      const ctx = await browser.newContext({
+          viewport: { width, height: 920 },
+        }),
+        page = await ctx.newPage();
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(base + "/home");
+      await page.locator(".ph-create-online").waitFor();
+      assert.equal(await page.locator(".ph-create-card").count(), 3);
+      await proof(page, `homepage-${width}`);
+      await page.locator(".ph-create-online").click();
+      await page
+        .getByRole("heading", { name: "এখানে এখনো কোনো পরীক্ষা নেই" })
+        .waitFor();
+      await proof(page, `dashboard-empty-${width}`);
+      await page.goto(base + "/welcome");
+      await page.locator(".oe-welcome").waitFor();
+      await proof(page, `welcome-${width}`);
+      await page.goto(base + "/online-exams/new");
+      await page.getByRole("button", { name: "Class 8" }).click();
+      await proof(page, `wizard-class-${width}`);
+      await page.getByRole("button", { name: "পরের ধাপ" }).click();
+      await page.getByRole("button", { name: "গণিত" }).click();
+      await page.getByRole("button", { name: "পরের ধাপ" }).click();
+      await page.getByRole("button", { name: "সংখ্যা", exact: false }).click();
+      await proof(page, `wizard-topics-${width}`);
+      await page.getByRole("button", { name: "পরের ধাপ" }).click();
+      await page.getByLabel("বহুনির্বাচনি প্রশ্ন (MCQ)").fill("5");
+      await page.getByLabel("প্রতি শিক্ষার্থী যত মিনিট পাবে").fill("5");
+      await proof(page, `wizard-settings-${width}`);
+      await page.getByRole("button", { name: "পরের ধাপ" }).click();
+      await page.getByLabel("পরীক্ষার নাম").fill("সাপ্তাহিক গণিত মূল্যায়ন");
+      await proof(page, `wizard-review-${width}`);
+      await page
+        .getByRole("button", { name: "খসড়া ও প্রিভিউ তৈরি করুন" })
+        .click();
+      await page.waitForURL(/online-exams\/[A-Z2-9]{8}$/);
+      await page
+        .getByRole("heading", { name: "প্রশ্নপত্রের প্রিভিউ" })
+        .waitFor();
+      const code = page.url().split("/").pop();
+      await proof(page, `teacher-draft-${width}`);
+      const old = await page.locator(".oe-question-stem").first().innerText();
+      await page.getByRole("button", { name: "বদলান" }).first().click();
+      await page.waitForFunction(
+        (t) => document.querySelector(".oe-question-stem")?.textContent !== t,
+        old,
+      );
+      await page.getByRole("button", { name: "বাদ দিন" }).last().click();
+      await page.waitForFunction(
+        () => document.querySelectorAll(".oe-question").length === 4,
+      );
+      await page.getByRole("button", { name: "পরীক্ষা প্রকাশ করুন" }).click();
+      await page.getByRole("dialog").waitFor();
+      assert.ok(
+        await page
+          .getByRole("dialog")
+          .evaluate((el) => el.contains(document.activeElement)),
+      );
+      await page.keyboard.press("Escape");
+      assert.equal(await page.getByRole("dialog").count(), 0);
+      await page.getByRole("button", { name: "পরীক্ষা প্রকাশ করুন" }).click();
+      await page.getByRole("button", { name: "নিশ্চিত করুন" }).click();
+      await page.locator(".oe-share").waitFor();
+      await proof(page, `teacher-share-${width}`);
+      const studentCtx = await browser.newContext({
+          viewport: { width, height: 920 },
+        }),
+        student = await studentCtx.newPage();
+      student.on("pageerror", (e) => errors.push(e.message));
+      await student.goto(`${base}/join/${code}`);
+      await student
+        .getByRole("heading", { name: "কে পরীক্ষা দিচ্ছে?" })
+        .waitFor();
+      await proof(student, `student-identity-${width}`);
+      await student.locator("input[name=name]").fill("রাহিম উদ্দিন");
+      await student.locator("input[name=roll]").fill("১২");
+      await student.getByRole("button", { name: "পরের ধাপ" }).click();
+      await student
+        .getByRole("button", { name: "পরীক্ষা শুরু করুন" })
+        .waitFor();
+      await proof(student, `student-instructions-${width}`);
+      await student.getByRole("button", { name: "পরীক্ষা শুরু করুন" }).click();
+      await student.getByRole("radiogroup").waitFor();
+      await proof(student, `student-exam-${width}`);
+      if (width === 390) {
+        await student.route("**/api/online-exams", (r) =>
+          r.request().method() === "POST" &&
+          r.request().postDataJSON()?.action === "save"
+            ? r.abort()
+            : r.continue(),
+        );
+        await student.getByRole("radio").first().click();
+        await student.getByRole("alert").waitFor();
+        await proof(student, "student-network-warning-390");
+        await student.unroute("**/api/online-exams");
+      }
+      await student.getByRole("radio").first().click();
+      await student
+        .getByRole("button", { name: "পরে দেখব", exact: true })
+        .click();
+      await student.getByText("সব উত্তর সেভ হয়েছে", { exact: true }).waitFor();
+      await student.reload();
+      await student.getByRole("radio").first().waitFor();
+      assert.equal(
+        await student.getByRole("radio").first().getAttribute("aria-checked"),
+        "true",
+      );
+      await student.getByRole("button", { name: "পরের", exact: true }).click();
+      await student.getByRole("radio").nth(1).click();
+      await student.getByText("সব উত্তর সেভ হয়েছে", { exact: true }).waitFor();
+      await student
+        .getByRole("button", { name: "জমা দিন", exact: true })
+        .click();
+      await student.getByRole("dialog").waitFor();
+      await proof(student, `student-submit-${width}`);
+      await student
+        .getByRole("button", { name: "জমা দাও", exact: true })
+        .click();
+      await student
+        .getByRole("heading", { name: "তোমার পরীক্ষা জমা হয়েছে" })
+        .waitFor();
+      await proof(student, `student-waiting-${width}`);
+      assert.equal(await student.locator(".oe-score").count(), 0);
+      await page.reload();
+      await page.locator(".oe-table tbody tr").waitFor();
+      await proof(page, `teacher-results-open-${width}`);
+      await page.getByRole("button", { name: "পরীক্ষা বন্ধ করুন" }).click();
+      await page.getByRole("button", { name: "নিশ্চিত করুন" }).click();
+      await page.locator(".oe-status.oe-closed").waitFor();
+      await student.getByRole("button", { name: "অবস্থা দেখুন" }).click();
+      await student.locator(".oe-score").waitFor();
+      await proof(student, `student-results-${width}`);
+      await proof(page, `teacher-results-closed-${width}`);
+      await page
+        .getByRole("button", { name: "খাতা দেখুন", exact: true })
+        .click();
+      await page.locator(".oe-participant-review").waitFor();
+      await proof(page, `teacher-answer-sheet-${width}`);
+      await page
+        .locator(".oe-participant-review")
+        .getByRole("button", { name: "বন্ধ করুন" })
+        .click();
+      if (width === 1440) {
+        const download = page.waitForEvent("download");
+        await page.getByRole("button", { name: "CSV", exact: true }).click();
+        await (await download).saveAs(path.join(out, "teacher-results.csv"));
+      }
+      if (width === 1440) {
+        await page.emulateMedia({ media: "print" });
+        assert.equal(
+          await page
+            .locator(".oe-root")
+            .evaluate((el) => getComputedStyle(el).visibility),
+          "visible",
+        );
+        await page.pdf({
+          path: path.join(out, "teacher-results.pdf"),
+          format: "A4",
+          printBackground: true,
+        });
+        await page.screenshot({
+          path: path.join(out, "teacher-print.png"),
+          fullPage: true,
+        });
+      }
+      await page.goto(base + "/online-exams");
+      await page
+        .getByRole("heading", { name: "সাপ্তাহিক গণিত মূল্যায়ন" })
+        .waitFor();
+      await proof(page, `dashboard-populated-${width}`);
+      results.push({
+        width,
+        flow: "create/exchange/remove/publish/QR/guest-join/start/save/reload/flag/submit/hidden-result/close/result/rank/report",
+        passed: true,
+      });
+      await studentCtx.close();
+      await ctx.close();
+    }
+    // Exercise browser expiry with a deliberately shortened fixture clock (never production data).
+    h.reset();
+    let exp = await h.service.createTeacherExam("teacher-one", h.setup);
+    await h.service.changeTeacherExam("teacher-one", exp.code, {
+      action: "publish",
+      version: exp.version,
+    });
+    const ek = `oe:v1:exam:${exp.code}`,
+      short = JSON.parse(h.settings.get(ek));
+    short.minutes = 0.02;
+    h.settings.set(ek, JSON.stringify(short));
+    const expiryCtx = await browser.newContext({
+        viewport: { width: 390, height: 920 },
+      }),
+      expiry = await expiryCtx.newPage();
+    await expiry.goto(`${base}/join/${exp.code}`);
+    await expiry.locator("input[name=name]").fill("সময় পরীক্ষা");
+    await expiry.locator("input[name=roll]").fill("99");
+    await expiry.getByRole("button", { name: "পরের ধাপ" }).click();
+    await expiry.getByRole("button", { name: "পরীক্ষা শুরু করুন" }).click();
+    await expiry
+      .getByRole("heading", { name: "তোমার পরীক্ষা জমা হয়েছে" })
+      .waitFor();
+    await proof(expiry, "student-expired-390");
+    await expiryCtx.close();
+    results.push({
+      width: 390,
+      flow: "server-deadline/browser-auto-finalize",
+      passed: true,
+    });
+    assert.deepEqual(errors, []);
+    fs.writeFileSync(
+      path.join(out, "result.json"),
+      JSON.stringify(
+        {
+          results,
+          errors,
+          database: "in-memory Prisma double",
+          productionWrites: false,
+        },
+        null,
+        2,
+      ),
+    );
+    console.log(JSON.stringify({ results, errors }, null, 2));
+  } finally {
+    await browser.close();
+    await new Promise((r) => server.close(r));
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

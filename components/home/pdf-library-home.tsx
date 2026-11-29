@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, FileText, Layers, LayoutTemplate, Search } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, FileText, Layers, LayoutTemplate, Search, Radio } from "lucide-react";
 import LibraryBrowser from "@/components/ready-papers/library-browser";
 import type { LibraryFilters, LibraryPaper } from "@/lib/ready-library-search";
 import type { ReadyCatalog } from "@/components/ready-papers/class-subject";
@@ -37,6 +37,11 @@ export default function PdfLibraryHome({ papers, catalog, initial }: {
         <Link href="/ready-papers" className="ph-create-card ph-create-pdf">
           <span className="ph-create-icon"><FileText size={26} aria-hidden="true" /></span>
           <span className="ph-create-copy"><small>মূল প্রশ্নপত্র থেকে তৈরি করুন</small><strong>PDF থেকে প্রশ্ন তৈরি করুন</strong><span>প্রশ্নপত্র দেখুন, পৃষ্ঠা বাছুন, প্রিন্ট করুন</span></span>
+          <ArrowUpRight className="ph-create-arrow" size={23} aria-hidden="true" />
+        </Link>
+        <Link href="/online-exams" className="ph-create-card ph-create-online">
+          <span className="ph-create-icon"><Radio size={26} aria-hidden="true" /></span>
+          <span className="ph-create-copy"><small>Take Online Exam</small><strong>অনলাইন পরীক্ষা নিন</strong><span>পরীক্ষা তৈরি করুন, লিংক দিন, ফলাফল দেখুন</span></span>
           <ArrowUpRight className="ph-create-arrow" size={23} aria-hidden="true" />
         </Link>
       </section>
