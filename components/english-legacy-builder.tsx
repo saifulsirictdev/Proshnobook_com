@@ -79,6 +79,7 @@ export default function EnglishLegacyBuilder({
         className="mb-4 flex flex-wrap items-center gap-3 rounded border bg-white p-3"
       >
         <button
+          id="paper-save-name"
           disabled={busy}
           onClick={() => void persist(settings.current)}
           className="rounded bg-emerald-700 px-4 py-2 text-white"

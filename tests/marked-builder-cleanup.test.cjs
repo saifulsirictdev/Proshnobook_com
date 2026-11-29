@@ -1,9 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const ts = require('typescript');
 const source = fs.readFileSync('components/qb-builder.tsx', 'utf8');
-const ast = ts.createSourceFile('qb-builder.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
 test('marked balance panel and model warning are removed, not replaced with notices', () => {
   assert.doesNotMatch(source, /WalletCheckout ids=\{data\.map/);
@@ -16,24 +14,20 @@ test('marked balance panel and model warning are removed, not replaced with noti
   assert.match(route, /<PaidBuilderGate>/);
 });
 
-test('legacy page setup and section navigation do not mount for database mode', () => {
-  const targets = ['Page Setup ও অতিরিক্ত সেটিংস', 'সব নির্বাচিত অংশ ধারাবাহিকভাবে আছে'];
-  for (const target of targets) {
-    let found = false;
-    function visit(node, guarded = false) {
-      const englishOnly = guarded || (ts.isBinaryExpression(node) &&
-        node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
-        node.left.getText(ast) === 'english');
-      if (ts.isJsxText(node) && node.getText(ast).includes(target)) {
-        found = true;
-        assert.ok(englishOnly, target);
-      }
-      ts.forEachChild(node, child => visit(child, englishOnly));
-    }
-    visit(ast);
-    assert.ok(found, target);
-  }
-  assert.match(source, /<HeaderManager settings=\{s\} update=\{update\} compact=\{!english\}/);
+test('marked setup/navigation stay absent across all subjects', () => {
+  assert.doesNotMatch(source, /Page Setup ও অতিরিক্ত সেটিংস|সব নির্বাচিত অংশ ধারাবাহিকভাবে আছে/);
+  assert.match(source, /<HeaderManager settings=\{s\} update=\{update\} compact \/>/);
   assert.match(source, /<PaperSettingsPanel/);
   assert.match(source, /<DefaultHeaderEditor/);
+});
+
+test('both English entry URLs render the same shared builder with existing ownership checks', () => {
+  for (const path of ['app/question-builder/build/page.tsx', 'app/question-builder/english/edit/page.tsx']) {
+    const route = fs.readFileSync(path, 'utf8');
+    assert.match(route, /loadEnglishPaper/);
+    assert.match(route, /notFound/);
+    assert.match(route, /<EnglishLegacyBuilder/);
+    assert.match(route, /englishLegacyPaper\(draft\)/);
+    assert.doesNotMatch(route, /<EnglishEditor/);
+  }
 });

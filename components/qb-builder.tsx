@@ -16,7 +16,7 @@ import { checkPurchasedPaperAccess } from "@/app/actions/purchased-paper-access"
 import { checkQuestionAccess } from "@/app/actions/wallet";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Download, Settings2, Shuffle, Plus, AlertCircle } from "lucide-react";
+import { Download, Shuffle, Plus, AlertCircle } from "lucide-react";
 import HeaderManager from "@/components/paper-builder/header-manager";
 import DefaultHeaderEditor from "@/components/paper-builder/default-header-editor";
 import {
@@ -43,8 +43,6 @@ import {
 import "katex/dist/katex.min.css";
 import "./paper-builder/paper.css";
 import "./paper-builder/inline-workspace.css";
-const input =
-  "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 export default function QbBuilder({
   supportHref = "/contact-us",
   tutorialHref,
@@ -74,7 +72,6 @@ export default function QbBuilder({
     [error, setError] = useState("");
   const [missingCount, setMissingCount] = useState(0);
   const [edit, setEdit] = useState(false),
-    [open, setOpen] = useState(false),
     [division, setDivision] = useState(""),
     [storageError, setStorageError] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -169,7 +166,6 @@ export default function QbBuilder({
       setExchanging(false);
     }
   }
-  const close = useCallback(() => setOpen(false), []);
   useEffect(() => {
     if (english) {
       setItems(english.items);
@@ -179,7 +175,6 @@ export default function QbBuilder({
           : english.settings,
       );
       setDivision(english.settings.cfg.divisionFilter);
-      setOpen(true);
       setReady(true);
       setLoading(false);
       return;
@@ -348,9 +343,6 @@ export default function QbBuilder({
         .map((q) => s.attachments[q.id]?.division || q.topic || "সাধারণ বিভাগ"),
     ),
   );
-  function info(key: keyof PaperSettings["info"], value: string) {
-    update({ ...s, info: { ...s.info, [key]: value } });
-  }
   const inline = edit
     ? {
         editable: true,
@@ -475,7 +467,6 @@ export default function QbBuilder({
     }
     // Never let a cancelled/stale booklet session affect a normal PDF.
     printCleanup.current?.();
-    setOpen(false);
     await document.fonts.ready;
     await Promise.all(
       Array.from(
@@ -583,25 +574,6 @@ export default function QbBuilder({
     observer.observe(el);
     return () => observer.disconnect();
   }, [pw, loading, items.length]);
-  const field = (
-    key: keyof PaperSettings["info"],
-    label: string,
-    placeholder: string,
-    large = false,
-  ) => (
-    <label key={key} className={large ? "block sm:col-span-2" : "block"}>
-      <span className="mb-1 block text-xs font-medium text-slate-500">
-        {label}
-      </span>
-      <input
-        aria-label={label}
-        className={`${input} ${large ? "text-center !text-xl font-bold" : ""}`}
-        value={s.info[key]}
-        placeholder={placeholder}
-        onChange={(e) => info(key, e.target.value)}
-      />
-    </label>
-  );
   function sections(setName: string) {
     const base = s.seed + (setName === "খ" ? 7919 : 0);
     const types = PAPER_SECTION_ORDER;
@@ -717,7 +689,7 @@ export default function QbBuilder({
       </div>
     );
   return (
-    <div className={`paper-builder-root${english ? "" : " qb-inline-workspace"}`}>
+    <div className="paper-builder-root qb-inline-workspace">
       <style>{style}</style>
       {missingCount > 0 && (
         <p
@@ -739,31 +711,7 @@ export default function QbBuilder({
           বিভাগ” নির্বাচন করুন।
         </p>
       )}
-      {english && (
-        <nav
-          data-noprint
-          aria-label="প্রশ্নপত্রের অংশ"
-          className="mb-4 flex flex-wrap gap-2"
-        >
-          {PAPER_SECTION_ORDER.filter((type) => counts[type] > 0).map((type) => (
-            <button
-              key={type}
-              className="rounded-xl border px-3 py-2"
-              onClick={() =>
-                document
-                  .getElementById(`paper-section-${type}`)
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
-            >
-              {type === "SHORT" ? "SQ" : type} ({counts[type]}) — অংশ দেখুন
-            </button>
-          ))}
-          <p className="w-full text-sm text-slate-500">
-            সব নির্বাচিত অংশ ধারাবাহিকভাবে আছে: MCQ → CQ → SQ। অংশ দেখতে উপরের
-            বাটনে চাপুন।
-          </p>
-        </nav>
-      )}
+
       <div
         data-noprint
         className="mb-5 flex flex-wrap items-center justify-between gap-3"
@@ -780,14 +728,6 @@ export default function QbBuilder({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {english && (
-            <button
-              onClick={() => setOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 font-semibold lg:hidden"
-            >
-              <Settings2 size={18} /> সেটিংস
-            </button>
-          )}
           <button
             onClick={() => void print("normal")}
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 font-bold text-white"
@@ -823,13 +763,13 @@ export default function QbBuilder({
       )}
       <div className="qb-workspace grid items-start gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
         <PaperSettingsPanel
-          layout={english ? "drawer" : "sidebar"}
+          layout="sidebar"
           settings={s}
           update={update}
           edit={edit}
           setEdit={setEdit}
-          open={open}
-          onClose={close}
+          open={false}
+          onClose={() => {}}
           counts={counts}
           supportHref={supportHref}
           tutorialHref={tutorialHref}
@@ -1001,67 +941,7 @@ export default function QbBuilder({
               )}
             </section>
           )}
-          <HeaderManager settings={s} update={update} compact={!english} />
-          {english && (
-            <details
-              data-noprint
-              className="mb-5 rounded-xl border border-slate-200 bg-white p-3"
-            >
-              <summary className="cursor-pointer text-sm font-semibold">
-                Page Setup ও অতিরিক্ত সেটিংস
-              </summary>
-              <section
-                data-noprint
-                className="mb-5 rounded-2xl border border-slate-200 bg-white p-5"
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="font-bold text-slate-900">Page Setup ও হেডার</h2>
-                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700">
-                    স্বয়ংক্রিয় সংরক্ষণ
-                  </span>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {field(
-                    "inst",
-                    "স্কুল / প্রতিষ্ঠানের নাম",
-                    "আপনার প্রতিষ্ঠানের নাম",
-                    true,
-                  )}
-                  {field(
-                    "exam",
-                    "পরীক্ষা / প্রোগ্রামের নাম",
-                    "যেমন: অর্ধবার্ষিক পরীক্ষা",
-                  )}
-                  {field("cls", "শ্রেণি", "নবম/দশম")}
-                  {field("subject", "বিষয়", "গণিত")}
-                  {field("chapter", "অধ্যায় / টপিক", "অধ্যায় ১ – বাস্তব সংখ্যা")}
-                  {field(
-                    "minutes",
-                    "সময় (মিনিট বা পূর্ণ বিবরণ)",
-                    "যেমন: ৩০ মিনিট / ১ ঘণ্টা ১৫ মিনিট",
-                  )}
-                  {field("marks", "পূর্ণমান", "১০০")}
-                  {field("section", "MCQ অংশের শিরোনাম", "বহুনির্বাচনি অংশ")}
-                  {field("code", "বিষয় কোড", "১০৯")}
-                  {s.show.address &&
-                    field("address", "প্রতিষ্ঠানের ঠিকানা", "আপনার ঠিকানা")}
-                  {s.show.watermark && field("watermark", "জলছাপের লেখা", "খসড়া")}
-                  <label className="sm:col-span-2">
-                    <span className="mb-1 block text-xs text-slate-500">
-                      নির্দেশনা
-                    </span>
-                    <textarea
-                      className={input}
-                      aria-label="নির্দেশনা"
-                      rows={2}
-                      value={s.info.instr}
-                      onChange={(e) => info("instr", e.target.value)}
-                    />
-                  </label>
-                </div>
-              </section>
-            </details>
-          )}
+          <HeaderManager settings={s} update={update} compact />
           <div data-noprint className="mb-4 flex flex-wrap items-center gap-2">
             <Link
               href="/question-builder?append=1"

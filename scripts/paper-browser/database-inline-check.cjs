@@ -10,26 +10,40 @@ const fs = require("node:fs"),
 const root = path.resolve(__dirname, "../.."),
   out = path.join(root, ".cache/database-inline-browser");
 fs.mkdirSync(out, { recursive: true });
+// Source-owned English fixtures exercise the same adapter used by both live routes.
+require('../../tests/helpers/class8-reference.cjs');
+const {preparedEnglishItems}=require('../../lib/english/prepared-items.ts');
+const {englishLegacyPaper}=require('../../lib/english/legacy-builder.ts');
+const englishModels=[6,7,8,9,10,11,12].flatMap(grade=>[1,2].flatMap(paper=>{
+  const item=preparedEnglishItems(grade,paper)[0];
+  return item?[{grade,paper,draft:item.draft,model:englishLegacyPaper(item.draft)}]:[];
+}));
+fs.writeFileSync(path.join(out,'english-models.json'),JSON.stringify(englishModels));
 fs.writeFileSync(
   path.join(out, "entry.jsx"),
   `
 import React from 'react';import{createRoot}from'react-dom/client';
 import Builder from '${root}/components/qb-builder';
+import EnglishBuilder from '${root}/components/english-legacy-builder';
+import englishModels from './english-models.json';
 import Panel from '${root}/components/paper-builder/settings';
 import {defaults} from '${root}/lib/paper-builder';
 import {autoModelSettings} from '${root}/lib/auto-model-paper';
 function Drawer(){const [open,setOpen]=React.useState(false),[s,update]=React.useState(defaults);return <><button id="open-drawer" onClick={()=>setOpen(true)}>Open settings</button><Panel settings={s} update={update} open={open} onClose={()=>setOpen(false)} edit={false} setEdit={()=>{}} onPrint={()=>{}} counts={{MCQ:2,CQ:0,SHORT:0}}/></>;}
 
 import '${root}/components/desktop-polish.css';
-window.fixtures=[{id:'q1',text:'Original database question?',type:'MCQ',correct:'a',options:{a:'One',b:'Two'},category:'SSC',subject:'Math',topic:'Numbers'}];
+const params=new URLSearchParams(location.search);
+window.fixtures=[{id:'q1',text:'Original database question?',type:'MCQ',correct:'a',options:{a:'One',b:'Two'},category:params.get('grade')||'SSC',subject:params.get('subject')||'Math',topic:'Numbers'}];
 window.fixtures.push({...window.fixtures[0],id:'other',text:'Unaffected question?'});localStorage.setItem('qb:selected','["q1","other"]');
 window.fetch=async(url,init)=>{if(url==='/api/qb/questions')return Response.json({items:window.fixtures});if(url==='/api/qb/replacement')return Response.json({alternatives:[{id:'q2',label:'Related alternative',subject:'Math',topic:'Numbers',type:'MCQ',locked:false,item:{...window.fixtures[0],id:'q2',text:'Choose this related question?'}},{id:'q3',label:'Locked alternative',subject:'Math',topic:'Numbers',type:'MCQ',locked:true}]});throw Error('Unexpected network: '+url);};
 const shortItem={...window.fixtures[0],id:'short-clean',subject:'গণিত',type:'SHORT',correct:'',options:{},text:'সংক্ষিপ্ত প্রশ্ন: প্রথম বারোটি সংখ্যার যোগফল কত?',explanation:'পূর্ণ সমাধান'};
-createRoot(document.getElementById('root')).render(location.pathname==='/drawer'?<Drawer/>:location.pathname==='/short'?<Builder purchased={{id:'local',items:[shortItem],settings:autoModelSettings('SSC','গণিত','CQ')}}/>:<Builder/>);
+const englishFixture=englishModels[Number(params.get('model')||0)];
+createRoot(document.getElementById('root')).render(location.pathname==='/english'?<EnglishBuilder draftKey="fixture-owned" initial={englishFixture.draft} paper={englishFixture.model}/>:location.pathname==='/drawer'?<Drawer/>:location.pathname==='/short'?<Builder purchased={{id:'local',items:[shortItem],settings:autoModelSettings('SSC','গণিত','CQ')}}/>:<Builder/>);
 `,
 );
 const mockActions = `export async function listPaperHeaders(){return {ok:true,items:[]};}export async function savePaperHeader(){return {ok:true};}
-export async function loadEnglishPaper(){return null;}
+export async function loadEnglishPaper(){return {};}
+export async function saveEnglishPaper(key,draft){window.englishSave={key,draft};return {ok:true,updatedAt:'2026-11-20T12:00:00.000Z'};}
 export async function checkPurchasedPaperAccess(){return {ok:true};}export async function checkQuestionAccess(){return {ok:true};}
 export async function quoteQuestions(){return {ok:true,total:0,balance:2000,counts:{MCQ:2,SHORT:0,CQ:0},admin:false,canAfford:true};}export async function purchaseQuestions(){return {ok:true};}`;
 (async () => {
@@ -94,7 +108,7 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
         ? path.join(root, "public/fonts", path.basename(u.pathname))
         : path.join(
             out,
-            ["/", "/qb", "/drawer", "/short"].includes(u.pathname)
+            ["/", "/qb", "/drawer", "/short", "/english"].includes(u.pathname)
               ? "index.html"
               : path.basename(u.pathname),
           );
@@ -210,6 +224,50 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       await shortPage.pdf({path:path.join(out,`short-clean-${width}.pdf`),preferCSSPageSize:true});
       results.push({shortPrefixClean:true,shortSectionHeadingPreserved:true,shortPrint:true,width});
       await shortPage.close();
+    }
+    // Every school class uses the same workspace; the selection path must not select a layout.
+    for(const grade of [...Array.from({length:12},(_,i)=>String(i+1)),'SSC','HSC']) for(const width of [390,1280]){
+      const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(base+'/qb?'+new URLSearchParams({grade:'Class '+grade,subject:grade==='6'?'বাংলা':'Science'}));
+      await page.locator('#paper .paper-sheet .paper-question').first().waitFor();
+      const rail=await page.locator('.qb-settings-sidebar').boundingBox(),preview=await page.locator('#paper').boundingBox();
+      assert.ok(rail.right===undefined && rail.x+rail.width<=preview.x);
+      assert.equal(await page.getByRole('dialog').count(),0);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      assert.equal(await page.locator('.qb-header-cards [role="tab"]').count(),2);
+      assert.equal(await page.getByText('Page Setup ও অতিরিক্ত সেটিংস',{exact:true}).count(),0);
+      assert.deepEqual(errors,[]);results.push({grade,width,sharedDatabaseLayout:true});await page.close();
+    }
+    for(let i=0;i<englishModels.length;i++)for(const width of [390,1280]){
+      const {grade,paper,model}=englishModels[i],page=await browser.newPage({viewport:{width,height:900}}),errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(base+'/english?model='+i);
+      await page.locator('#paper .paper-sheet .paper-question').first().waitFor();
+      const rail=await page.locator('.qb-settings-sidebar').boundingBox(),preview=await page.locator('#paper').boundingBox();
+      assert.ok(rail.x+rail.width<=preview.x);
+      assert.equal(await page.getByRole('dialog').count(),0);
+      assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      assert.equal(await page.locator('.qb-header-cards [role="tab"]').count(),2);
+      assert.equal(await page.getByRole('navigation',{name:'প্রশ্নপত্রের অংশ'}).count(),0);
+      assert.equal(await page.getByText('Page Setup ও অতিরিক্ত সেটিংস',{exact:true}).count(),0);
+      // English save button in the rail still reaches the owned-draft save action.
+      await page.locator('.qb-settings-sidebar').getByRole('button',{name:'সংরক্ষণ করুন',exact:true}).click();
+      assert.equal(await page.locator('#paper-save-name').evaluate(el=>el===document.activeElement),true);
+      await page.locator('#paper-save-name').click();
+      await page.waitForFunction(()=>!!window.englishSave);
+      assert.equal(await page.evaluate(()=>window.englishSave.key),'fixture-owned');
+      assert.equal(await page.evaluate(()=>window.englishSave.draft.selection.grade),grade);
+      await page.evaluate(()=>{window.printCalls=0;window.print=()=>window.printCalls++;});
+      await page.locator('.qb-settings-sidebar').getByRole('button',{name:'ডাউনলোড / প্রিন্ট',exact:true}).click();
+      await page.waitForFunction(()=>window.printCalls===1);
+      await page.evaluate(()=>{document.querySelector('.qb-settings-sidebar').scrollTop=0;window.scrollTo(0,0);});
+      if([6,8,12].includes(grade)&&paper===2)await page.screenshot({path:path.join(out,`english-${grade}-${paper}-${width}.png`),fullPage:true});
+      await page.emulateMedia({media:'print'});
+      assert.equal(await page.locator('.qb-settings-sidebar').isVisible(),false);
+      if(grade===8&&paper===2)await page.pdf({path:path.join(out,`english-${grade}-${paper}-${width}.pdf`),preferCSSPageSize:true});
+      assert.deepEqual(errors,[]);results.push({grade,paper,width,sharedEnglishLayout:true,ownedSave:true,guardedPrint:true,questions:model.items.length});await page.close();
     }
     const drawerPage=await browser.newPage({viewport:{width:390,height:900}});
     await drawerPage.goto(base+'/drawer');

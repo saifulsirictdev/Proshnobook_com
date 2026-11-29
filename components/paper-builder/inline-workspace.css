@@ -1,5 +1,5 @@
-/* Database editor: keep controls and the live sheet together, including phones.
-   English retains the shared panel's default drawer behavior. Print is unchanged. */
+/* Shared editor for every class/subject, including owned English drafts.
+   Keep controls and live paper together on phones too. Print is unchanged. */
 @media screen {
   .paper-builder-root.qb-inline-workspace > .qb-workspace {
     display: grid;

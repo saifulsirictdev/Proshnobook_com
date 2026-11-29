@@ -6,9 +6,10 @@ const builder = fs.readFileSync("components/qb-builder.tsx", "utf8");
 const panel = fs.readFileSync("components/paper-builder/settings.tsx", "utf8");
 const css = fs.readFileSync("components/paper-builder/inline-workspace.css", "utf8");
 
-test("persistent database workspace is opt-in; English retains the drawer", () => {
-  assert.match(builder, /english \? "" : " qb-inline-workspace"/);
-  assert.match(builder, /layout=\{english \? "drawer" : "sidebar"\}/);
+test("shared workspace uses the persistent sidebar for every class and subject", () => {
+  assert.match(builder, /className="paper-builder-root qb-inline-workspace"/);
+  assert.match(builder, /layout="sidebar"/);
+  assert.doesNotMatch(builder, /setOpen|Settings2/);
   assert.match(panel, /layout = "drawer"/);
   assert.match(panel, /if \(layout === "sidebar" \|\| !open\) return/);
   assert.match(panel, /\[open, onClose, layout\]/);
