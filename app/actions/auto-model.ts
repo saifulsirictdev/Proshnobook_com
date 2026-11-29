@@ -104,7 +104,7 @@ async function prepareRegisteredBank(plan: ReturnType<typeof resolveSyllabusSele
       orderBy: {id: "asc"}, take: 10001,
     });
     if (rows.length > 10000) return {ok: false as const, error: "এই প্রশ্নভান্ডারটি বড়; পূর্ণ স্টক যাচাইয়ের সীমা ছাড়িয়েছে।"};
-    const result = assembleSubjectAutoModel(rows, plan.request.category, plan.request.subject, plan.request.variant);
+    const result = assembleSubjectAutoModel(rows, plan.request.category, plan.request.subject, plan.request.variant, Math.random, new Set(plan.request.avoidQuestionIds ?? []));
     if (!result.ok) return {ok: false as const, error: "পূর্ণ মডেলের উপযুক্ত অনুমোদিত প্রশ্ন যথেষ্ট নেই।", gaps: result.gaps};
     return {ok: true as const, ids: result.ids};
   } catch {

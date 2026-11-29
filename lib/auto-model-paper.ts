@@ -18,6 +18,8 @@ import {
   autoModelHasDiagram,
   MATH_MCQ_DISTRIBUTION,
   mathDivision,
+  mathGeometryKind,
+  mathWrittenHasFigure,
   type AutoModelVariant,
 } from "./auto-model";
 
@@ -150,6 +152,13 @@ export function autoModelIssues(
           items.filter(q => questionType(q) === "MCQ" && mathMcqGroup(q.topic ?? "") === group.id).length !== group.count))
       issues.push(`MCQ মানবণ্টন মিলছে না: ${MATH_MCQ_DISTRIBUTION} প্রয়োজন।`);
   } else {
+    const geometry = items.filter(q => questionType(q) === "CQ" && mathDivision(q.topic ?? "")?.id === "geometry");
+    if (geometry.some(q => mathWrittenHasFigure({...q, topic: q.topic ?? ""})) ||
+        geometry.filter(q => mathGeometryKind({...q, topic: q.topic ?? ""}) === "construction").length !== 1 ||
+        geometry.filter(q => mathGeometryKind({...q, topic: q.topic ?? ""}) === "theorem").length !== 1)
+      issues.push("জ্যামিতিতে চিত্রবিহীন ১টি সম্পাদ্য ও ১টি উপপাদ্য প্রয়োজন।");
+    if (items.some(q => questionType(q) === "SHORT" && mathDivision(q.topic ?? "")?.id === "geometry" && mathWrittenHasFigure({...q, topic: q.topic ?? ""})))
+      issues.push("সংক্ষিপ্ত প্রশ্নে ছবিনির্ভর জ্যামিতির প্রশ্ন রাখা যাবে না।");
     if (
       items.some(
         (q) =>
@@ -244,8 +253,7 @@ export function autoModelSections(items: PaperItem[], s: PaperSettings) {
     title: (i === 0 ? "সৃজনশীল — ৫০\n" : "") + d.title,
     instruction:
       i === 0
-        ? warning +
-          "প্রতিটি বিভাগ থেকে ন্যূনতম ১টি করে মোট ৫টি প্রশ্নের উত্তর দাও।"
+        ? "প্রতিটি বিভাগ থেকে ন্যূনতম ১টি করে মোট ৫টি প্রশ্নের উত্তর দাও।"
         : "",
     startNumber: i * 2,
     questions: views(
@@ -255,10 +263,10 @@ export function autoModelSections(items: PaperItem[], s: PaperSettings) {
       ),
     ),
   }));
-  parts.push({
+  parts.unshift({
     type: "SHORT",
     title: "সংক্ষিপ্ত উত্তর প্রশ্ন — ২০",
-    instruction: "যেকোনো ১০টি প্রশ্নের উত্তর দাও। প্রতিটি প্রশ্নের মান ২।",
+    instruction: warning + "যেকোনো ১০টি প্রশ্নের উত্তর দাও। প্রতিটি প্রশ্নের মান ২।",
     startNumber: 0,
     questions: views(items.filter((q) => questionType(q) === "SHORT")),
   });
