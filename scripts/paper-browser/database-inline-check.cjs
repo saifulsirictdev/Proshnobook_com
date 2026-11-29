@@ -17,16 +17,18 @@ import React from 'react';import{createRoot}from'react-dom/client';
 import Builder from '${root}/components/qb-builder';
 import Panel from '${root}/components/paper-builder/settings';
 import {defaults} from '${root}/lib/paper-builder';
+import {autoModelSettings} from '${root}/lib/auto-model-paper';
 function Drawer(){const [open,setOpen]=React.useState(false),[s,update]=React.useState(defaults);return <><button id="open-drawer" onClick={()=>setOpen(true)}>Open settings</button><Panel settings={s} update={update} open={open} onClose={()=>setOpen(false)} edit={false} setEdit={()=>{}} onPrint={()=>{}} counts={{MCQ:2,CQ:0,SHORT:0}}/></>;}
 
 import '${root}/components/desktop-polish.css';
 window.fixtures=[{id:'q1',text:'Original database question?',type:'MCQ',correct:'a',options:{a:'One',b:'Two'},category:'SSC',subject:'Math',topic:'Numbers'}];
 window.fixtures.push({...window.fixtures[0],id:'other',text:'Unaffected question?'});localStorage.setItem('qb:selected','["q1","other"]');
 window.fetch=async(url,init)=>{if(url==='/api/qb/questions')return Response.json({items:window.fixtures});if(url==='/api/qb/replacement')return Response.json({alternatives:[{id:'q2',label:'Related alternative',subject:'Math',topic:'Numbers',type:'MCQ',locked:false,item:{...window.fixtures[0],id:'q2',text:'Choose this related question?'}},{id:'q3',label:'Locked alternative',subject:'Math',topic:'Numbers',type:'MCQ',locked:true}]});throw Error('Unexpected network: '+url);};
-createRoot(document.getElementById('root')).render(location.pathname==='/drawer'?<Drawer/>:<Builder/>);
+const shortItem={...window.fixtures[0],id:'short-clean',subject:'গণিত',type:'SHORT',correct:'',options:{},text:'সংক্ষিপ্ত প্রশ্ন: প্রথম বারোটি সংখ্যার যোগফল কত?',explanation:'পূর্ণ সমাধান'};
+createRoot(document.getElementById('root')).render(location.pathname==='/drawer'?<Drawer/>:location.pathname==='/short'?<Builder purchased={{id:'local',items:[shortItem],settings:autoModelSettings('SSC','গণিত','CQ')}}/>:<Builder/>);
 `,
 );
-const mockActions = `export async function listPaperHeaders(){return [];}export async function savePaperHeader(){return {ok:true};}
+const mockActions = `export async function listPaperHeaders(){return {ok:true,items:[]};}export async function savePaperHeader(){return {ok:true};}
 export async function loadEnglishPaper(){return null;}
 export async function checkPurchasedPaperAccess(){return {ok:true};}export async function checkQuestionAccess(){return {ok:true};}
 export async function quoteQuestions(){return {ok:true,total:0,balance:2000,counts:{MCQ:2,SHORT:0,CQ:0},admin:false,canAfford:true};}export async function purchaseQuestions(){return {ok:true};}`;
@@ -92,7 +94,7 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
         ? path.join(root, "public/fonts", path.basename(u.pathname))
         : path.join(
             out,
-            ["/", "/qb", "/drawer"].includes(u.pathname)
+            ["/", "/qb", "/drawer", "/short"].includes(u.pathname)
               ? "index.html"
               : path.basename(u.pathname),
           );
@@ -143,6 +145,22 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       assert.ok(metrics.preview.width>100);
       assert.equal(metrics.overflow,false,JSON.stringify(metrics));
       assert.equal(metrics.modal,false); assert.notEqual(metrics.bodyOverflow,'hidden');
+      const cards=page.locator('.qb-header-cards [role="tab"]');
+      assert.equal(await cards.count(),2);
+      const firstCard=await cards.nth(0).boundingBox(),secondCard=await cards.nth(1).boundingBox();
+      assert.ok(Math.abs(firstCard.width-secondCard.width)<1);
+      assert.equal(firstCard.height,secondCard.height);
+      assert.equal(await page.getByRole('tabpanel').isVisible(),false);
+      for(const mode of ['Smart','Dynamic']){
+        await page.getByRole('tab',{name:mode+' Header',exact:true}).click();
+        assert.equal(await page.getByRole('tabpanel').isVisible(),true);
+        await page.getByRole('button',{name:'Create your first '+mode+' Header',exact:true}).click();
+        assert.equal(await page.getByRole('dialog').isVisible(),true);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.getByRole('dialog').count(),0);
+      }
+      await page.getByRole('tab',{name:'Dynamic Header',exact:true}).click();
+      assert.equal(await page.getByRole('tabpanel').isVisible(),false);
       // Exercise live updates, history and unrestricted focus across both columns.
       const edit=page.getByRole('switch',{name:'এডিটিং মোড',exact:false});
       await edit.check();
@@ -155,7 +173,7 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       assert.equal(await size.inputValue(),originalSize);
       await page.locator('.qb-settings-sidebar').getByRole('button',{name:'↷ রিডু',exact:true}).click();
       assert.equal(await size.inputValue(),'18');
-      const setup=page.getByText('হেডার, Page Setup ও অতিরিক্ত সেটিংস',{exact:true});
+      const setup=page.getByText('Page Setup ও অতিরিক্ত সেটিংস',{exact:true});
       await setup.click();
       const school=page.getByRole('textbox',{name:'স্কুল / প্রতিষ্ঠানের নাম',exact:true});
       await school.fill('Live school '+width);
@@ -172,8 +190,22 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       assert.equal(await page.locator('.qb-settings-sidebar').isVisible(),false);
       assert.equal(await page.locator('#paper .paper-sheet').first().isVisible(),true);
       if([390,1280].includes(width)) await page.pdf({path:path.join(out,`database-${width}.pdf`),preferCSSPageSize:true});
-      assert.deepEqual(errors,[]); results.push({width,...metrics,printSidebarHidden:true,liveHeader:true,undoRedo:true,printAction:true,errors});
+      assert.deepEqual(errors,[]); results.push({width,...metrics,printSidebarHidden:true,liveHeader:true,undoRedo:true,printAction:true,equalHeaderCards:true,smartDynamicDialogs:true,errors});
       await context.close();
+    }
+    for(const width of [390,1280]){
+      const shortPage=await browser.newPage({viewport:{width,height:900}});
+      await shortPage.goto(base+'/short');
+      const question=shortPage.locator('#paper .paper-sheet .paper-question').first();await question.waitFor();
+      assert.match(await question.innerText(),/প্রথম বারোটি সংখ্যার যোগফল/);
+      assert.doesNotMatch(await question.innerText(),/সংক্ষিপ্ত প্রশ্ন[:ঃ]/);
+      assert.equal(await question.locator('img').count(),0);
+      assert.match(await shortPage.locator('#paper .paper-sheet').first().innerText(),/সংক্ষিপ্ত উত্তর প্রশ্ন/);
+      await shortPage.locator('#paper').screenshot({path:path.join(out,`short-clean-${width}.png`)});
+      await shortPage.emulateMedia({media:'print'});
+      await shortPage.pdf({path:path.join(out,`short-clean-${width}.pdf`),preferCSSPageSize:true});
+      results.push({shortPrefixClean:true,shortSectionHeadingPreserved:true,shortPrint:true,width});
+      await shortPage.close();
     }
     const drawerPage=await browser.newPage({viewport:{width:390,height:900}});
     await drawerPage.goto(base+'/drawer');

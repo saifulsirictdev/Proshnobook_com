@@ -13,7 +13,7 @@ const image=' ![চিত্র](https://example.test/figure.svg)';
 test('geometry short rejects question-side images/HTML/missing figure references, not answer illustrations or draw requests',()=>{
  for(const text of [image,'<img src="/figure.png">','চিত্রে ABC দেখানো আছে।','প্রদত্ত চিত্র অনুসারে উত্তর দাও।']){const q=row('bad',6,'SHORT');q.text+=text;assert.equal(a.autoModelRowKind(q),null)}
  const q=row('safe',6,'SHORT');q.explanation+=image;assert.equal(a.autoModelRowKind(q),'SHORT');q.text+=' একটি ত্রিভুজ আঁকো।';assert.equal(a.autoModelRowKind(q),'SHORT');
- const algebra=row('algebra',1,'SHORT');algebra.text+=image;assert.equal(a.autoModelRowKind(algebra),'SHORT','non-geometry rules unchanged');
+ const algebra=row('algebra',1,'SHORT');algebra.text+=image;assert.equal(a.autoModelRowKind(algebra),null,'all math SHORT questions must be figure-free');
 });
 test('exactly one construction and one theorem, no diagrams anywhere in question-side geometry CQ',()=>{
  const rows=pool(3),r=a.assembleAutoModel(rows,'CQ',rng(4));assert.equal(r.ok,true);
@@ -62,4 +62,33 @@ test('provider preserves requested geometry task and refuses a different task wi
   await assert.rejects(provider.requestAutoModelGap(plan,[slot],[],'test-only-key'),/সম্পূর্ণ প্রশ্ন/);
   const data=JSON.parse(request.messages[1].content);assert.deepEqual(data.geometryTasks,['theorem']);assert.match(data.geometryRule,/no supplied images/);
  } finally {global.fetch=old;}
+});
+
+test('all SSC math SHORT chapters reject figures, including trigonometry/mensuration/statistics; CQ figures stay intact outside geometry',()=>{
+ for(let ch=1;ch<=17;ch++){
+  for(const extra of [image,'<img src="https://example.test/f.svg">','চিত্রে দেখানো কোণ নির্ণয় কর।']){
+   const q=row(`short-${ch}`,ch,'SHORT');q.text+=extra;
+   assert.equal(a.autoModelRowKind(q),null,`chapter ${ch}`);
+  }
+  const q=row(`answer-${ch}`,ch,'SHORT');q.explanation+=image;
+  assert.equal(a.autoModelRowKind(q),'SHORT','solution figures are not question figures');
+ }
+ const q=row('trig-cq',9);q.options.stimulus+=image;
+ assert.equal(a.autoModelRowKind(q),'CQ');
+ const rows=[...pool(),...Array.from({length:17},(_,i)=>({...row(`illustrated-${i}`,i+1,'SHORT'),text:'সংক্ষিপ্ত প্রশ্ন: নতুন স্বতন্ত্র প্রশ্ন '+i+image}))];
+ const selected=a.assembleAutoModel(rows,'CQ',rng(8));assert.equal(selected.ok,true);
+ assert.equal(selected.ids.some(id=>id.startsWith('illustrated-')),false);
+ const planned=s.planSyllabusModel(rows,s.resolveSyllabusSelection({category:'SSC',subject:'গণিত',variant:'CQ',topics}),rng(9));assert.equal(planned.ok,true);assert.equal(planned.ids.some(id=>id.startsWith('illustrated-')),false);
+});
+
+test('SHORT preview removes only redundant leading labels without mutating source or the section heading',()=>{
+ const cfg=p.autoModelSettings('SSC','গণিত','CQ');
+ for(const prefix of ['সংক্ষিপ্ত প্রশ্ন: ','সংক্ষিপ্ত প্রশ্নঃ ','সংক্ষিপ্ত: ','সংক্ষিপ্ত উত্তর প্রশ্ন — ','Short question: ']){
+  const q=paper(row('prefix',1,'SHORT'));q.text=prefix+'প্রথম ১২টি সংখ্যার যোগফল কত?';
+  const part=p.autoModelSections([q],cfg)[0];assert.equal(part.questions[0].q.text,'প্রথম ১২টি সংখ্যার যোগফল কত?');assert.match(part.title,/সংক্ষিপ্ত উত্তর প্রশ্ন/);assert.equal(q.text.startsWith(prefix),true);
+ }
+ const q=paper(row('normal',1,'SHORT'));q.text='সংক্ষিপ্ত প্রশ্নের সংজ্ঞা কী?';assert.equal(p.autoModelSections([q],cfg)[0].questions[0].q.text,q.text);
+ const old=paper(row('old-image',9,'SHORT'));old.text+=image;
+ assert.ok(p.autoModelIssues([old],cfg).some(x=>x.includes('নতুন Auto Model')));
+ assert.match(p.autoModelSections([old],cfg)[0].questions[0].q.text,/!\[/,'never silently destroy a figure dependency in an existing saved draft');
 });

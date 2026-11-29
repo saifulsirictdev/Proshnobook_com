@@ -157,8 +157,8 @@ export function autoModelIssues(
         geometry.filter(q => mathGeometryKind({...q, topic: q.topic ?? ""}) === "construction").length !== 1 ||
         geometry.filter(q => mathGeometryKind({...q, topic: q.topic ?? ""}) === "theorem").length !== 1)
       issues.push("জ্যামিতিতে চিত্রবিহীন ১টি সম্পাদ্য ও ১টি উপপাদ্য প্রয়োজন।");
-    if (items.some(q => questionType(q) === "SHORT" && mathDivision(q.topic ?? "")?.id === "geometry" && mathWrittenHasFigure({...q, topic: q.topic ?? ""})))
-      issues.push("সংক্ষিপ্ত প্রশ্নে ছবিনির্ভর জ্যামিতির প্রশ্ন রাখা যাবে না।");
+    if (items.some(q => questionType(q) === "SHORT" && (mathWrittenHasFigure({...q, topic: q.topic ?? ""}) || !!s.attachments[q.id]?.image)))
+      issues.push("সংক্ষিপ্ত প্রশ্নে ছবিনির্ভর বা ছবিযুক্ত প্রশ্ন রাখা যাবে না। পুরোনো খসড়ার বদলে নতুন Auto Model তৈরি করুন।");
     if (
       items.some(
         (q) =>
@@ -192,7 +192,12 @@ export function autoModelIssues(
 export function autoModelSections(items: PaperItem[], s: PaperSettings) {
   if (!s.autoModel) return null;
   const views = (qs: PaperItem[]) =>
-    qs.map((q) => {
+    qs.map((original) => {
+      // Presentation-only cleanup: retain source/answers and section headings.
+      // Do not remove any figure or mathematical content from an existing draft.
+      const q = questionType(original) === "SHORT"
+        ? { ...original, text: original.text.replace(/^(\s*(?:সংক্ষিপ্ত\s*(?:উত্তর\s*)?প্রশ্ন|সংক্ষিপ্ত|short\s+(?:answer\s+)?question)\s*[:ঃ—–-]\s*)+/i, "") }
+        : original;
       const opts = Object.entries(q.options ?? {}).filter(
         (v): v is [string, string] => typeof v[1] === "string",
       );

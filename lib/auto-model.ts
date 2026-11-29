@@ -247,7 +247,7 @@ export function autoModelRowKind(
   const cq =
     o.stimulus || o.subQuestions || sub.k || sub.ক || q.text.includes("(ক)");
   if (!cq) {
-    if (!policy && mathDivision(q.topic)?.id === "geometry" && mathWrittenHasFigure(q)) return null;
+    if (!policy && mathWrittenHasFigure(q)) return null;
     return policy && Object.keys(o).some(k=>k!=="_provenance"&&k!=="_authoring") ? null : "SHORT";
   }
   if (policy && (typeof o.stimulus!=="string" || !o.stimulus.trim())) return null;

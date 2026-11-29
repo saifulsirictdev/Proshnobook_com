@@ -1018,15 +1018,14 @@ export default function QbBuilder({
               )}
             </section>
           )}
-          {english && <HeaderManager settings={s} update={update} />}
+          <HeaderManager settings={s} update={update} compact={!english} />
           <details
             data-noprint
             className="mb-5 rounded-xl border border-slate-200 bg-white p-3"
           >
             <summary className="cursor-pointer text-sm font-semibold">
-              {english ? "Page Setup ও অতিরিক্ত সেটিংস" : "হেডার, Page Setup ও অতিরিক্ত সেটিংস"}
+              Page Setup ও অতিরিক্ত সেটিংস
             </summary>
-            {!english && <HeaderManager settings={s} update={update} />}
             <section
               data-noprint
               className="mb-5 rounded-2xl border border-slate-200 bg-white p-5"
