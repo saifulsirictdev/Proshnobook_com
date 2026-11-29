@@ -1,0 +1,201 @@
+/** Real database builder + shared settings panel with mocked network/auth/payment actions.
+ * Requires esbuild, Tailwind, playwright-core and @sparticuz/chromium in node_modules.
+ * Writes screenshots, print PDFs and result.json to .cache/database-inline-browser.
+ * No production writes or debits. Run: node scripts/paper-browser/database-inline-check.cjs
+ */
+const fs = require("node:fs"),
+  path = require("node:path"),
+  http = require("node:http"),
+  assert = require("node:assert/strict");
+const root = path.resolve(__dirname, "../.."),
+  out = path.join(root, ".cache/database-inline-browser");
+fs.mkdirSync(out, { recursive: true });
+fs.writeFileSync(
+  path.join(out, "entry.jsx"),
+  `
+import React from 'react';import{createRoot}from'react-dom/client';
+import Builder from '${root}/components/qb-builder';
+import Panel from '${root}/components/paper-builder/settings';
+import {defaults} from '${root}/lib/paper-builder';
+function Drawer(){const [open,setOpen]=React.useState(false),[s,update]=React.useState(defaults);return <><button id="open-drawer" onClick={()=>setOpen(true)}>Open settings</button><Panel settings={s} update={update} open={open} onClose={()=>setOpen(false)} edit={false} setEdit={()=>{}} onPrint={()=>{}} counts={{MCQ:2,CQ:0,SHORT:0}}/></>;}
+
+import '${root}/components/desktop-polish.css';
+window.fixtures=[{id:'q1',text:'Original database question?',type:'MCQ',correct:'a',options:{a:'One',b:'Two'},category:'SSC',subject:'Math',topic:'Numbers'}];
+window.fixtures.push({...window.fixtures[0],id:'other',text:'Unaffected question?'});localStorage.setItem('qb:selected','["q1","other"]');
+window.fetch=async(url,init)=>{if(url==='/api/qb/questions')return Response.json({items:window.fixtures});if(url==='/api/qb/replacement')return Response.json({alternatives:[{id:'q2',label:'Related alternative',subject:'Math',topic:'Numbers',type:'MCQ',locked:false,item:{...window.fixtures[0],id:'q2',text:'Choose this related question?'}},{id:'q3',label:'Locked alternative',subject:'Math',topic:'Numbers',type:'MCQ',locked:true}]});throw Error('Unexpected network: '+url);};
+createRoot(document.getElementById('root')).render(location.pathname==='/drawer'?<Drawer/>:<Builder/>);
+`,
+);
+const mockActions = `export async function listPaperHeaders(){return [];}export async function savePaperHeader(){return {ok:true};}
+export async function loadEnglishPaper(){return null;}
+export async function checkPurchasedPaperAccess(){return {ok:true};}export async function checkQuestionAccess(){return {ok:true};}
+export async function quoteQuestions(){return {ok:true,total:0,balance:2000,counts:{MCQ:2,SHORT:0,CQ:0},admin:false,canAfford:true};}export async function purchaseQuestions(){return {ok:true};}`;
+(async () => {
+  await require("esbuild").build({
+    entryPoints: [path.join(out, "entry.jsx")],
+    bundle: true,
+    outfile: path.join(out, "app.js"),
+    jsx: "automatic",
+    loader: { ".woff2": "dataurl", ".woff": "dataurl", ".ttf": "dataurl" },
+    alias: { "@": root },
+    nodePaths: [path.join(root, "node_modules")],
+    external: ["/fonts/*"],
+    define: { "process.env.NODE_ENV": '"production"' },
+    plugins: [
+      {
+        name: "local-fixtures",
+        setup(b) {
+          b.onResolve({ filter: /^@\/app\/actions\// }, (a) => ({
+            path: a.path,
+            namespace: "actions",
+          }));
+          b.onLoad({ filter: /.*/, namespace: "actions" }, () => ({
+            contents: mockActions,
+          }));
+          b.onResolve({ filter: /^next\/link$/ }, (a) => ({
+            path: a.path,
+            namespace: "link",
+          }));
+          b.onLoad({ filter: /.*/, namespace: "link" }, () => ({
+            contents:
+              'import React from "react";export default function Link({href,children,...props}){return <a href={href} {...props}>{children}</a>}',
+            loader: "jsx",
+            resolveDir: root,
+          }));
+
+        },
+      },
+    ],
+  });
+  require("node:child_process").execFileSync(
+    path.join(root, "node_modules/.bin/tailwindcss"),
+    [
+      "-i",
+      path.join(root, "app/globals.css"),
+      "-o",
+      path.join(out, "global.css"),
+      "--content",
+      path.join(root, "components/**/*.{tsx,css}"),
+      "--minify",
+    ],
+    { stdio: "pipe" },
+  );
+  fs.writeFileSync(
+    path.join(out, "index.html"),
+    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/global.css"><link rel="stylesheet" href="/app.css"><style>:root{--font-en:serif;--font-bn:QmPaperKalpurush;--qk-body:QmPaperKalpurush,serif;--qk-head:QmPaperKalpurush,serif}body{margin:0;background:#f1f5f9}@page{size:A4;margin:0}</style><main class="qm-app mx-auto max-w-[1440px] px-4 py-6"><div id="root"></div></main><script src="/app.js"></script>',
+  );
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url, "http://local");
+    const file = u.pathname.startsWith("/vendor/ocr/")
+      ? path.join(root, "public/vendor/ocr", path.basename(u.pathname))
+      : u.pathname.startsWith("/fonts/")
+        ? path.join(root, "public/fonts", path.basename(u.pathname))
+        : path.join(
+            out,
+            ["/", "/qb", "/drawer"].includes(u.pathname)
+              ? "index.html"
+              : path.basename(u.pathname),
+          );
+    if (!fs.existsSync(file)) {
+      res.writeHead(404);
+      return res.end();
+    }
+    res.setHeader(
+      "Content-Type",
+      file.endsWith(".js")
+        ? "text/javascript"
+        : file.endsWith(".css")
+          ? "text/css"
+          : file.endsWith(".woff2")
+            ? "font/woff2"
+            : "text/html",
+    );
+    res.end(fs.readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, "0.0.0.0", r));
+  const base = "http://127.0.0.1:" + server.address().port;
+  const { chromium } = require("playwright-core"),
+    pkg = process.env.CHROMIUM_EXECUTABLE_PATH
+      ? null
+      : require("@sparticuz/chromium"),
+    engine = pkg?.default ?? pkg;
+  let browser;
+  const results = [];
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      executablePath:
+        process.env.CHROMIUM_EXECUTABLE_PATH || (await engine.executablePath()),
+      args: engine?.args || ["--no-sandbox"],
+    });
+    for (const width of [320, 390, 640, 768, 1024, 1280, 1536]) {
+      const context=await browser.newContext({viewport:{width,height:900}}), page=await context.newPage(), errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(base+'/qb');
+      await page.locator('#paper .paper-sheet .paper-question').first().waitFor();
+      await page.waitForTimeout(700);
+      const metrics=await page.evaluate(()=>{
+        const panel=document.querySelector('.qb-settings-sidebar'), paper=document.querySelector('#paper'), rail=panel.getBoundingClientRect(), preview=paper.getBoundingClientRect();
+        return {rail:{x:rail.x,right:rail.right,width:rail.width},preview:{x:preview.x,right:preview.right,width:preview.width},overflow:document.documentElement.scrollWidth>innerWidth,bodyOverflow:document.body.style.overflow,modal:!!document.querySelector('[aria-modal="true"]'),scale:document.querySelector('.paper-page-viewport')?.getAttribute('style')};
+      });
+      assert.ok(metrics.rail.width>70,JSON.stringify(metrics));
+      assert.ok(metrics.rail.right<=metrics.preview.x,JSON.stringify(metrics));
+      assert.ok(metrics.preview.width>100);
+      assert.equal(metrics.overflow,false,JSON.stringify(metrics));
+      assert.equal(metrics.modal,false); assert.notEqual(metrics.bodyOverflow,'hidden');
+      // Exercise live updates, history and unrestricted focus across both columns.
+      const edit=page.getByRole('switch',{name:'এডিটিং মোড',exact:false});
+      await edit.check();
+      assert.equal(await edit.isChecked(),true);
+      await edit.uncheck();
+      const size=page.getByRole('spinbutton',{name:'ফন্ট সাইজ',exact:true});
+      const originalSize=await size.inputValue();
+      await size.fill('18');
+      await page.locator('.qb-settings-sidebar').getByRole('button',{name:'↶ আনডু',exact:true}).click();
+      assert.equal(await size.inputValue(),originalSize);
+      await page.locator('.qb-settings-sidebar').getByRole('button',{name:'↷ রিডু',exact:true}).click();
+      assert.equal(await size.inputValue(),'18');
+      const setup=page.getByText('হেডার, Page Setup ও অতিরিক্ত সেটিংস',{exact:true});
+      await setup.click();
+      const school=page.getByRole('textbox',{name:'স্কুল / প্রতিষ্ঠানের নাম',exact:true});
+      await school.fill('Live school '+width);
+      await page.waitForFunction(t=>document.querySelector('#paper .paper-sheet')?.textContent.includes(t),'Live school '+width);
+      assert.equal(await school.evaluate(el=>el===document.activeElement),true);
+      await setup.click();
+      await page.evaluate(()=>{window.printCalls=0;window.print=()=>window.printCalls++;});
+      await page.locator('.qb-settings-sidebar').getByRole('button',{name:'ডাউনলোড / প্রিন্ট',exact:true}).click();
+      await page.waitForFunction(()=>window.printCalls===1);
+      assert.equal(await page.locator('.qb-settings-sidebar').isVisible(),true);
+      await page.evaluate(()=>{document.querySelector('.qb-settings-sidebar').scrollTop=0;window.scrollTo(0,0);});
+      await page.screenshot({path:path.join(out,`database-${width}.png`),fullPage:true});
+      await page.emulateMedia({media:'print'});
+      assert.equal(await page.locator('.qb-settings-sidebar').isVisible(),false);
+      assert.equal(await page.locator('#paper .paper-sheet').first().isVisible(),true);
+      if([390,1280].includes(width)) await page.pdf({path:path.join(out,`database-${width}.pdf`),preferCSSPageSize:true});
+      assert.deepEqual(errors,[]); results.push({width,...metrics,printSidebarHidden:true,liveHeader:true,undoRedo:true,printAction:true,errors});
+      await context.close();
+    }
+    const drawerPage=await browser.newPage({viewport:{width:390,height:900}});
+    await drawerPage.goto(base+'/drawer');
+    await drawerPage.locator('#open-drawer').click();
+    assert.equal(await drawerPage.getByRole('dialog').isVisible(),true);
+    assert.equal(await drawerPage.evaluate(()=>document.body.style.overflow),'hidden');
+    await drawerPage.keyboard.press('Escape');
+    assert.equal(await drawerPage.getByRole('dialog').count(),0);
+    assert.equal(await drawerPage.evaluate(()=>document.body.style.overflow),'');
+    assert.equal(await drawerPage.locator('#open-drawer').evaluate(el=>el===document.activeElement),true);
+    await drawerPage.close();
+    results.push({sharedDefaultDrawer:true,escapeRestoresFocusAndScroll:true});
+    fs.writeFileSync(
+      path.join(out, "result.json"),
+      JSON.stringify({ results }, null, 2),
+    );
+    console.log(JSON.stringify({ ok: true, results }, null, 2));
+  } finally {
+    await browser?.close();
+    await new Promise((r) => server.close(r));
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

@@ -42,6 +42,7 @@ import {
 } from "@/lib/paper-builder";
 import "katex/dist/katex.min.css";
 import "./paper-builder/paper.css";
+import "./paper-builder/inline-workspace.css";
 const input =
   "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 export default function QbBuilder({
@@ -716,7 +717,7 @@ export default function QbBuilder({
       </div>
     );
   return (
-    <div className="paper-builder-root">
+    <div className={`paper-builder-root${english ? "" : " qb-inline-workspace"}`}>
       {!purchased && !english && <WalletCheckout ids={data.map((q) => q.id)} />}
       <style>{style}</style>
       {s.autoModel && autoModelIssues(data, s).length > 0 && (
@@ -796,12 +797,14 @@ export default function QbBuilder({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 font-semibold lg:hidden"
-          >
-            <Settings2 size={18} /> সেটিংস
-          </button>
+          {english && (
+            <button
+              onClick={() => setOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 font-semibold lg:hidden"
+            >
+              <Settings2 size={18} /> সেটিংস
+            </button>
+          )}
           <button
             onClick={() => void print("normal")}
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 font-bold text-white"
@@ -835,8 +838,9 @@ export default function QbBuilder({
           জায়গা পরীক্ষা করুন।
         </p>
       )}
-      <div className="grid items-start gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
+      <div className="qb-workspace grid items-start gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
         <PaperSettingsPanel
+          layout={english ? "drawer" : "sidebar"}
           settings={s}
           update={update}
           edit={edit}
@@ -852,7 +856,7 @@ export default function QbBuilder({
           canUndo={history.current.past.length > 0}
           canRedo={history.current.future.length > 0}
         />
-        <div className="min-w-0">
+        <div className="qb-workspace-preview min-w-0">
           <div
             data-noprint
             className="studio-toolbar mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2"
@@ -1014,14 +1018,15 @@ export default function QbBuilder({
               )}
             </section>
           )}
-          <HeaderManager settings={s} update={update} />
+          {english && <HeaderManager settings={s} update={update} />}
           <details
             data-noprint
             className="mb-5 rounded-xl border border-slate-200 bg-white p-3"
           >
             <summary className="cursor-pointer text-sm font-semibold">
-              Page Setup ও অতিরিক্ত সেটিংস
+              {english ? "Page Setup ও অতিরিক্ত সেটিংস" : "হেডার, Page Setup ও অতিরিক্ত সেটিংস"}
             </summary>
+            {!english && <HeaderManager settings={s} update={update} />}
             <section
               data-noprint
               className="mb-5 rounded-2xl border border-slate-200 bg-white p-5"

@@ -87,6 +87,7 @@ export default function PaperSettingsPanel({
   canUndo,
   canRedo,
   english = false,
+  layout = "drawer",
 }: {
   settings: PaperSettings;
   update: (s: PaperSettings) => void;
@@ -103,10 +104,12 @@ export default function PaperSettingsPanel({
   canUndo: boolean;
   canRedo: boolean;
   english?: boolean;
+  layout?: "drawer" | "sidebar";
 }) {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!open) return;
+    // A persistent workspace rail is not a modal: no scroll lock or focus trap.
+    if (layout === "sidebar" || !open) return;
     const previous = document.activeElement as HTMLElement;
     const old = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -136,7 +139,7 @@ export default function PaperSettingsPanel({
       document.removeEventListener("keydown", key);
       previous?.focus();
     };
-  }, [open, onClose]);
+  }, [open, onClose, layout]);
   const cfg = <K extends keyof PaperSettings["cfg"]>(
     key: K,
     v: PaperSettings["cfg"][K],
@@ -187,7 +190,7 @@ export default function PaperSettingsPanel({
   );
   return (
     <>
-      {open && (
+      {layout === "drawer" && open && (
         <button
           data-noprint
           aria-label="সেটিংস বন্ধ করুন"
@@ -198,11 +201,13 @@ export default function PaperSettingsPanel({
       <aside
         ref={panel}
         tabIndex={-1}
-        role={open ? "dialog" : undefined}
-        aria-modal={open || undefined}
+        role={layout === "drawer" && open ? "dialog" : undefined}
+        aria-modal={layout === "drawer" && open || undefined}
         aria-labelledby="paper-settings-title"
         data-noprint
-        className={`${open ? "fixed left-0 top-0 bottom-0 z-[80] w-[min(88vw,390px)] h-[100dvh]" : "hidden"} overflow-y-auto border border-slate-200 bg-slate-50 p-5 shadow-lg lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:rounded-2xl lg:shadow-sm`}
+        className={layout === "sidebar"
+          ? "qb-settings-sidebar border border-slate-200 bg-slate-50"
+          : `${open ? "fixed left-0 top-0 bottom-0 z-[80] w-[min(88vw,390px)] h-[100dvh]" : "hidden"} overflow-y-auto border border-slate-200 bg-slate-50 p-5 shadow-lg lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:rounded-2xl lg:shadow-sm`}
       >
         <div className="mb-5 flex items-center justify-between">
           <h2
@@ -211,14 +216,16 @@ export default function PaperSettingsPanel({
           >
             ⚙ সেটিংস
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="সেটিংস বন্ধ করুন"
-            className="rounded-lg p-2 lg:hidden"
-          >
-            <X size={20} />
-          </button>
+          {layout === "drawer" && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="সেটিংস বন্ধ করুন"
+              className="rounded-lg p-2 lg:hidden"
+            >
+              <X size={20} />
+            </button>
+          )}
         </div>
         {english ? (
           <section className="space-y-4">
