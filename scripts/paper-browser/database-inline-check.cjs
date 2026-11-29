@@ -212,6 +212,7 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       await page.waitForFunction(t=>document.querySelector('#paper .paper-sheet')?.textContent.includes(t),'Live school '+width);
       await page.evaluate(()=>{window.printCalls=0;window.print=()=>window.printCalls++;});
       await page.locator('.qb-settings-sidebar').getByRole('button',{name:'ডাউনলোড / প্রিন্ট',exact:true}).click();
+      await page.getByRole('dialog',{name:'কোন ফরম্যাটে ডাউনলোড করবেন?'}).getByRole('button',{name:/^PDF/}).click();
       await page.waitForFunction(()=>window.printCalls===1);
       assert.equal(await page.locator('.qb-settings-sidebar').isVisible(),true);
       await page.evaluate(()=>{document.querySelector('.qb-settings-sidebar').scrollTop=0;window.scrollTo(0,0);});
@@ -296,6 +297,7 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       }
       await page.evaluate(()=>{window.printCalls=0;window.print=()=>window.printCalls++;});
       await page.locator('.qb-settings-sidebar').getByRole('button',{name:'ডাউনলোড / প্রিন্ট',exact:true}).click();
+      await page.getByRole('dialog',{name:'কোন ফরম্যাটে ডাউনলোড করবেন?'}).getByRole('button',{name:/^PDF/}).click();
       await page.waitForFunction(()=>window.printCalls===1);
       await page.evaluate(()=>{document.querySelector('.qb-settings-sidebar').scrollTop=0;window.scrollTo(0,0);});
       if([6,8,12].includes(grade)&&paper===2)await page.screenshot({path:path.join(out,`english-${grade}-${paper}-${width}.png`),fullPage:true});

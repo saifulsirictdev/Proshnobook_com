@@ -15,7 +15,17 @@ import WalletCheckout from "@/components/wallet-checkout";
 import { checkPurchasedPaperAccess } from "@/app/actions/purchased-paper-access";
 import { checkQuestionAccess } from "@/app/actions/wallet";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useRef,
+  lazy,
+  Suspense,
+} from "react";
+import { deckSignature, slideQuestion } from "@/lib/question-slides";
+const QuestionDownloads = lazy(() => import("./question-slides/studio"));
 import { Download, Shuffle, Plus, AlertCircle } from "lucide-react";
 import HeaderManager from "@/components/paper-builder/header-manager";
 import DefaultHeaderEditor from "@/components/paper-builder/default-header-editor";
@@ -72,6 +82,7 @@ export default function QbBuilder({
     [ready, setReady] = useState(false),
     [error, setError] = useState("");
   const [missingCount, setMissingCount] = useState(0);
+  const [downloadChoices, setDownloadChoices] = useState(false);
   const [edit, setEdit] = useState(false),
     [division, setDivision] = useState(""),
     [storageError, setStorageError] = useState(false);
@@ -140,7 +151,9 @@ export default function QbBuilder({
       return;
     }
     if (purchased) {
-      setActionMessage("কেনা প্রশ্নপত্রে প্রশ্নের লেখা সম্পাদনা করতে পারবেন। প্রশ্নব্যাংক থেকে নতুন প্রশ্ন নিতে আলাদা নির্বাচন ও checkout প্রয়োজন।");
+      setActionMessage(
+        "কেনা প্রশ্নপত্রে প্রশ্নের লেখা সম্পাদনা করতে পারবেন। প্রশ্নব্যাংক থেকে নতুন প্রশ্ন নিতে আলাদা নির্বাচন ও checkout প্রয়োজন।",
+      );
       return;
     }
     if (exchanging) return;
@@ -162,7 +175,9 @@ export default function QbBuilder({
         }),
       );
     } catch (e) {
-      setActionMessage(e instanceof Error ? e.message : "প্রশ্ন বদলানো যায়নি।");
+      setActionMessage(
+        e instanceof Error ? e.message : "প্রশ্ন বদলানো যায়নি।",
+      );
     } finally {
       setExchanging(false);
     }
@@ -298,7 +313,10 @@ export default function QbBuilder({
   async function saveDefaultHeader(next: PaperSettings) {
     if (english) {
       if (!english.saveSettings)
-        return { ok: false, error: "প্রশ্নপত্র সেভ করার ব্যবস্থা পাওয়া যায়নি।" };
+        return {
+          ok: false,
+          error: "প্রশ্নপত্র সেভ করার ব্যবস্থা পাওয়া যায়নি।",
+        };
       const result = await english.saveSettings(next);
       if (!result.ok) return result;
     } else {
@@ -309,7 +327,8 @@ export default function QbBuilder({
         setStorageError(true);
         return {
           ok: false,
-          error: "ব্রাউজারে হেডার সেভ হয়নি। স্টোরেজ পরীক্ষা করে আবার চেষ্টা করুন।",
+          error:
+            "ব্রাউজারে হেডার সেভ হয়নি। স্টোরেজ পরীক্ষা করে আবার চেষ্টা করুন।",
         };
       }
     }
@@ -448,7 +467,7 @@ export default function QbBuilder({
   }
   const printCleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => printCleanup.current?.(), []);
-  async function print(mode: "normal" | "booklet" = "normal") {
+  async function authorizeDownload() {
     try {
       const access = english
         ? {
@@ -460,12 +479,41 @@ export default function QbBuilder({
           : await checkQuestionAccess(data.map((q) => q.id));
       if (!access.ok) {
         setActionMessage(access.error);
-        return;
+        return false;
       }
     } catch {
       setActionMessage("Payment যাচাই হয়নি। আবার চেষ্টা করুন।");
-      return;
+      return false;
     }
+    return true;
+  }
+  function slideInputs() {
+    if (data.some((q) => q.englishGroup))
+      throw new Error(
+        "Passage-সহ English গ্রুপ স্লাইডে এখনও সমর্থিত নয়। গ্রুপ ভাঙা হয়নি; Word বা PDF ব্যবহার করুন।",
+      );
+    const base = s.seed + (s.setName === "খ" ? 7919 : 0);
+    const model = autoModelSections(data, s);
+    const views = model
+      ? model.flatMap((p) => p.questions)
+      : PAPER_SECTION_ORDER.flatMap((type) =>
+          shuffled(
+            data.filter((q) => questionType(q) === type),
+            base,
+          ).map((q, i) => ({
+            q,
+            opts: shuffled(
+              Object.entries(q.options || {}).filter(
+                (v): v is [string, string] => typeof v[1] === "string",
+              ),
+              base ? base + i + 1 : 0,
+            ),
+          })),
+        );
+    return views.map((v, i) => slideQuestion(v.q, i + 1, v.opts, s));
+  }
+  async function print(mode: "normal" | "booklet" = "normal") {
+    if (!(await authorizeDownload())) return;
     // Never let a cancelled/stale booklet session affect a normal PDF.
     printCleanup.current?.();
     await document.fonts.ready;
@@ -661,7 +709,8 @@ export default function QbBuilder({
       </div>
     );
   }
-  if (loading) return <p className="py-12 text-center">প্রশ্নপত্র প্রস্তুত হচ্ছে…</p>;
+  if (loading)
+    return <p className="py-12 text-center">প্রশ্নপত্র প্রস্তুত হচ্ছে…</p>;
   if (error)
     return (
       <div role="alert" className="rounded-xl bg-red-50 p-6 text-red-800">
@@ -692,14 +741,36 @@ export default function QbBuilder({
   return (
     <div className="paper-builder-root qb-inline-workspace">
       <style>{style}</style>
+      {downloadChoices && (
+        <Suspense
+          fallback={
+            <p data-noprint role="status">
+              ডাউনলোডের অপশন লোড হচ্ছে…
+            </p>
+          }
+        >
+          <QuestionDownloads
+            onClose={() => setDownloadChoices(false)}
+            onPDF={() => {
+              setDownloadChoices(false);
+              void print("normal");
+            }}
+            authorize={authorizeDownload}
+            questions={slideInputs}
+            signature={deckSignature(data, s)}
+            paperRoot={() => previewRef.current}
+            title={s.info.exam || "আমার প্রশ্নপত্র"}
+          />
+        </Suspense>
+      )}
       {missingCount > 0 && (
         <p
           role="alert"
           data-noprint
           className="mb-3 rounded-xl bg-amber-50 p-3 text-amber-900"
         >
-          নির্বাচিত {missingCount}টি প্রশ্ন লোড হয়নি বা এখন ব্যবহারযোগ্য নয়। আবার
-          প্রশ্ন বাছাই করুন।
+          নির্বাচিত {missingCount}টি প্রশ্ন লোড হয়নি বা এখন ব্যবহারযোগ্য নয়।
+          আবার প্রশ্ন বাছাই করুন।
         </p>
       )}
       {s.show.divisions && division && divisions.includes(division) && (
@@ -708,8 +779,8 @@ export default function QbBuilder({
           role="status"
           className="mb-3 rounded-xl bg-amber-50 p-3 text-amber-900"
         >
-          CQ বিভাগ ফিল্টার সক্রিয়: {division}। সব সৃজনশীল প্রশ্ন দেখতে বিভাগ থেকে “সব
-          বিভাগ” নির্বাচন করুন।
+          CQ বিভাগ ফিল্টার সক্রিয়: {division}। সব সৃজনশীল প্রশ্ন দেখতে বিভাগ
+          থেকে “সব বিভাগ” নির্বাচন করুন।
         </p>
       )}
 
@@ -730,7 +801,7 @@ export default function QbBuilder({
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => void print("normal")}
+            onClick={() => setDownloadChoices(true)}
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 font-bold text-white"
           >
             <Download size={18} /> ডাউনলোড
@@ -758,8 +829,8 @@ export default function QbBuilder({
           role="alert"
           className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800"
         >
-          ব্রাউজারের স্টোরেজে সেটিংস রাখা যায়নি। সেভ করার আগে স্টোরেজের অনুমতি/খালি
-          জায়গা পরীক্ষা করুন।
+          ব্রাউজারের স্টোরেজে সেটিংস রাখা যায়নি। সেভ করার আগে স্টোরেজের
+          অনুমতি/খালি জায়গা পরীক্ষা করুন।
         </p>
       )}
       <div className="qb-workspace grid items-start gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
@@ -774,7 +845,7 @@ export default function QbBuilder({
           counts={counts}
           supportHref={supportHref}
           tutorialHref={tutorialHref}
-          onPrint={() => void print("normal")}
+          onPrint={() => setDownloadChoices(true)}
           onUndo={undo}
           onRedo={redo}
           canUndo={history.current.past.length > 0}
@@ -861,8 +932,8 @@ export default function QbBuilder({
                 </button>
               </div>
               <p className="text-xs">
-                একই বিষয়, অধ্যায় ও ধরন। নির্বাচন না করা পর্যন্ত বর্তমান প্রশ্ন বদলাবে
-                না।
+                একই বিষয়, অধ্যায় ও ধরন। নির্বাচন না করা পর্যন্ত বর্তমান প্রশ্ন
+                বদলাবে না।
               </p>
               <div className="mt-2 grid gap-3 md:grid-cols-2">
                 {alternatives.choices.map((candidate) => (
@@ -908,7 +979,8 @@ export default function QbBuilder({
                     ) : (
                       <>
                         <p>
-                          সম্পূর্ণ প্রশ্ন দেখতে আগে ব্যবহারাধিকার/checkout প্রয়োজন।
+                          সম্পূর্ণ প্রশ্ন দেখতে আগে ব্যবহারাধিকার/checkout
+                          প্রয়োজন।
                         </p>
                         <button
                           type="button"
