@@ -8,6 +8,22 @@
 .rp-root * {
   box-sizing: border-box;
 }
+/* PDF setup owns its typography, including the live sheet and direct-print
+   output. Keep this scoped: library chrome and database papers are unchanged.
+   The source PDF is a raster image; its embedded lettering is not re-typeset. */
+.qm-app .rp-root.rp-studio {
+  --rp-setup-font: "QmPaperKalpurush", var(--font-en), serif;
+  --qm-ui-font: var(--rp-setup-font);
+  --qk-body: var(--rp-setup-font);
+  --qk-head: var(--rp-setup-font);
+  font-family: var(--rp-setup-font);
+}
+.qm-app .rp-root.rp-studio :is(h1, h2, h3, button, input, select, textarea),
+.qm-app .rp-root.rp-studio .rp-print-sheet,
+.qm-app .rp-root.rp-studio .custom-paper-header,
+.qm-app .rp-root.rp-studio .default-paper-header {
+  font-family: var(--rp-setup-font);
+}
 .rp-root h1 {
   font-family: var(--qk-head), sans-serif;
   font-size: clamp(1.7rem, 4vw, 2.5rem);
