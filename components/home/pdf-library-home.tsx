@@ -43,7 +43,7 @@ export default function PdfLibraryHome({ papers, catalog, initial }: {
 
       <section className="ph-library-section" id="paper-library" aria-labelledby="ph-library-title">
         <div className="ph-section-heading">
-          <div><span className="ph-kicker">প্রশ্নপত্রের সংগ্রহ</span><h2 id="ph-library-title">আপনার পরের প্রশ্নপত্র এখানেই</h2><p>উপলব্ধ বোর্ড প্রশ্ন ও স্কুলের মডেল টেস্ট থেকে বেছে নিন।</p></div>
+          <div><span className="ph-kicker">প্রশ্নপত্রের সংগ্রহ</span><h2 id="ph-library-title">বিগত সালের বোর্ড প্রশ্নপত্র থেকে প্রশ্ন তৈরি করুন মিনিটে</h2><p>উপলব্ধ বোর্ড প্রশ্ন ও স্কুলের মডেল টেস্ট থেকে বেছে নিন।</p></div>
           <Link href="/ready-papers/saved" className="ph-saved-link"><BookOpen size={17} aria-hidden="true" /> আমার প্রশ্নপত্র <ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
         {papers === null ? (

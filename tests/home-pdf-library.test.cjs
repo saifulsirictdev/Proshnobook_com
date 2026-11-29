@@ -49,11 +49,19 @@ test("homepage shows both original creation paths and real searchable PDF cards"
   for (const path of ["/question-builder", "/ready-papers", "/ready-papers/public-paper", "/ready-papers/upload", "/ready-papers/saved", "/marketplace"])
     assert.ok(html.includes(`href="${path}"`), path);
   assert.match(html, /সঠিক প্রশ্ন খুঁজুন/);
+  assert.match(html, /<h2 id="ph-library-title">বিগত সালের বোর্ড প্রশ্নপত্র থেকে প্রশ্ন তৈরি করুন মিনিটে<\/h2>/);
+  assert.doesNotMatch(html, /আপনার পরের প্রশ্নপত্র এখানেই/);
   assert.match(html, /আপনার প্রশ্নপত্র খুঁজে নিন/);
   assert.match(html, /বাংলা বোর্ড প্রশ্ন/);
   assert.equal(props.papers[0].grade, "SSC");
   assert.match(html, /১<\/strong>টি প্রশ্নপত্র/);
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
+});
+test("requested board-paper headline is larger on phones and desktop without changing other headings", () => {
+  const css = fs.readFileSync("components/home/pdf-library-home.css", "utf8");
+  assert.match(css, /\.ph-home \.ph-section-heading h2 \{ font-size: clamp\(32px, 3\.2vw, 42px\); font-weight: 700/);
+  assert.match(css, /\.ph-home \.ph-section-heading h2 \{ font-size: clamp\(28px, 7\.5vw, 32px\)/);
+  assert.match(css, /\.ph-section-heading > div \{ min-width: 0; \}/);
 });
 test("home preserves shareable filters and group/part navigation", async () => {
   const { html, props } = await renderHome([record], { grade: "9", q: "বাংলা", year: "2024", source: "ঢাকা", group: "original" });
