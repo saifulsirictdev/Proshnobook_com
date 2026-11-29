@@ -9,7 +9,8 @@ Open Database builder → Download → Slides → Review. The **টিচিং 
 - Line, arrow, ellipse, rectangle; plain Bangla/English typed text at the tapped point.
 - Object eraser (removes an ink stroke/shape/text object, never original questions or figures).
 - Per-slide undo/redo (30 recent edits in the open studio), confirm-before-clear, undo after clear.
-- Collapsible toolbar and full-screen classroom mode. Supported browsers use the Fullscreen API; other browsers use a full-viewport dialog. Exit is always available. Phone users can rotate to landscape for a larger board.
+- Classroom mode fits and centers the slide in the entire viewport, in portrait or landscape, including rotation. A floating pen button at the bottom opens/closes all tools in one horizontally scrollable row. Tools and compact navigation/exit controls overlay the canvas: toggling tools never resizes/reflows the board. Icon-only tools keep accessible names and hover titles.
+- The activation tap requests real browser fullscreen on the document root with `navigationUI: "hide"` (not on the modal dialog, which browsers reject). Standard and prefixed WebKit APIs are supported. Browser/Escape exit returns to review. Unsupported/denied browsers retain the same full-viewport CSS fallback; **CSS cannot force their address/search bar to disappear**. Rotate a phone to landscape for a larger board.
 - Independent ink on question, answer and blank slides, persisted as a versioned local draft scoped to the paper signature. Reopening restores ink, not undo history. No question-bank or wallet writes.
 - **PPTX-এ বোর্ডের লেখা–আঁকা রাখুন** checkbox. Export can include or omit ink without deleting the saved ink.
 
@@ -38,10 +39,10 @@ Repeated PPTX export additionally no longer requests html-to-image's `preferredF
 
 ```sh
 npm run typecheck
-node --test tests/teaching-board.test.cjs tests/question-slides.test.cjs tests/database-inline-workspace.test.cjs tests/paper-builder.test.cjs tests/paper-generation.test.cjs tests/paper-cq-marks.test.cjs
+node --test tests/board-fullscreen.test.cjs tests/teaching-board.test.cjs tests/question-slides.test.cjs tests/database-inline-workspace.test.cjs tests/paper-builder.test.cjs tests/paper-generation.test.cjs tests/paper-cq-marks.test.cjs
 LD_LIBRARY_PATH=/tmp/al2023/lib NODE_PATH=/home/user/Proshnobook_com/.cache/homepage-redesign/tools/node_modules node scripts/paper-browser/question-slides-check.cjs
 ```
 
-Browser checks use real components and mocked access/network only, at 390/768/1440px: drawing all tools, touch tap, unchanged underlying question position, undo/redo/object erase/confirmed clear, typed Bangla, independent slide ink, reload restore, full-screen fit/collapse/exit, actual inked/uninked PPTX downloads, and actual DOCX download with default printable header. Additional browser-built DOCX fixtures test two columns over two pages and landscape three columns over two pages, including rasterized tables. ZIP/XML/fonts/positions/media are checked separately with Python Office readers. No production wallet charges or database writes are used.
+Browser checks use real components and mocked access/network only, at 390/768/1440px: drawing all tools, touch tap, unchanged underlying question position, undo/redo/object erase/confirmed clear, typed Bangla, independent slide ink, reload restore, real root fullscreen, largest-possible centered aspect fit at 390×960 / 960×390 / 390×844 / 1024×768, repeated no-reflow toolbar toggles, one-row tool reachability, rotation with per-slide ink retention, browser exit, denied-API landscape fallback and explicit exit, actual inked/uninked PPTX downloads, and actual DOCX download with default printable header. Additional browser-built DOCX fixtures test two columns over two pages and landscape three columns over two pages, including rasterized tables. ZIP/XML/fonts/positions/media are checked separately with Python Office readers. No production wallet charges or database writes are used.
 
-Backups are under `.cache/interactive-board/before/` with base SHA and SHA-256 manifest. Production rollback remains the prior deployed slide release `dpl_8JBvYCEYBkQoueRqWXuGtr7dBf5u` until this change is explicitly deployed.
+Original board/DOCX backups are under `.cache/interactive-board/before/`. This fullscreen redesign has its own six-file backup under `.cache/board-fullscreen/before/`, with base SHA `21ddf99ba93a2734f2a8aedf36a3fab5036ab5c9` and SHA-256 manifest. The redesign is not deployed by running these checks. Existing production/rollback for this change is `dpl_4KW96mUZGMsYKaYFqVdomyknFFxY` (the prior board/DOCX release).

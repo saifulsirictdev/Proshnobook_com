@@ -850,7 +850,7 @@
   display: none;
 }
 .qe-class-dialog .qe-studio {
-  padding: 6px;
+  padding: 0;
   height: 100%;
   box-sizing: border-box;
   overflow: hidden;
@@ -859,13 +859,13 @@
   display: none;
 }
 .qe-class-dialog .qe-board-panel {
+  position: relative;
   margin: 0;
   border: 0;
-  padding: 6px;
+  padding: 0;
   background: #102535;
+  width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: column;
   border-radius: 0;
   box-sizing: border-box;
   overflow: hidden;
@@ -875,20 +875,120 @@
   > :not(.qe-board-toolbar):not(.qe-preview-width):not(.qe-slide-nav) {
   display: none;
 }
-.qe-class-dialog .qe-board-toolbar {
-  flex: none;
-  margin: 0 0 6px;
-  padding: 8px;
-}
+/* Neither intrinsic slide dimensions nor overlay controls participate in sizing. */
 .qe-class-dialog .qe-preview-width {
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   overflow: hidden;
+  border-radius: 0;
+}
+.qe-class-dialog .qe-board-toolbar {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  z-index: 5;
+}
+.qe-class-dialog .qe-board-toolbar-heading {
+  margin: 0;
+}
+.qe-class-dialog .qe-board-toolbar-heading > strong,
+.qe-class-dialog .qe-board-toolbar-heading > span,
+.qe-class-dialog .qe-board-toolbar-heading .qe-btn > span,
+.qe-class-dialog .qe-board-toolbar > .qe-muted {
+  display: none;
+}
+.qe-class-dialog .qe-board-toolbar-heading .qe-btn {
+  pointer-events: auto;
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #f0f9f7f5;
+  color: #105c53;
+  box-shadow: 0 3px 16px #0004;
+}
+.qe-class-dialog .qe-board-toolbar-heading .qe-board-toggle {
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: max(8px, env(safe-area-inset-left));
+}
+.qe-class-dialog .qe-board-toolbar-heading .qe-btn:last-child {
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+}
+.qe-class-dialog .qe-board-toggle[aria-expanded="true"] {
+  background: #b9f3dc;
+}
+.qe-class-dialog .qe-board-tool-row {
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 52px);
+  pointer-events: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  border: 1px solid #b6d9d2;
+  border-radius: 14px;
+  background: #f0f9f7f5;
+  box-shadow: 0 3px 18px #0005;
+  padding: 7px;
+  scrollbar-width: thin;
+}
+.qe-class-dialog .qe-board-tool-fields {
+  flex-wrap: nowrap;
+  width: max-content;
+  min-width: 100%;
+  gap: 6px;
+}
+.qe-class-dialog .qe-board-tool-fields > * {
+  flex-shrink: 0;
+}
+.qe-class-dialog .qe-board-tool {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+}
+.qe-class-dialog .qe-board-tool > span {
+  display: none;
+}
+.qe-class-dialog .qe-board-tool-fields label {
+  gap: 1px;
+  font-size: 11px;
+}
+.qe-class-dialog .qe-board-color input {
+  width: 42px;
+  height: 28px;
+  min-height: 0;
+  padding: 2px;
 }
 .qe-class-dialog .qe-slide-nav {
-  flex: none;
-  margin: 5px 0 0;
+  position: absolute;
+  z-index: 6;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  right: max(8px, env(safe-area-inset-right));
+  margin: 0;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #102535eb;
   color: white;
+}
+.qe-class-dialog .qe-slide-nav > span {
+  color: white;
+  font-size: 12px;
+}
+.qe-class-dialog .qe-slide-nav .qe-btn {
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 12px;
 }
 @media (max-width: 600px) {
   .qe-board-toolbar {

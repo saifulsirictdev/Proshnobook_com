@@ -384,7 +384,7 @@ export function BoardTools({
   onClassMode: () => void;
   onClear: () => void;
 }) {
-  const [collapsed, setCollapsed] = useState(false),
+  const [collapsed, setCollapsed] = useState(classMode),
     h = board.history(id);
   return (
     <div
@@ -398,22 +398,32 @@ export function BoardTools({
           {board.tool === "select" ? "প্রশ্ন সম্পাদনা মোড" : "লেখা–আঁকা মোড"}
         </span>
         <button
-          className="qe-btn"
           type="button"
+          aria-label={collapsed ? "টুল দেখান" : "টুল গুটান"}
+          title={collapsed ? "টুল দেখান" : "টুল গুটান"}
+          className="qe-btn qe-board-toggle"
           aria-expanded={!collapsed}
           onClick={() => setCollapsed(!collapsed)}
         >
-          {collapsed ? <ChevronUp size={16} /> : <ChevronDown size={16} />}{" "}
-          {collapsed ? "টুল দেখান" : "টুল গুটান"}
+          {classMode ? (
+            <Pencil size={21} />
+          ) : collapsed ? (
+            <ChevronUp size={16} />
+          ) : (
+            <ChevronDown size={16} />
+          )}
+          <span>{collapsed ? "টুল দেখান" : "টুল গুটান"}</span>
         </button>
         <button
           type="button"
           className="qe-btn"
           disabled={busy}
           onClick={onClassMode}
+          aria-label={classMode ? "ক্লাস মোড বন্ধ" : "পূর্ণস্ক্রিন ক্লাস"}
+          title={classMode ? "ক্লাস মোড বন্ধ" : "পূর্ণস্ক্রিন ক্লাস"}
         >
           {classMode ? <Minimize size={16} /> : <Maximize size={16} />}{" "}
-          {classMode ? "ক্লাস মোড বন্ধ" : "পূর্ণস্ক্রিন ক্লাস"}
+          <span>{classMode ? "ক্লাস মোড বন্ধ" : "পূর্ণস্ক্রিন ক্লাস"}</span>
         </button>
       </div>
       {!collapsed && (
@@ -482,6 +492,8 @@ export function BoardTools({
               type="button"
               className="qe-board-tool"
               disabled={!h.present.length}
+              aria-label="আঁকা মুছুন"
+              title="আঁকা মুছুন"
               onClick={onClear}
             >
               <Trash2 size={19} />

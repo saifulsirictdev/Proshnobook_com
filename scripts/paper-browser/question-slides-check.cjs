@@ -168,14 +168,30 @@ import {wordLayoutFromPaper} from '${root}/lib/question-word-layout';window.test
     errors = [];
   async function proof(page, name) {
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({
-      path: path.join(out, name + ".png"),
-      fullPage: true,
-    });
-    if (await page.locator(".qe-preview-width [data-slide-canvas]").count())
-      await page
-        .locator(".qe-preview-width [data-slide-canvas]")
-        .screenshot({ path: path.join(out, name + "-canvas.png") });
+    const inClass = await page.locator(".qe-class-dialog").count();
+    if (inClass) {
+      // Playwright screenshot helpers restore the context's original viewport,
+      // undoing a fullscreen device-rotation override. Capture its actual metrics.
+      const session = await page.context().newCDPSession(page);
+      const shot = await session.send("Page.captureScreenshot", {
+        format: "png",
+        captureBeyondViewport: false,
+      });
+      fs.writeFileSync(
+        path.join(out, name + ".png"),
+        Buffer.from(shot.data, "base64"),
+      );
+      await session.detach();
+    } else {
+      await page.screenshot({
+        path: path.join(out, name + ".png"),
+        fullPage: true,
+      });
+      if (await page.locator(".qe-preview-width [data-slide-canvas]").count())
+        await page
+          .locator(".qe-preview-width [data-slide-canvas]")
+          .screenshot({ path: path.join(out, name + "-canvas.png") });
+    }
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth + 2,
@@ -344,30 +360,177 @@ import {wordLayoutFromPaper} from '${root}/lib/question-word-layout';window.test
         await page.touchscreen.tap(r.x + r.width * 0.85, r.y + r.height * 0.85);
         assert.equal(await inkCount(), 8);
       }
+      const savedInk = await inkCount();
+      const stage = page.locator(".qe-preview-width [data-slide-canvas]");
+      async function fittedBoard() {
+        await page.waitForFunction(() => {
+          const el = document.querySelector(
+            ".qe-class-dialog .qe-preview-width [data-slide-canvas]",
+          );
+          if (!el) return false;
+          const r = el.getBoundingClientRect();
+          const scale = Math.min(
+            innerWidth / el.offsetWidth,
+            innerHeight / el.offsetHeight,
+          );
+          return (
+            Math.abs(r.width - el.offsetWidth * scale) < 2 &&
+            Math.abs(r.height - el.offsetHeight * scale) < 2 &&
+            Math.abs(r.x - (innerWidth - r.width) / 2) < 2 &&
+            Math.abs(r.y - (innerHeight - r.height) / 2) < 2
+          );
+        });
+        return stage.boundingBox();
+      }
       await page
         .getByRole("button", { name: "পূর্ণস্ক্রিন ক্লাস", exact: true })
         .click();
       await page.locator(".qe-class-dialog").waitFor();
-      await page
-        .getByRole("button", { name: "টুল গুটান", exact: true })
-        .click();
-      const stage = page.locator(".qe-preview-width [data-slide-canvas]");
-      await stage.scrollIntoViewIfNeeded();
-      const bounds = await stage.boundingBox();
-      assert.ok(
-        bounds.x >= -1 &&
-          bounds.y >= -1 &&
-          bounds.x + bounds.width <= width + 2 &&
-          bounds.y + bounds.height <= 962,
-        "class board must fit viewport",
+      await page.waitForFunction(
+        () => document.fullscreenElement === document.documentElement,
+      );
+      assert.equal(
+        await page.evaluate(() => document.fullscreenElement.tagName),
+        "HTML",
+        "activation requests real fullscreen on the valid document root, not a modal dialog",
+      );
+      const device = await ctx.newCDPSession(page);
+      // Window-manager resizing is forbidden during real Chromium fullscreen;
+      // device metrics emulate phone rotation without leaving fullscreen.
+      async function rotate(viewport) {
+        await device.send("Emulation.setDeviceMetricsOverride", {
+          ...viewport,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await page.waitForFunction(
+          (v) => innerWidth === v.width && innerHeight === v.height,
+          viewport,
+        );
+      }
+      for (const viewport of [
+        { width, height: 960 },
+        { width: 960, height: 390 },
+        { width: 390, height: 844 },
+        { width: 1024, height: 768 },
+      ]) {
+        await rotate(viewport);
+        const before = await fittedBoard();
+        assert.equal(
+          await page.locator(".qe-board-tool-row").count(),
+          0,
+          "class tools start collapsed",
+        );
+        for (let repeat = 0; repeat < 2; repeat++) {
+          await page
+            .getByRole("button", { name: "টুল দেখান", exact: true })
+            .click();
+          const after = await fittedBoard();
+          for (const key of ["x", "y", "width", "height"])
+            assert.ok(
+              Math.abs(before[key] - after[key]) < 1,
+              "tools cannot reflow the board",
+            );
+          const row = await page
+            .locator(".qe-board-tool-fields")
+            .evaluate((el) => {
+              const rects = [...el.children].map((e) =>
+                e.getBoundingClientRect(),
+              );
+              return {
+                tops: rects.map((r) => r.top),
+                bottoms: rects.map((r) => r.bottom),
+              };
+            });
+          assert.ok(
+            Math.max(...row.tops) < Math.min(...row.bottoms),
+            "all tools must share one horizontal row",
+          );
+          // The final tool must remain reachable by horizontal scrolling on phones.
+          await page
+            .getByRole("button", { name: "আঁকা মুছুন", exact: true })
+            .scrollIntoViewIfNeeded();
+          if (repeat === 0)
+            await proof(
+              page,
+              `class-tools-${width}-${viewport.width}x${viewport.height}`,
+            );
+          await page
+            .getByRole("button", { name: "টুল গুটান", exact: true })
+            .click();
+        }
+        await page
+          .getByRole("button", { name: "টুল দেখান", exact: true })
+          .click();
+        await ink("কলম", 0.12, 0.42, 0.22, 0.45);
+        assert.equal(
+          await inkCount(),
+          savedInk + 1,
+          "rotated drawing still maps pointer coordinates",
+        );
+        assert.equal(
+          await text.getAttribute("style"),
+          textPosition,
+          "rotated ink never moves question text",
+        );
+        await page
+          .getByRole("button", { name: "বোর্ড Undo", exact: true })
+          .click();
+        assert.equal(await inkCount(), savedInk);
+        await page
+          .getByRole("button", { name: "টুল গুটান", exact: true })
+          .click();
+        await proof(
+          page,
+          `class-fit-${width}-${viewport.width}x${viewport.height}`,
+        );
+      }
+      await rotate({ width, height: 960 });
+      await fittedBoard();
+      await page.getByRole("button", { name: "পরের →", exact: true }).click();
+      assert.equal(await inkCount(), 0);
+      await page.getByRole("button", { name: "← আগের", exact: true }).click();
+      assert.equal(
+        await inkCount(),
+        savedInk,
+        "rotation/navigation must retain per-slide ink",
       );
       await proof(page, `teaching-board-${width}`);
+      // Browser/Escape exit must return to review too.
+      await page.evaluate(() => document.exitFullscreen());
+      await page.locator(".qe-class-dialog").waitFor({ state: "detached" });
+      await device.send("Emulation.clearDeviceMetricsOverride");
+      await device.detach();
+      await page.setViewportSize({ width, height: 960 });
+      // Denied Fullscreen API must still produce the exact same fitted fallback.
+      await page.evaluate(() => {
+        window.savedFullscreen = document.documentElement.requestFullscreen;
+        document.documentElement.requestFullscreen = () =>
+          Promise.reject(new Error("Fullscreen denied"));
+      });
       await page
-        .getByRole("button", { name: "ক্লাস মোড বন্ধ", exact: true })
+        .getByRole("button", { name: "পূর্ণস্ক্রিন ক্লাস", exact: true })
         .click();
+      await fittedBoard();
+      assert.equal(
+        await page.evaluate(() => !!document.fullscreenElement),
+        false,
+      );
+      await page.setViewportSize({ width: 844, height: 390 });
+      await fittedBoard();
       await page
         .getByRole("button", { name: "টুল দেখান", exact: true })
         .click();
+      await fittedBoard();
+      await proof(page, `class-fallback-landscape-${width}`);
+      await page
+        .getByRole("button", { name: "ক্লাস মোড বন্ধ", exact: true })
+        .click();
+      await page.locator(".qe-class-dialog").waitFor({ state: "detached" });
+      await page.evaluate(() => {
+        document.documentElement.requestFullscreen = window.savedFullscreen;
+      });
+      await page.setViewportSize({ width, height: 960 });
       await page.getByRole("button", { name: "পরের →", exact: true }).click();
       assert.equal(await inkCount(), 0);
       await page.getByRole("button", { name: "← আগের", exact: true }).click();

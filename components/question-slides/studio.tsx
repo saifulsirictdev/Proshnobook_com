@@ -33,6 +33,12 @@ import {
   useTeachingBoard,
 } from "./teaching-board";
 import type { BoardPoint } from "@/lib/teaching-board";
+import {
+  fitBoardScale,
+  boardFullscreenElement,
+  enterBoardFullscreen,
+  exitBoardFullscreen,
+} from "@/lib/board-fullscreen";
 import "./slides.css";
 
 export function ExportDialog({
@@ -438,10 +444,12 @@ function SlideStudio({
     if (!el) return;
     const resize = new ResizeObserver(() =>
       setScale(
-        Math.min(
-          1,
-          el.clientWidth / size.width,
-          classMode ? el.clientHeight / size.height : 1,
+        fitBoardScale(
+          el.clientWidth,
+          el.clientHeight,
+          size.width,
+          size.height,
+          classMode,
         ),
       ),
     );
@@ -462,34 +470,37 @@ function SlideStudio({
     const dialog = preview.current?.closest("dialog");
     dialog?.classList.toggle("qe-class-dialog", classMode);
     const exit = () => {
-      if (!document.fullscreenElement) setClassMode(false);
+      if (!boardFullscreenElement(document)) setClassMode(false);
     };
     document.addEventListener("fullscreenchange", exit);
+    document.addEventListener("webkitfullscreenchange", exit);
     const fallbackExit = () => {
       setClassMode(false);
-      if (document.fullscreenElement)
-        void document.exitFullscreen().catch(() => {});
+      void exitBoardFullscreen(document);
     };
     dialog?.addEventListener("qe-exit-class", fallbackExit);
     return () => {
       dialog?.removeEventListener("qe-exit-class", fallbackExit);
       dialog?.classList.remove("qe-class-dialog");
       document.removeEventListener("fullscreenchange", exit);
+      document.removeEventListener("webkitfullscreenchange", exit);
     };
   }, [classMode]);
+  useEffect(
+    () => () => {
+      void exitBoardFullscreen(document);
+    },
+    [],
+  );
   async function toggleClassMode() {
     if (classMode) {
       setClassMode(false);
-      if (document.fullscreenElement)
-        await document.exitFullscreen().catch(() => {});
+      await exitBoardFullscreen(document);
       return;
     }
     setClassMode(true);
-    try {
-      await preview.current?.closest("dialog")?.requestFullscreen?.();
-    } catch {
-      /* Full-viewport classroom fallback for iOS/unsupported browsers. */
-    }
+    // Must run directly from the activation tap, before awaiting anything.
+    await enterBoardFullscreen(document);
   }
   function baseIndex() {
     const base = buildDeck(questions, settings);
@@ -931,6 +942,7 @@ function SlideStudio({
                 </p>
               )}
               <BoardTools
+                key={classMode ? "class-tools" : "editor-tools"}
                 board={board}
                 id={current.id}
                 busy={busy}
@@ -952,8 +964,13 @@ function SlideStudio({
                   style={{
                     width: size.width,
                     height: size.height,
-                    transform: `scale(${scale})`,
-                    transformOrigin: "top left",
+                    position: classMode ? "absolute" : undefined,
+                    left: classMode ? "50%" : undefined,
+                    top: classMode ? "50%" : undefined,
+                    transform: classMode
+                      ? `translate(-50%, -50%) scale(${scale})`
+                      : `scale(${scale})`,
+                    transformOrigin: classMode ? "center" : "top left",
                   }}
                 >
                   <SlideStage
