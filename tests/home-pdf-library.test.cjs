@@ -88,8 +88,20 @@ test("reference palette, scoped cards, mobile grid and reduced-motion safeguards
   assert.match(css, /linear-gradient\(130deg, #073d48, #147f85\)/);
   assert.match(css, /\.ph-home \.rp-professional-library/);
   assert.match(css, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.match(css, /@media \(max-width: 640px\)/);
+  assert.match(css, /@media \(max-width: 767px\)/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /focus-visible/);
   assert.match(css, /\.dark \.ph-home/);
+});
+test("phone reference keeps creation first, two-column filters and touch-safe search", () => {
+  const css = fs.readFileSync("components/home/pdf-library-home.css", "utf8");
+  const mobile = css.slice(css.indexOf("@media (max-width: 767px)"), css.indexOf("@media (prefers-reduced-motion"));
+  assert.match(mobile, /\.ph-home \.ph-intro \{ display: none; \}/);
+  assert.match(mobile, /padding: 8px 15px 45px/);
+  assert.match(mobile, /min-height: 110px/);
+  assert.match(mobile, /\.ph-section-heading \{ flex-direction: column; align-items: flex-start/);
+  assert.match(mobile, /\.rp-fields \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(mobile, /\.rp-library-query input, \.ph-home \.rp-fields select \{ font-size: 16px/);
+  assert.doesNotMatch(mobile, /\.rp-fields \{ grid-template-columns: minmax/);
+  assert.doesNotMatch(css, /\.qm-site-header|\.qm-bottom-nav\s*\{/);
 });

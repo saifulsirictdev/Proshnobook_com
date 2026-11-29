@@ -83,21 +83,38 @@
   .ph-create-icon { width: 45px; height: 49px; }
   .ph-home .rp-professional-library { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 640px) {
-  .ph-home.rp-root { padding: 25px 16px 45px; }
-  .ph-intro { grid-template-columns: 1fr; gap: 22px; padding-bottom: 24px; }
-  .ph-home .ph-intro h1 { font-size: 33px; margin-top: 12px; }
-  .ph-intro-copy > p { font-size: 14px; }
-  .ph-workflow { padding: 15px 18px 7px; }
-  .ph-workflow li { padding: 9px 0; }
-  .ph-create { grid-template-columns: 1fr; gap: 12px; margin-bottom: 32px; }
-  .ph-create-card { min-height: 119px; padding: 20px; }
-  .ph-create-copy strong { font-size: 19px; }
-  .ph-section-heading { flex-wrap: wrap; margin-bottom: 18px; }
-  .ph-saved-link { padding: 9px 11px; }
-  .ph-home .rp-library-search { padding: 19px 16px; }
-  .ph-home .rp-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
-  .ph-home .rp-library-search-heading > span { width: 100%; }
+/* Match the mobile reference without changing the desktop hero or site chrome.
+   The existing global bottom bar already supplies the raised violet create action. */
+@media (max-width: 767px) {
+  .ph-home.rp-root { padding: 8px 15px 45px; }
+  /* Keep the creation choices first on phones, as in the reference. */
+  .ph-home .ph-intro { display: none; }
+  .ph-create { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 36px; }
+  .ph-create-card { min-height: 110px; padding: 18px; gap: 11px; border-radius: 18px; }
+  .ph-create-icon { width: 42px; height: 46px; border-radius: 14px; }
+  .ph-create-icon svg { width: 24px; height: 24px; }
+  .ph-create-copy { gap: 4px; }
+  .ph-create-copy small { font-size: 10px; line-height: 1.5; }
+  .ph-create-copy strong { font-size: clamp(16px, 4.6vw, 19px); line-height: 1.5; }
+  .ph-create-copy > span { font-size: 11px; line-height: 1.65; }
+  .ph-create-arrow { width: 20px; height: 20px; }
+  .ph-section-heading { flex-direction: column; align-items: flex-start; gap: 18px; margin-bottom: 17px; }
+  .ph-kicker { font-size: 11px; }
+  .ph-home .ph-section-heading h2 { font-size: 22px; line-height: 1.5; margin: 9px 0; }
+  .ph-section-heading p { font-size: 13px; line-height: 1.8; }
+  .ph-saved-link { min-height: 36px; padding: 8px 11px; border-radius: 11px; }
+  .ph-home .rp-library-search { padding: 18px 15px; border-radius: 23px; }
+  .ph-home .rp-library-search-heading { gap: 8px; margin-bottom: 20px; }
+  .ph-home .rp-library-search-heading h2 { font-size: 20px; line-height: 1.5; }
+  .ph-home .rp-library-search-heading > span { width: 100%; font-size: 12px; }
+  .ph-home .rp-library-query { margin-bottom: 18px; }
+  .ph-home .rp-library-query > div { min-height: 50px; margin-top: 8px; border-radius: 12px; padding-inline: 13px; }
+  /* A 16px control font prevents focus zoom in iOS Safari. */
+  .ph-home .rp-library-query input, .ph-home .rp-fields select { font-size: 16px; }
+  .ph-home .rp-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 11px; }
+  .ph-home .rp-fields label { min-width: 0; }
+  .ph-home .rp-fields select { min-width: 0; min-height: 44px; border-radius: 11px; padding-inline: 10px; }
+  .ph-home .rp-search-submit { min-height: 44px; }
   .ph-home .rp-professional-library { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .ph-home .rp-paper-card h2 { font-size: 20px; }
   .ph-upload { flex-wrap: wrap; padding: 21px 18px; gap: 14px; margin-top: 28px; }
@@ -105,9 +122,11 @@
   .ph-upload > a { width: 100%; margin: 0; }
 }
 @media (max-width: 360px) {
-  .ph-home .rp-fields { grid-template-columns: minmax(0, 1fr); }
-  .ph-create-card { padding: 16px; gap: 10px; }
-  .ph-create-copy strong { font-size: 17px; }
+  .ph-create-card { padding: 14px; gap: 9px; }
+  .ph-create-icon { width: 36px; height: 42px; }
+  .ph-create-copy strong { font-size: 16px; }
+  .ph-create-copy > span { font-size: 10px; }
+  .ph-home .rp-library-search-heading h2 { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ph-create-card { transition: none; }
