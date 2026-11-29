@@ -74,3 +74,28 @@ jobs:
         run: node scripts/public-release-check.cjs
       - name: Owner brand assets and install metadata (anonymous GET only)
         run: node scripts/public-brand-check.cjs
+  public-covers:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Browser tooling (no app install or credentials)
+        run: npm install --prefix "$RUNNER_TEMP/cover-tools" --ignore-scripts --no-package-lock playwright-core@1.65.1
+      - name: Anonymous GET-only actual JPEG and mobile/desktop verification
+        shell: bash
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/cover-tools/node_modules"
+          export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome)"
+          test -x "$CHROMIUM_EXECUTABLE_PATH"
+          node scripts/pdf-cover-production-check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-cover-production-proof
+          path: .cache/pdf-cover-production/
+          if-no-files-found: ignore
+          retention-days: 7
