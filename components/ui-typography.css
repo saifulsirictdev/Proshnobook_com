@@ -4,6 +4,19 @@
   .qm-app {
     --qm-ui-font: var(--qm-bangla), var(--qm-latin), "SolaimanLipi", sans-serif;
     font-family: var(--qm-ui-font) !important;
+    /* Baseline remains 16px on phones/tablets; desktop is 12.5% larger.
+       The PostCSS type pass also scales fixed-pixel and Tailwind text sizes. */
+    --qm-desktop-type-scale: 1;
+    font-size: calc(1rem * var(--qm-desktop-type-scale, 1));
+  }
+  /* Actual documents and their measurement twins must keep identical metrics.
+     Explicit pt sizes on saved/user-configured papers still take precedence. */
+  :where(.qm-app) :where(
+    #paper, #print-area, .paper-sheet, .paper-measure,
+    .rp-print-sheet, .paper-demo-sheet, .booklet-output
+  ) {
+    --qm-desktop-type-scale: 1;
+    font-size: 1rem;
   }
   .qm-app
     :is(
@@ -66,5 +79,13 @@
   .qm-app .paper-demo-sheet,
   .qm-app .paper-demo-sheet :is(h1, h2, h3) {
     font-family: "QmPaperKalpurush", var(--font-bn), serif;
+  }
+}
+
+/* All website UI: homepage, navigation, dashboards, forms and both builders.
+   Screen-only: mobile/tablet typography and printed PDFs stay unchanged. */
+@media screen and (min-width: 1024px) {
+  .qm-app {
+    --qm-desktop-type-scale: 1.125;
   }
 }
