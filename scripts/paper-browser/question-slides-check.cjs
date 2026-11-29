@@ -69,7 +69,7 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
   fs.writeFileSync(
     path.join(out, "entry.jsx"),
     `import React from 'react';import{createRoot}from'react-dom/client';import Builder from '${root}/components/qb-builder';import{defaults}from'${root}/lib/paper-builder';import '${root}/components/desktop-polish.css';
-window.authorized=true;window.accessChecks=0;window.printCalls=0;window.print=()=>window.printCalls++;const items=${JSON.stringify(fixtures)};window.fixtures=items;if(!localStorage.getItem('qb:selected'))localStorage.setItem('qb:selected',JSON.stringify(items.map(q=>q.id)));const nativeFetch=window.fetch.bind(window);window.fetch=(url,init)=>url==='/api/qb/questions'?Promise.resolve(Response.json({items})):nativeFetch(url,init);createRoot(document.getElementById('root')).render(<Builder/>);`,
+import {wordLayoutFromPaper} from '${root}/lib/question-word-layout';window.testWordLayout=wordLayoutFromPaper;window.authorized=true;window.accessChecks=0;window.printCalls=0;window.print=()=>window.printCalls++;const items=${JSON.stringify(fixtures)};window.fixtures=items;if(!localStorage.getItem('qb:selected'))localStorage.setItem('qb:selected',JSON.stringify(items.map(q=>q.id)));const nativeFetch=window.fetch.bind(window);window.fetch=(url,init)=>url==='/api/qb/questions'?Promise.resolve(Response.json({items})):nativeFetch(url,init);createRoot(document.getElementById('root')).render(<Builder/>);`,
   );
   await require(path.join(tools, "esbuild")).build({
     entryPoints: [path.join(out, "entry.jsx")],
@@ -162,6 +162,8 @@ window.authorized=true;window.accessChecks=0;window.printCalls=0;window.print=()
     headless: true,
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
+  const hash = (buffer) =>
+    require("node:crypto").createHash("sha256").update(buffer).digest("hex");
   const results = [],
     errors = [];
   async function proof(page, name) {
@@ -204,9 +206,12 @@ window.authorized=true;window.accessChecks=0;window.printCalls=0;window.print=()
       .waitFor();
   }
   try {
-    for (const width of [390, 768, 1440]) {
+    for (const width of process.env.SLIDE_BROWSER_WIDTHS
+      ? process.env.SLIDE_BROWSER_WIDTHS.split(",").map(Number)
+      : [390, 768, 1440]) {
       const ctx = await browser.newContext({
           viewport: { width, height: 960 },
+          hasTouch: width === 390,
         }),
         page = await ctx.newPage();
       page.on("pageerror", (e) => errors.push(e.message));
@@ -258,6 +263,118 @@ window.authorized=true;window.accessChecks=0;window.printCalls=0;window.print=()
       await text.focus();
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("ArrowRight");
+      const textPosition = await text.getAttribute("style");
+      async function ink(tool, x1, y1, x2, y2) {
+        await page.getByRole("button", { name: tool, exact: true }).click();
+        const surface = page.getByRole("application", {
+          name: "ইন্টার‌্যাক্টিভ লেখার বোর্ড",
+        });
+        await surface.scrollIntoViewIfNeeded();
+        const r = await surface.boundingBox();
+        await page.mouse.move(r.x + r.width * x1, r.y + r.height * y1);
+        await page.mouse.down();
+        await page.mouse.move(r.x + r.width * x2, r.y + r.height * y2, {
+          steps: 8,
+        });
+        await page.mouse.up();
+      }
+      const inkCount = () =>
+        page.locator(".qe-preview-width [data-board-mark]").count();
+      await ink("কলম", 0.1, 0.63, 0.23, 0.68);
+      assert.equal(await inkCount(), 1);
+      assert.equal(await text.getAttribute("style"), textPosition);
+      for (const [i, tool] of [
+        "হাইলাইটার",
+        "সরলরেখা",
+        "তীর",
+        "বৃত্ত",
+        "আয়তক্ষেত্র",
+      ].entries())
+        await ink(tool, 0.32 + i * 0.09, 0.65, 0.38 + i * 0.09, 0.77);
+      assert.equal(await inkCount(), 6);
+      await page
+        .getByRole("button", { name: "বোর্ড Undo", exact: true })
+        .click();
+      assert.equal(await inkCount(), 5);
+      await page
+        .getByRole("button", { name: "বোর্ড Redo", exact: true })
+        .click();
+      assert.equal(await inkCount(), 6);
+      await ink("ইরেজার", 0.14, 0.65, 0.2, 0.67);
+      assert.ok((await inkCount()) < 6);
+      await page
+        .getByRole("button", { name: "বোর্ড Undo", exact: true })
+        .click();
+      assert.equal(await inkCount(), 6);
+      await page
+        .getByRole("button", { name: "আঁকা মুছুন", exact: true })
+        .click();
+      await page
+        .getByRole("dialog", { name: "এই স্লাইডের আঁকা মুছবেন?" })
+        .getByRole("button", { name: "বাতিল", exact: true })
+        .click();
+      assert.equal(await inkCount(), 6);
+      await page
+        .getByRole("button", { name: "আঁকা মুছুন", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "হ্যাঁ, আঁকা মুছুন", exact: true })
+        .click();
+      assert.equal(await inkCount(), 0);
+      await page
+        .getByRole("button", { name: "বোর্ড Undo", exact: true })
+        .click();
+      assert.equal(await inkCount(), 6);
+      await ink("টেক্সট বক্স", 0.1, 0.84, 0.1, 0.84);
+      await page
+        .getByRole("dialog", { name: "বোর্ডে টেক্সট লিখুন" })
+        .getByRole("textbox")
+        .fill("বল = ভর × ত্বরণ");
+      await page
+        .getByRole("button", { name: "বোর্ডে রাখুন", exact: true })
+        .click();
+      assert.equal(await inkCount(), 7);
+      if (width === 390) {
+        await page.getByRole("button", { name: "কলম", exact: true }).click();
+        const touch = page.getByRole("application", {
+          name: "ইন্টার‌্যাক্টিভ লেখার বোর্ড",
+        });
+        await touch.scrollIntoViewIfNeeded();
+        const r = await touch.boundingBox();
+        await page.touchscreen.tap(r.x + r.width * 0.85, r.y + r.height * 0.85);
+        assert.equal(await inkCount(), 8);
+      }
+      await page
+        .getByRole("button", { name: "পূর্ণস্ক্রিন ক্লাস", exact: true })
+        .click();
+      await page.locator(".qe-class-dialog").waitFor();
+      await page
+        .getByRole("button", { name: "টুল গুটান", exact: true })
+        .click();
+      const stage = page.locator(".qe-preview-width [data-slide-canvas]");
+      await stage.scrollIntoViewIfNeeded();
+      const bounds = await stage.boundingBox();
+      assert.ok(
+        bounds.x >= -1 &&
+          bounds.y >= -1 &&
+          bounds.x + bounds.width <= width + 2 &&
+          bounds.y + bounds.height <= 962,
+        "class board must fit viewport",
+      );
+      await proof(page, `teaching-board-${width}`);
+      await page
+        .getByRole("button", { name: "ক্লাস মোড বন্ধ", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "টুল দেখান", exact: true })
+        .click();
+      await page.getByRole("button", { name: "পরের →", exact: true }).click();
+      assert.equal(await inkCount(), 0);
+      await page.getByRole("button", { name: "← আগের", exact: true }).click();
+      assert.equal(await inkCount(), width === 390 ? 8 : 7);
+      await page
+        .getByRole("button", { name: "স্লাইড সম্পাদনা", exact: true })
+        .click();
       await page
         .getByRole("button", { name: "এর পরে ফাঁকা স্লাইড", exact: false })
         .click();
@@ -325,6 +442,40 @@ window.authorized=true;window.accessChecks=0;window.printCalls=0;window.print=()
         await (await d).saveAs(path.join(out, "classroom-slides.pptx"));
         await page.getByText("PPTX ডাউনলোড হয়েছে।", { exact: true }).waitFor();
         assert.ok((await page.evaluate(() => window.accessChecks)) >= 3);
+        await page
+          .getByLabel("PPTX-এ বোর্ডের লেখা–আঁকা রাখুন", { exact: true })
+          .uncheck();
+        const noInk = page.waitForEvent("download", { timeout: 90000 });
+        await page
+          .getByRole("button", { name: "স্লাইড (PPTX) ডাউনলোড", exact: true })
+          .click();
+        await (
+          await noInk
+        ).saveAs(path.join(out, "classroom-slides-no-ink.pptx"));
+        const Zip = require(path.join(root, "node_modules/jszip"));
+        const withInk = await Zip.loadAsync(
+            fs.readFileSync(path.join(out, "classroom-slides.pptx")),
+          ),
+          withoutInk = await Zip.loadAsync(
+            fs.readFileSync(path.join(out, "classroom-slides-no-ink.pptx")),
+          );
+        assert.notEqual(
+          hash(await withInk.file("ppt/media/image1.png").async("nodebuffer")),
+          hash(
+            await withoutInk.file("ppt/media/image1.png").async("nodebuffer"),
+          ),
+          "ink export switch must change real PPTX image",
+        );
+        assert.equal(
+          hash(await withInk.file("ppt/media/image2.png").async("nodebuffer")),
+          hash(
+            await withoutInk.file("ppt/media/image2.png").async("nodebuffer"),
+          ),
+          "other slide without ink stays identical",
+        );
+        await page
+          .getByLabel("PPTX-এ বোর্ডের লেখা–আঁকা রাখুন", { exact: true })
+          .check();
       }
       await page
         .getByRole("button", { name: "ডাউনলোড উইন্ডো বন্ধ করুন" })
@@ -348,6 +499,70 @@ window.authorized=true;window.accessChecks=0;window.printCalls=0;window.print=()
         await page
           .getByText("Word ফাইল ডাউনলোড হয়েছে।", { exact: true })
           .waitFor();
+        const Zip = require(path.join(root, "node_modules/jszip")),
+          doc = await Zip.loadAsync(
+            fs.readFileSync(path.join(out, "question-paper.docx")),
+          ),
+          docXml = await doc.file("word/document.xml").async("string");
+        assert.match(docXml, /w:txbxContent/);
+        assert.ok(
+          docXml.includes("পদার্থবিজ্ঞান") &&
+            docXml.includes("প্রশ্নবুক.কম উচ্চ বিদ্যালয় ও কলেজ"),
+          "print header must survive DOCX",
+        );
+        assert.match(docXml, /সময়|সময়/);
+        assert.match(docXml, /পূর্ণমান/);
+        assert.ok(doc.file("word/fonts/font1.odttf"));
+        for (const scenario of [
+          { name: "two-column", w: 794, h: 1123, cols: 2 },
+          { name: "landscape-three-column", w: 1123, h: 794, cols: 3 },
+        ]) {
+          const bytes = await page.evaluate(async (scenario) => {
+            const root = document.createElement("div");
+            root.style.cssText = "position:fixed;left:-20000px;top:0";
+            for (let i = 0; i < 2; i++) {
+              const sheet = document.createElement("div");
+              sheet.className = "paper-sheet";
+              sheet.style.cssText = `box-sizing:border-box;width:${scenario.w}px;min-height:${scenario.h}px;padding:40px;font-family:QmPaperKalpurush;font-size:16px;line-height:1.4;background:white`;
+              sheet.innerHTML =
+                '<div class="default-header-editor"><div data-noprint><button>সম্পাদনা করুন</button></div><div class="default-header-print-only" style="display:none"><h2 style="text-align:center">আমাদের বিদ্যালয়</h2><p style="text-align:center">নির্বাচিত পরীক্ষার হেডার</p></div></div>';
+              const body = document.createElement("div");
+              body.style.cssText = `display:grid;grid-template-columns:repeat(${scenario.cols},1fr);gap:24px`;
+              for (let c = 0; c < scenario.cols; c++) {
+                const col = document.createElement("div");
+                col.className = "paper-column";
+                col.innerHTML = `<p>কলাম ${c + 1}: প্রশ্নের প্রথম লাইন</p><p>শিক্ষকের সম্পাদিত প্রশ্ন ও উত্তর</p><table style="border-collapse:collapse;width:100%"><tr><td style="border:1px solid black">দিন</td><td style="border:1px solid black">মান</td></tr><tr><td style="border:1px solid black">১</td><td style="border:1px solid black">২</td></tr></table>`;
+                body.append(col);
+              }
+              sheet.append(body);
+              root.append(sheet);
+            }
+            document.body.append(root);
+            try {
+              const blob = await window.testWordLayout(
+                root,
+                "বিন্যাস পরীক্ষা",
+                () => {},
+              );
+              return Array.from(new Uint8Array(await blob.arrayBuffer()));
+            } finally {
+              root.remove();
+            }
+          }, scenario);
+          fs.writeFileSync(
+            path.join(out, `layout-${scenario.name}.docx`),
+            Buffer.from(bytes),
+          );
+          const zip = await Zip.loadAsync(Buffer.from(bytes)),
+            xml = await zip.file("word/document.xml").async("string");
+          assert.match(xml, /আমাদের বিদ্যালয়/);
+          assert.doesNotMatch(xml, /সম্পাদনা করুন/);
+          assert.equal((xml.match(/<wp:anchor /g) || []).length, 2);
+          assert.match(
+            xml,
+            new RegExp(`w:w="${scenario.w * 15}" w:h="${scenario.h * 15}"`),
+          );
+        }
       }
       await page
         .getByRole("button", { name: "ডাউনলোড উইন্ডো বন্ধ করুন" })
@@ -368,6 +583,10 @@ window.authorized=true;window.accessChecks=0;window.printCalls=0;window.print=()
         await page.locator(".qe-preview-width").innerText(),
         /সম্পাদিত/,
       );
+      assert.equal(
+        await page.locator(".qe-preview-width [data-board-mark]").count(),
+        width === 390 ? 8 : 7,
+      );
       await page.getByRole("button", { name: "ডিজাইন বদলান" }).click();
       await page
         .getByRole("group", { name: "প্রতিটি প্রশ্নের পরে আলাদা উত্তর স্লাইড" })
@@ -387,8 +606,8 @@ window.authorized=true;window.accessChecks=0;window.printCalls=0;window.print=()
         width,
         passed: true,
         flow:
-          "PDF chooser/settings/themes/text editing/keyboard move/figure/blank/restore/answer slide" +
-          (width === 1440 ? "/actual PPTX+DOCX downloads" : ""),
+          "PDF chooser/settings/themes/text editing/keyboard move/ink+shapes+text+touch/undo+redo+erase+clear/fullscreen/figure/blank/restore/answer slide" +
+          (width === 1440 ? "/actual inked PPTX+layout DOCX downloads" : ""),
       });
     }
     // Fresh server authorization on PPTX download, not only when opening its preview.

@@ -21,6 +21,7 @@ export function SlideStage({
   onText,
   onSelect,
   selected,
+  overlay,
 }: {
   slide: DeckSlide;
   settings: SlideSettings;
@@ -29,6 +30,7 @@ export function SlideStage({
   onText?: (key: Exclude<BoxKey, "image">) => void;
   onSelect?: (key: BoxKey) => void;
   selected?: BoxKey;
+  overlay?: ReactNode;
 }) {
   const stage = useRef<HTMLDivElement>(null),
     drag = useRef<{
@@ -364,6 +366,7 @@ export function SlideStage({
         </>
       )}
       <div className="qe-slide-footer">{settings.footer}</div>
+      {overlay}
     </div>
   );
 }

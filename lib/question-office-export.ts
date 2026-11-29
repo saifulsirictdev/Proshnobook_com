@@ -215,93 +215,13 @@ export async function packageWord(title: string, paragraphs: WordRun[][]) {
   });
 }
 
-/** Use the actual final paper DOM (edits/order/header/diagrams), never bank rows.
- * Word text remains editable; equations/tables/figures are images to retain rendering. */
+/** Preserve page size, columns and final preview coordinates in editable Word text boxes.
+ * Formulae/tables/figures remain in a graphics layer; ordinary text is not rasterized. */
 export async function wordFromPaper(
   root: HTMLElement,
   title: string,
   onProgress: (text: string) => void,
 ) {
-  const { toPng } = await import("html-to-image");
-  await document.fonts.ready;
-  const paragraphs: WordRun[][] = [];
-  let line: WordRun[] = [],
-    count = 0;
-  const flush = () => {
-    if (line.length) {
-      paragraphs.push(line);
-      line = [];
-    }
-  };
-  async function walk(node: Node): Promise<void> {
-    if (node.nodeType === Node.TEXT_NODE) {
-      if (node.textContent) line.push({ text: node.textContent });
-      return;
-    }
-    if (!(node instanceof HTMLElement) && !(node instanceof SVGElement)) return;
-    if (
-      node.matches(
-        "[data-noprint],button,input,textarea,select,script,style,.sr-only,.paper-measure",
-      )
-    )
-      return;
-    if (getComputedStyle(node).display === "none") return;
-    if (node.matches(".katex,table,svg,img")) {
-      if (++count > 1000)
-        throw Error("ছবি/সূত্রের সংখ্যা বেশি। কম প্রশ্ন নিয়ে Word তৈরি করুন।");
-      onProgress(`Word-এর চিত্র/সূত্র প্রস্তুত হচ্ছে: ${count}`);
-      if (node instanceof HTMLImageElement) {
-        await node.decode();
-        if (!node.naturalWidth) throw Error("একটি চিত্র লোড হয়নি।");
-      }
-      const rect = node.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0)
-        throw Error("Word-এর একটি সূত্র/চিত্র মাপা যায়নি।");
-      // offset dimensions are independent of the builder's display zoom.
-      const width =
-        node instanceof HTMLElement
-          ? node.offsetWidth || rect.width
-          : rect.width;
-      const height =
-        node instanceof HTMLElement
-          ? node.offsetHeight || rect.height
-          : rect.height;
-      const image = await toPng(node as HTMLElement, {
-        width: Math.max(1, Math.ceil(width)),
-        height: Math.max(1, Math.ceil(height)),
-        style: { display: "inline-block", transform: "none", margin: "0" },
-        pixelRatio: 2,
-        backgroundColor: "#ffffff",
-        cacheBust: false,
-      });
-      line.push({ image, width, height });
-      return;
-    }
-    if (node.tagName === "BR") {
-      line.push({ text: "\n" });
-      return;
-    }
-    const block =
-      /^(DIV|P|H[1-6]|SECTION|ARTICLE|LI|HEADER|FOOTER|UL|OL)$/.test(
-        node.tagName,
-      );
-    if (block) flush();
-    const start = line.length;
-    for (const child of Array.from(node.childNodes)) await walk(child);
-    const style = getComputedStyle(node);
-    for (let i = start; i < line.length; i++) {
-      const run = line[i];
-      if ("text" in run) {
-        if (Number(style.fontWeight) >= 600) run.bold = true;
-        if (style.fontStyle === "italic") run.italic = true;
-      }
-    }
-    if (block) flush();
-  }
-  const sheets = Array.from(root.querySelectorAll<HTMLElement>(".paper-sheet"));
-  if (!sheets.length) throw Error("প্রশ্নপত্র এখনও প্রস্তুত হয়নি।");
-  for (const sheet of sheets) await walk(sheet);
-  flush();
-  if (!paragraphs.length) throw Error("ডাউনলোডের জন্য লেখা পাওয়া যায়নি।");
-  return packageWord(title, paragraphs);
+  const { wordLayoutFromPaper } = await import("./question-word-layout");
+  return wordLayoutFromPaper(root, title, onProgress);
 }

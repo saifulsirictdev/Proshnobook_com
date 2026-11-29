@@ -26,6 +26,13 @@ import {
   type SlideSettings,
 } from "@/lib/question-slides";
 import { SlideStage, slideOverflow, type BoxKey } from "./stage";
+import {
+  BoardInk,
+  BoardSurface,
+  BoardTools,
+  useTeachingBoard,
+} from "./teaching-board";
+import type { BoardPoint } from "@/lib/teaching-board";
 import "./slides.css";
 
 export function ExportDialog({
@@ -61,6 +68,10 @@ export function ExportDialog({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
+        if (ref.current?.classList.contains("qe-class-dialog")) {
+          ref.current.dispatchEvent(new Event("qe-exit-class"));
+          return;
+        }
         if (!busy) onClose();
       }}
     >
@@ -163,13 +174,20 @@ export default function QuestionDownloads({
             {error}
           </p>
         )}
+        <p className="qe-muted">
+          Word-এ পৃষ্ঠা, কলাম, হেডার ও লেখার অবস্থান প্রিভিউ থেকে রাখা হয়।
+          সাধারণ লেখা টেক্সট বক্সে সম্পাদনাযোগ্য; সূত্র, সারণি ও চিত্র গ্রাফিক্স
+          হিসেবে থাকে। বড় সম্পাদনায় টেক্সট বক্সের মাপ/অবস্থান ঠিক করতে হতে পারে।
+          Microsoft Word-এ সবচেয়ে ভালো মিলবে; অন্য অ্যাপে ফন্ট বা লাইন-ব্রেকে
+          কিছু পার্থক্য হতে পারে।
+        </p>
         <div className="qe-download-cards">
           <button disabled={busy} onClick={() => void act("word")}>
             <span className="qe-format-icon qe-icon-word">
               <FileText />
             </span>
             <strong>DOCX (Word)</strong>
-            <small>Word-এ খুলে লেখা বদলানো যায়</small>
+            <small>পেজ ও কলামের বিন্যাসসহ সম্পাদনাযোগ্য লেখা</small>
           </button>
           <button disabled={busy} onClick={() => void act("slides")}>
             <span className="qe-format-icon qe-icon-slides">
@@ -343,6 +361,14 @@ function SlideStudio({
     [capture, setCapture] = useState<DeckSlide | null>(null),
     [scale, setScale] = useState(0.5),
     [overflow, setOverflow] = useState(false);
+  const board = useTeachingBoard(signature);
+  const [classMode, setClassMode] = useState(false),
+    [clearInk, setClearInk] = useState(false),
+    [inkText, setInkText] = useState<{
+      point: BoardPoint;
+      slideId: string;
+    } | null>(null),
+    [inkTextValue, setInkTextValue] = useState("");
   const preview = useRef<HTMLDivElement>(null),
     captureRef = useRef<HTMLDivElement>(null),
     exporting = useRef(false),
@@ -411,11 +437,17 @@ function SlideStudio({
     const el = preview.current;
     if (!el) return;
     const resize = new ResizeObserver(() =>
-      setScale(Math.min(1, el.clientWidth / size.width)),
+      setScale(
+        Math.min(
+          1,
+          el.clientWidth / size.width,
+          classMode ? el.clientHeight / size.height : 1,
+        ),
+      ),
     );
     resize.observe(el);
     return () => resize.disconnect();
-  }, [step, size.width]);
+  }, [step, size.width, size.height, classMode]);
   useEffect(() => {
     if (step !== "preview") return;
     const t = setTimeout(() => {
@@ -426,6 +458,39 @@ function SlideStudio({
     }, 300);
     return () => clearTimeout(t);
   }, [step, current.id, settings, edits]);
+  useEffect(() => {
+    const dialog = preview.current?.closest("dialog");
+    dialog?.classList.toggle("qe-class-dialog", classMode);
+    const exit = () => {
+      if (!document.fullscreenElement) setClassMode(false);
+    };
+    document.addEventListener("fullscreenchange", exit);
+    const fallbackExit = () => {
+      setClassMode(false);
+      if (document.fullscreenElement)
+        void document.exitFullscreen().catch(() => {});
+    };
+    dialog?.addEventListener("qe-exit-class", fallbackExit);
+    return () => {
+      dialog?.removeEventListener("qe-exit-class", fallbackExit);
+      dialog?.classList.remove("qe-class-dialog");
+      document.removeEventListener("fullscreenchange", exit);
+    };
+  }, [classMode]);
+  async function toggleClassMode() {
+    if (classMode) {
+      setClassMode(false);
+      if (document.fullscreenElement)
+        await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    setClassMode(true);
+    try {
+      await preview.current?.closest("dialog")?.requestFullscreen?.();
+    } catch {
+      /* Full-viewport classroom fallback for iOS/unsupported browsers. */
+    }
+  }
   function baseIndex() {
     const base = buildDeck(questions, settings);
     return Math.max(
@@ -479,9 +544,7 @@ function SlideStudio({
             `স্লাইড ${i + 1}-এর লেখা/ছবি জায়গার বাইরে গেছে। ফন্ট/ছবি ছোট করুন বা সরিয়ে ঠিক করুন; কেটে ডাউনলোড করা হয়নি।`,
           );
         if (fontEmbedCSS === undefined)
-          fontEmbedCSS = await getFontEmbedCSS(canvas, {
-            preferredFontFormat: "woff2",
-          });
+          fontEmbedCSS = await getFontEmbedCSS(canvas);
         const png = await toPng(canvas, {
           pixelRatio: 1.5,
           fontEmbedCSS,
@@ -809,7 +872,7 @@ function SlideStudio({
           </>
         ) : (
           <>
-            <section className="qe-panel">
+            <section className="qe-panel qe-board-panel">
               <div className="qe-preview-heading">
                 <h3>
                   রিভিউ ও সাজানো ·{" "}
@@ -867,10 +930,23 @@ function SlideStudio({
                   প্রতিটি স্লাইড আবার যাচাই হবে।
                 </p>
               )}
+              <BoardTools
+                board={board}
+                id={current.id}
+                busy={busy}
+                classMode={classMode}
+                onClassMode={() => void toggleClassMode()}
+                onClear={() => setClearInk(true)}
+              />
+              {board.error && (
+                <p role="status" className="qe-error">
+                  {board.error}
+                </p>
+              )}
               <div
                 ref={preview}
                 className="qe-preview-width"
-                style={{ height: size.height * scale }}
+                style={{ height: classMode ? undefined : size.height * scale }}
               >
                 <div
                   style={{
@@ -885,16 +961,36 @@ function SlideStudio({
                     settings={settings}
                     edit={edits[current.id]}
                     selected={selected}
+                    overlay={
+                      <BoardSurface
+                        key={current.id + ":" + board.tool}
+                        marks={board.slides[current.id] ?? []}
+                        tool={busy ? "select" : board.tool}
+                        color={board.color}
+                        width={board.width}
+                        slideWidth={size.width}
+                        slideHeight={size.height}
+                        onChange={(marks) => {
+                          if (!busy) board.edit(current.id, marks);
+                        }}
+                        onText={(point) => {
+                          setInkText({ point, slideId: current.id });
+                          setInkTextValue("");
+                        }}
+                      />
+                    }
                     onSelect={setSelected}
                     onBox={
-                      busy
+                      busy || board.tool !== "select"
                         ? undefined
                         : (k, b) =>
                             changeEdit({
                               boxes: { ...edits[current.id]?.boxes, [k]: b },
                             })
                     }
-                    onText={busy ? undefined : setTextEdit}
+                    onText={
+                      busy || board.tool !== "select" ? undefined : setTextEdit
+                    }
                   />
                 </div>
               </div>
@@ -1039,6 +1135,15 @@ function SlideStudio({
                 উচ্চমানের ছবি হিসেবে থাকবে। PowerPoint-এ আলাদা লেখা
                 সম্পাদনাযোগ্য নয়; এই রিভিউতে লেখা বদলে আবার ডাউনলোড করুন।
               </p>
+              <label className="qe-ink-export">
+                <input
+                  type="checkbox"
+                  checked={board.includeInk}
+                  disabled={busy}
+                  onChange={(e) => board.setIncludeInk(e.target.checked)}
+                />{" "}
+                PPTX-এ বোর্ডের লেখা–আঁকা রাখুন
+              </label>
               <button
                 className="qe-btn qe-primary"
                 disabled={busy}
@@ -1061,8 +1166,100 @@ function SlideStudio({
               slide={capture}
               settings={settings}
               edit={edits[capture.id]}
+              overlay={
+                board.includeInk ? (
+                  <BoardInk
+                    marks={board.slides[capture.id] ?? []}
+                    width={size.width}
+                    height={size.height}
+                  />
+                ) : undefined
+              }
             />
           </div>
+        )}
+        {clearInk && (
+          <ExportDialog
+            title="এই স্লাইডের আঁকা মুছবেন?"
+            onClose={() => setClearInk(false)}
+          >
+            <div className="qe-dialog-body">
+              <p>
+                শুধু বোর্ডে লেখা ও আঁকা মুছবে। মূল প্রশ্ন, ছবি ও অপশন বদলাবে না।
+                Undo দিয়ে ফেরানো যাবে।
+              </p>
+              <div className="qe-actions">
+                <button className="qe-btn" onClick={() => setClearInk(false)}>
+                  বাতিল
+                </button>
+                <button
+                  className="qe-btn qe-primary"
+                  onClick={() => {
+                    board.edit(current.id, []);
+                    setClearInk(false);
+                  }}
+                >
+                  হ্যাঁ, আঁকা মুছুন
+                </button>
+              </div>
+            </div>
+          </ExportDialog>
+        )}
+        {inkText && (
+          <ExportDialog
+            title="বোর্ডে টেক্সট লিখুন"
+            onClose={() => setInkText(null)}
+          >
+            <form
+              className="qe-dialog-body"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!inkTextValue.trim()) return;
+                board.edit(inkText.slideId, [
+                  ...(board.slides[inkText.slideId] ?? []),
+                  {
+                    id: `text-${Date.now()}`,
+                    tool: "text",
+                    points: [inkText.point],
+                    color: board.color,
+                    width: board.width,
+                    text: inkTextValue.trim(),
+                  },
+                ]);
+                setInkText(null);
+              }}
+            >
+              <label>
+                বাংলা / English লেখা
+                <textarea
+                  autoFocus
+                  rows={4}
+                  maxLength={500}
+                  value={inkTextValue}
+                  onChange={(e) => setInkTextValue(e.target.value)}
+                />
+              </label>
+              <p className="qe-muted">
+                লেখা নির্বাচিত স্থানে বসবে। ফন্টের মাপ কলমের পুরুত্বের সঙ্গে
+                বদলাবে।
+              </p>
+              <div className="qe-actions">
+                <button
+                  type="button"
+                  className="qe-btn"
+                  onClick={() => setInkText(null)}
+                >
+                  বাতিল
+                </button>
+                <button
+                  className="qe-btn qe-primary"
+                  disabled={!inkTextValue.trim()}
+                >
+                  বোর্ডে রাখুন
+                </button>
+              </div>
+            </form>
+          </ExportDialog>
         )}
         {textEdit && current.question && (
           <SlideTextEditor

@@ -715,3 +715,201 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Teaching ink is a separate, normalized SVG layer: it never changes questions. */
+.qe-board-ink,
+.qe-board-surface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 8;
+  overflow: hidden;
+}
+.qe-board-surface {
+  z-index: 9;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.qe-board-tool-eraser {
+  cursor: cell;
+}
+.qe-board-tool-text {
+  cursor: text;
+}
+.qe-board-toolbar {
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid #cce3df;
+  border-radius: 14px;
+  background: #f0f9f7;
+  color: #183247;
+}
+.qe-board-toolbar-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.qe-board-toolbar-heading > span {
+  font-size: 13px;
+  color: #52706b;
+  flex: 1;
+}
+.qe-board-toolbar-heading .qe-btn {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.qe-board-tool-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.qe-board-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid #cfdfdf;
+  border-radius: 9px;
+  min-height: 48px;
+  min-width: 46px;
+  padding: 6px 9px;
+  background: white;
+  color: #244953;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.qe-board-tool.qe-selected {
+  border-color: #14766b;
+  background: #dcf5ee;
+  box-shadow: 0 0 0 1px #14766b;
+  color: #105c53;
+}
+.qe-board-tool:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.qe-board-tool-fields label {
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.qe-board-tool-fields select {
+  min-height: 32px;
+  padding: 2px 7px;
+  width: 65px;
+}
+.qe-board-color input {
+  padding: 2px;
+  width: 42px;
+  height: 32px;
+  min-height: 0;
+  cursor: pointer;
+}
+.qe-board-toolbar .qe-muted {
+  font-size: 12px;
+  margin: 8px 0 0;
+}
+.qe-ink-export {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+.qe-ink-export input {
+  width: 18px !important;
+  min-height: 18px !important;
+}
+.qe-class-dialog.qe-dialog {
+  position: fixed !important;
+  inset: 0 !important;
+  margin: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: #102535;
+  overflow: hidden;
+}
+.qe-class-dialog .qe-dialog-heading {
+  display: none;
+}
+.qe-class-dialog .qe-studio {
+  padding: 6px;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.qe-class-dialog .qe-studio > :not(.qe-board-panel):not(dialog) {
+  display: none;
+}
+.qe-class-dialog .qe-board-panel {
+  margin: 0;
+  border: 0;
+  padding: 6px;
+  background: #102535;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.qe-class-dialog
+  .qe-board-panel
+  > :not(.qe-board-toolbar):not(.qe-preview-width):not(.qe-slide-nav) {
+  display: none;
+}
+.qe-class-dialog .qe-board-toolbar {
+  flex: none;
+  margin: 0 0 6px;
+  padding: 8px;
+}
+.qe-class-dialog .qe-preview-width {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.qe-class-dialog .qe-slide-nav {
+  flex: none;
+  margin: 5px 0 0;
+  color: white;
+}
+@media (max-width: 600px) {
+  .qe-board-toolbar {
+    padding: 8px;
+  }
+  .qe-board-tool {
+    padding: 5px;
+    min-width: 41px;
+    min-height: 46px;
+    font-size: 11px;
+  }
+  .qe-board-toolbar-heading {
+    gap: 5px;
+  }
+  .qe-board-toolbar-heading .qe-btn {
+    font-size: 12px;
+  }
+  .qe-board-toolbar-heading > span {
+    font-size: 11px;
+  }
+  .qe-class-dialog .qe-board-toolbar .qe-muted {
+    display: none;
+  }
+}

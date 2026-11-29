@@ -4,14 +4,14 @@ The database paper builder opens a three-choice Download dialog: **DOCX**, **স
 
 ## Editing and fidelity
 
-- DOCX uses the final rendered paper, including teacher edits, ordering, headings and attachments. Normal text remains editable. Formulas, tables and diagrams are embedded PNGs. Word pagination is not promised to equal PDF pagination.
+- DOCX uses the final rendered paper, including teacher edits, ordering, headings and attachments. The layout-preserving exporter keeps physical pages/columns using positioned editable text boxes and a separate background graphics layer for formulas/tables/figures. Large text edits may require moving/resizing a box. See `interactive-teaching-board.md` for font embedding and reader limitations; PDF remains the print reference.
 - PPTX embeds one rendered PNG per slide, preserving Bangla fonts, formula rendering, colors and diagrams. **PowerPoint text is not separately editable.** Edit text in the studio and export again. This limitation is displayed before downloading.
 - The studio offers 14 own-brand themes, 16:9 / 16:10 / 4:3, default 30px text, per-part sizes including source, question/marked-answer/answer/workspace views, optional answer slides, option visibility and label visibility, verified source visibility, set label, first-question title, header/footer, font, shared or per-slide logo, text editing, drag/keyboard movement, corner image-width resizing and blank insertion.
 - Set letters label slides; they do not reshuffle question answers independently from the paper.
 - Drafts are validated, browser-local, keyed by paper content/settings; they do not modify question-bank rows. Storage failures are visible.
 - Limits: 100 questions, 250 slides, 100MB rendered-image budget. Out-of-canvas content blocks PPTX export rather than silently clipping it. This is **not** collision avoidance between arbitrary manually moved blocks. Image resizing preserves aspect ratio.
 - English passage groups currently fail explicitly in Slides, directing users to Word/PDF; the existing English editing/PDF workflow is retained. No passage is silently split.
-- DOCX/PPTX are genuine ZIP/OOXML packages using existing JSZip, not HTML with renamed extensions. No new runtime dependencies.
+- DOCX/PPTX are genuine ZIP/OOXML packages using existing JSZip, not HTML with renamed extensions. No new runtime dependencies. A teaching-board SVG annotation layer supports class presentation; see `interactive-teaching-board.md`.
 
 ## Validation
 

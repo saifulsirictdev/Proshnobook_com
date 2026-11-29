@@ -19,3 +19,7 @@ Do not remove licenses when redistributing these fonts. Application font definit
 Kalpurush is also an explicit optional paper font (`QmPaperKalpurush`); defaults and existing font keys are unchanged. This face is available in screen and print media, independently of the UI-only font variables.
 
 NikoshBAN is not redistributed or enabled. The inspected `Shemulbd/NikoshBAN` TTF name table states CC BY-NC-ND 3.0 (`http://creativecommons.org/licenses/by-nc-nd/3.0/`), despite its repository README saying free website use. Commercial embedding permission must be established before enabling it on this paid service. No inspected Nikosh binary is stored in the repository.
+
+## Editable Word export
+
+`Kalpurush-Word.ttf` is the same licensed Kalpurush face restored losslessly from `Kalpurush.woff2` with fontTools (no subsetting or outline changes). Its OS/2 `fsType` is 0 (installable embedding); the existing `kalpurush-OFL.txt` applies. It is served only for embedding in layout-preserving DOCX downloads. Word font data uses the standard 32-byte OOXML obfuscation, not encryption or a new font license. No extra runtime font dependency is added.
