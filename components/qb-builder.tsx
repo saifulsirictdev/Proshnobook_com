@@ -58,6 +58,7 @@ export default function QbBuilder({
       s: PaperSettings,
     ) => Promise<{ ok: boolean; error?: string }>;
     onSettings: (s: PaperSettings) => void;
+    onExchange?: (id: string, settings: PaperSettings) => void;
   };
   purchased?: { id: string; items: PaperItem[]; settings: PaperSettings };
   supportHref?: string;
@@ -134,12 +135,12 @@ export default function QbBuilder({
       update({ ...s, excludedIds: [...s.excludedIds, id] });
       return;
     }
-    if (english || purchased) {
-      setActionMessage(
-        english
-          ? "Passage-সংযুক্ত প্রশ্নসেট সাধারণ প্রশ্নের সঙ্গে Exchange করা যাবে না। Question Item থেকে নতুন সেট বাছুন।"
-          : "কেনা প্রশ্নপত্রে প্রশ্নের লেখা সম্পাদনা করতে পারবেন। প্রশ্নব্যাংক থেকে নতুন প্রশ্ন নিতে আলাদা নির্বাচন ও checkout প্রয়োজন।",
-      );
+    if (english) {
+      english.onExchange?.(id.split(":flow:")[0], s);
+      return;
+    }
+    if (purchased) {
+      setActionMessage("কেনা প্রশ্নপত্রে প্রশ্নের লেখা সম্পাদনা করতে পারবেন। প্রশ্নব্যাংক থেকে নতুন প্রশ্ন নিতে আলাদা নির্বাচন ও checkout প্রয়োজন।");
       return;
     }
     if (exchanging) return;

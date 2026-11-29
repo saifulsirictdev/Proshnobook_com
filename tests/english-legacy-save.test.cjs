@@ -4,7 +4,7 @@ const {englishLegacyPaper}=require('../lib/english/legacy-builder.ts');
 function harness(save){
  const initial=fixture(),paper=englishLegacyPaper(initial),refs=[];
  const m=new Module(path.resolve('components/english-legacy-builder.tsx'),module);m.paths=module.paths;m.filename=path.resolve('components/english-legacy-builder.tsx');
- const mocks={'react':{useRef:value=>{const ref={current:value};refs.push(ref);return ref;},useState:value=>[value,()=>{}]},'./qb-builder':{__esModule:true,default:()=>null},'@/app/actions/english-paper':{saveEnglishPaper:save}};
+ const mocks={'react':{useRef:value=>{const ref={current:value};refs.push(ref);return ref;},useState:value=>[value,()=>{}],useEffect:()=>{}},'./qb-builder':{__esModule:true,default:()=>null},'@/app/actions/english-paper':{saveEnglishPaper:save},'@/app/actions/english-exchange':{}};
  m.require=id=>id in mocks?mocks[id]:require(id);
  m._compile(ts.transpileModule(fs.readFileSync('components/english-legacy-builder.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,m.filename);
  const tree=m.exports.default({draftKey:'owned-test-key',initial,paper});

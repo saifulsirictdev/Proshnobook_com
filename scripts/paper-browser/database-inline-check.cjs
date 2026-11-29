@@ -18,6 +18,15 @@ const englishModels=[6,7,8,9,10,11,12].flatMap(grade=>[1,2].flatMap(paper=>{
   const item=preparedEnglishItems(grade,paper)[0];
   return item?[{grade,paper,draft:item.draft,model:englishLegacyPaper(item.draft)}]:[];
 }));
+const {englishItemGroups}=require('../../lib/english/item-bank.ts');
+const {englishExchangeCandidates}=require('../../lib/english/exchange.ts');
+const englishExchanges=englishModels.map(({grade,paper,draft})=>{
+  const groupId=englishItemGroups(draft)[0].key;
+  const choices=englishExchangeCandidates(draft,groupId,preparedEnglishItems(grade,paper).map(x=>x.draft));
+  return {groupId,updatedAt:draft.updatedAt,choices:choices.map(({draft,...choice})=>choice),
+    applied:choices[0]?{ok:true,draft:choices[0].draft,paper:englishLegacyPaper(choices[0].draft)}:null};
+});
+fs.writeFileSync(path.join(out,'english-exchanges.json'),JSON.stringify(englishExchanges));
 fs.writeFileSync(path.join(out,'english-models.json'),JSON.stringify(englishModels));
 fs.writeFileSync(
   path.join(out, "entry.jsx"),
@@ -26,6 +35,7 @@ import React from 'react';import{createRoot}from'react-dom/client';
 import Builder from '${root}/components/qb-builder';
 import EnglishBuilder from '${root}/components/english-legacy-builder';
 import englishModels from './english-models.json';
+import englishExchanges from './english-exchanges.json';
 import Panel from '${root}/components/paper-builder/settings';
 import {defaults} from '${root}/lib/paper-builder';
 import {autoModelSettings} from '${root}/lib/auto-model-paper';
@@ -38,11 +48,14 @@ window.fixtures.push({...window.fixtures[0],id:'other',text:'Unaffected question
 window.fetch=async(url,init)=>{if(url==='/api/qb/questions')return Response.json({items:window.fixtures});if(url==='/api/qb/replacement')return Response.json({alternatives:[{id:'q2',label:'Related alternative',subject:'Math',topic:'Numbers',type:'MCQ',locked:false,item:{...window.fixtures[0],id:'q2',text:'Choose this related question?'}},{id:'q3',label:'Locked alternative',subject:'Math',topic:'Numbers',type:'MCQ',locked:true}]});throw Error('Unexpected network: '+url);};
 const shortItem={...window.fixtures[0],id:'short-clean',subject:'গণিত',type:'SHORT',correct:'',options:{},text:'সংক্ষিপ্ত প্রশ্ন: প্রথম বারোটি সংখ্যার যোগফল কত?',explanation:'পূর্ণ সমাধান'};
 const englishFixture=englishModels[Number(params.get('model')||0)];
+window.englishExchangeFixture=englishExchanges[Number(params.get('model')||0)];
 createRoot(document.getElementById('root')).render(location.pathname==='/english'?<EnglishBuilder draftKey="fixture-owned" initial={englishFixture.draft} paper={englishFixture.model}/>:location.pathname==='/drawer'?<Drawer/>:location.pathname==='/short'?<Builder purchased={{id:'local',items:[shortItem],settings:autoModelSettings('SSC','গণিত','CQ')}}/>:<Builder/>);
 `,
 );
 const mockActions = `export async function listPaperHeaders(){return {ok:true,items:[]};}export async function savePaperHeader(){return {ok:true};}
 export async function loadEnglishPaper(){return {};}
+export async function listEnglishExchanges(){await new Promise(r=>setTimeout(r,80));return {ok:true,...window.englishExchangeFixture};}
+export async function applyEnglishExchange(key,groupId,candidateId){window.englishExchangeApplied={key,groupId,candidateId};return structuredClone(window.englishExchangeFixture.applied);}
 export async function saveEnglishPaper(key,draft){window.englishSave={key,draft};return {ok:true,updatedAt:'2026-11-20T12:00:00.000Z'};}
 export async function checkPurchasedPaperAccess(){return {ok:true};}export async function checkQuestionAccess(){return {ok:true};}
 export async function quoteQuestions(){return {ok:true,total:0,balance:2000,counts:{MCQ:2,SHORT:0,CQ:0},admin:false,canAfford:true};}export async function purchaseQuestions(){return {ok:true};}`;
@@ -259,6 +272,28 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       await page.waitForFunction(()=>!!window.englishSave);
       assert.equal(await page.evaluate(()=>window.englishSave.key),'fixture-owned');
       assert.equal(await page.evaluate(()=>window.englishSave.draft.selection.grade),grade);
+      await page.getByRole('switch',{name:'এডিটিং মোড',exact:false}).check();
+      const exchangeButton=page.getByRole('button',{name:'Exchange',exact:true}).first();
+      await exchangeButton.click();
+      const chooser=page.getByRole('dialog',{name:'English Exchange — বিকল্প প্রশ্ন'});
+      await chooser.waitFor();
+      await page.waitForFunction(()=>!document.querySelector('dialog[open] [role="status"]')?.textContent.includes('যাচাই'));
+      assert.equal(await page.evaluate(()=>!!window.englishExchangeApplied),false);
+      if(englishExchanges[i].choices.length){
+        if([8,10].includes(grade))await page.screenshot({path:path.join(out,`english-exchange-${grade}-${paper}-${width}.png`),fullPage:true});
+        await chooser.getByRole('button',{name:'বন্ধ করুন',exact:true}).click();
+        assert.equal(await page.evaluate(()=>!!window.englishExchangeApplied),false);
+        await exchangeButton.click();await chooser.waitFor();
+        await chooser.getByRole('button',{name:/এই প্রশ্নসেটটি নিন/}).first().click();
+        await chooser.waitFor({state:'hidden'});
+        await page.locator('#paper .paper-sheet .paper-question').first().waitFor();
+        await page.locator('#paper-save-name').click();
+        await page.waitForFunction(expected=>JSON.stringify(window.englishSave?.draft.output)===expected,JSON.stringify(englishExchanges[i].applied.draft.output));
+        assert.equal(await page.evaluate(()=>window.englishExchangeApplied.groupId),englishExchanges[i].groupId);
+      }else{
+        assert.match(await chooser.innerText(),/অন্য অনুমোদিত বিকল্প এখন নেই/);
+        await chooser.getByRole('button',{name:'বন্ধ করুন',exact:true}).click();
+      }
       await page.evaluate(()=>{window.printCalls=0;window.print=()=>window.printCalls++;});
       await page.locator('.qb-settings-sidebar').getByRole('button',{name:'ডাউনলোড / প্রিন্ট',exact:true}).click();
       await page.waitForFunction(()=>window.printCalls===1);
@@ -267,7 +302,7 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       await page.emulateMedia({media:'print'});
       assert.equal(await page.locator('.qb-settings-sidebar').isVisible(),false);
       if(grade===8&&paper===2)await page.pdf({path:path.join(out,`english-${grade}-${paper}-${width}.pdf`),preferCSSPageSize:true});
-      assert.deepEqual(errors,[]);results.push({grade,paper,width,sharedEnglishLayout:true,ownedSave:true,guardedPrint:true,questions:model.items.length});await page.close();
+      assert.deepEqual(errors,[]);results.push({grade,paper,width,sharedEnglishLayout:true,englishExchange:true,exchangeHasStock:!!englishExchanges[i].choices.length,ownedSave:true,guardedPrint:true,questions:model.items.length});await page.close();
     }
     const drawerPage=await browser.newPage({viewport:{width:390,height:900}});
     await drawerPage.goto(base+'/drawer');
