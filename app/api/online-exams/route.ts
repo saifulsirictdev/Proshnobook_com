@@ -11,9 +11,11 @@ import {
   teacherCatalog,
   teacherExamDetail,
   teacherExamList,
+  teacherExamPublishQuote,
 } from "@/lib/online-exam-store";
 import { OnlineExamError, codeSchema } from "@/lib/online-exam";
 import { ZodError } from "zod";
+import { WalletError } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -38,7 +40,7 @@ function fail(error: unknown) {
   return json(
     {
       error:
-        error instanceof OnlineExamError
+        error instanceof OnlineExamError || error instanceof WalletError
           ? message
           : "অনুরোধটি সম্পন্ন করা যায়নি। রিফ্রেশ করে অবস্থা যাচাই করুন, তারপর আবার চেষ্টা করুন।",
     },
@@ -120,6 +122,8 @@ export async function POST(req: NextRequest) {
     if (raw.action === "create")
       return json({ exam: await createTeacherExam(owner, raw.setup) });
     const code = codeSchema.parse(raw.code);
+    if (raw.action === "publish-quote")
+      return json(await teacherExamPublishQuote(owner, code, raw.version));
     return json(await changeTeacherExam(owner, code, raw));
   } catch (e) {
     return fail(e);

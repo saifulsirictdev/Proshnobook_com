@@ -7,6 +7,7 @@ async function open(extra = {}) {
   let e = await s.createTeacherExam("teacher-one", { ...setup, ...extra });
   await s.changeTeacherExam("teacher-one", e.code, {
     action: "publish",
+    expectedTotal: 100,
     version: e.version,
   });
   return (await s.teacherExamDetail("teacher-one", e.code)).exam;
@@ -81,6 +82,7 @@ test("teacher lists and details are ownership scoped", async () => {
     () =>
       s.changeTeacherExam("other", e.code, {
         action: "publish",
+        expectedTotal: 100,
         version: e.version,
       }),
     /অনুমতি/,
@@ -104,6 +106,7 @@ test("publish rechecks approval and refuses stale owner version", async () => {
     () =>
       s.changeTeacherExam("teacher-one", e.code, {
         action: "publish",
+        expectedTotal: 100,
         version: "fake",
       }),
     /রিফ্রেশ/,
@@ -113,6 +116,7 @@ test("publish rechecks approval and refuses stale owner version", async () => {
     () =>
       s.changeTeacherExam("teacher-one", e.code, {
         action: "publish",
+        expectedTotal: 100,
         version: e.version,
       }),
     /অনুমোদন/,
@@ -366,6 +370,7 @@ test("close and save serialize; closed answers cannot be modified or reopened", 
     () =>
       s.changeTeacherExam("teacher-one", e.code, {
         action: "publish",
+        expectedTotal: 100,
         version: closed.version,
       }),
     /প্রকাশের পরে/,
@@ -657,6 +662,7 @@ test("settings require ownership/current version and stay locked after publish",
     );
   await s.changeTeacherExam("teacher-one", e.code, {
     action: "publish",
+    expectedTotal: 100,
     version: e.version,
   });
   const current = (await s.teacherExamDetail("teacher-one", e.code)).exam;

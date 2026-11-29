@@ -39,6 +39,9 @@ import {
   type TeacherList,
 } from "./shared";
 import type { DraftExamSettings, ExamSetup } from "@/lib/online-exam";
+import type { teacherExamPublishQuote } from "@/lib/online-exam-store";
+type PublishQuote = Awaited<ReturnType<typeof teacherExamPublishQuote>>;
+const money = (paisa: number) => `৳${(paisa / 100).toFixed(2)}`;
 
 export default function TeacherExams({
   code,
@@ -60,6 +63,7 @@ export default function TeacherExams({
     [confirm, setConfirm] = useState<"publish" | "close" | null>(null),
     [showKeys, setShowKeys] = useState(false),
     [editing, setEditing] = useState(false),
+    [publishQuote, setPublishQuote] = useState<PublishQuote | null>(null),
     [selectedRoll, setSelectedRoll] = useState<string | null>(null);
   const load = useCallback(async () => {
     setError("");
@@ -96,12 +100,33 @@ export default function TeacherExams({
     }, 20000);
     return () => clearInterval(timer);
   }, [code, detail?.exam.status, busy, load]);
+  async function preparePublish() {
+    if (!detail || busy) return;
+    setConfirm("publish");
+    setPublishQuote(null);
+    setBusy(true);
+    setError("");
+    try {
+      setPublishQuote(
+        await examAPI<PublishQuote>("", {
+          action: "publish-quote",
+          code,
+          version: detail.exam.version,
+        }),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function change(
     action: string,
     questionId?: string,
     settings?: DraftExamSettings,
   ) {
-    if (!detail || busy) return;
+    if (!detail || busy || (action === "publish" && !publishQuote?.canAfford))
+      return;
     setBusy(true);
     setError("");
     try {
@@ -110,9 +135,12 @@ export default function TeacherExams({
         code,
         questionId,
         settings,
-        version: detail.exam.version,
+        version:
+          action === "publish" ? publishQuote?.version : detail.exam.version,
+        expectedTotal: action === "publish" ? publishQuote?.total : undefined,
       });
       setConfirm(null);
+      setPublishQuote(null);
       setEditing(false);
       await load();
       setNotice(
@@ -231,7 +259,7 @@ export default function TeacherExams({
             {e.status === "DRAFT" && (
               <button
                 className="oe-btn oe-primary"
-                onClick={() => setConfirm("publish")}
+                onClick={() => void preparePublish()}
                 disabled={busy}
               >
                 <Radio size={17} /> পরীক্ষা প্রকাশ করুন
@@ -249,6 +277,19 @@ export default function TeacherExams({
           </div>
         )}
       </ExamHeading>
+      {e?.status === "DRAFT" && (
+        <p className="oe-info">
+          প্রশ্ন দেখা ও খসড়া সম্পাদনায় টাকা কাটবে না। প্রকাশের আগে ওয়েবসাইটের
+          বিদ্যমান নিয়মে মূল্য ও ব্যালেন্স দেখানো হবে; নিশ্চিত করলে টাকা কেটে
+          পরীক্ষা প্রকাশ হবে।
+        </p>
+      )}
+      {e?.publication && (
+        <p className="oe-notice">
+          প্রকাশের সময় কাটা হয়েছে: {money(e.publication.charged)}।{" "}
+          <Link href="/wallet">ওয়ালেটের লেনদেন দেখুন</Link>
+        </p>
+      )}
       {e && (e.startsAt || e.endsAt) && (
         <div className="oe-info">
           <Clock3 size={18} />
@@ -754,6 +795,69 @@ export default function TeacherExams({
               ? "প্রকাশের পর প্রশ্ন ও সেটিংস আর বদলানো যাবে না। শিক্ষার্থীরা লিংক দিয়ে যোগ দিতে পারবে।"
               : "চলমান সব পরীক্ষা শেষ হবে এবং সংরক্ষিত উত্তর দিয়ে মূল্যায়ন হবে। সবাই ফলাফল ও সঠিক উত্তর দেখতে পারবে। আবার খোলা যাবে না।"}
           </p>
+          {confirm === "publish" && (
+            <section aria-label="প্রকাশের খরচ">
+              {!publishQuote ? (
+                <p role="status">
+                  {busy
+                    ? "মূল্য ও ব্যালেন্স যাচাই হচ্ছে…"
+                    : "মূল্য যাচাই হয়নি। আবার মূল্য দেখুন।"}
+                </p>
+              ) : (
+                <>
+                  <p>
+                    মোট প্রশ্ন: {bn(publishQuote.count)}টি · প্রতি নতুন MCQ:{" "}
+                    {money(publishQuote.unitPrice)}
+                  </p>
+                  <p>
+                    আগে কেনা: {bn(publishQuote.alreadyOwned)}টি (আবার মূল্য
+                    কাটবে না)
+                  </p>
+                  {publishQuote.admin ? (
+                    <p>অ্যাডমিন অ্যাকাউন্ট: চার্জ নেই।</p>
+                  ) : publishQuote.packageCovered ? (
+                    <p>অনুমোদিত সক্রিয় প্যাকেজে অন্তর্ভুক্ত: চার্জ নেই।</p>
+                  ) : null}
+                  <p>
+                    বর্তমান ব্যালেন্স:{" "}
+                    <strong>{money(publishQuote.balance)}</strong>
+                  </p>
+                  <p>
+                    এখন কাটা হবে: <strong>{money(publishQuote.total)}</strong>
+                  </p>
+                  {publishQuote.canAfford ? (
+                    <p>
+                      প্রকাশের পর ব্যালেন্স:{" "}
+                      {money(publishQuote.balance - publishQuote.total)}
+                    </p>
+                  ) : (
+                    <p role="alert">
+                      ব্যালেন্স পর্যাপ্ত নয়।{" "}
+                      <Link
+                        href="/wallet"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        ওয়ালেটে রিচার্জ করুন
+                      </Link>
+                      , তারপর আবার মূল্য দেখুন।
+                    </p>
+                  )}
+                  <p>
+                    শুধু এই পরীক্ষা প্রকাশের সময় একবার টাকা কাটবে; শিক্ষার্থীর
+                    সংখ্যা বা পুনরায় লিংক খোলার জন্য টাকা কাটবে না।
+                  </p>
+                </>
+              )}
+              <button
+                className="oe-btn"
+                disabled={busy}
+                onClick={() => void preparePublish()}
+              >
+                আবার মূল্য দেখুন
+              </button>
+            </section>
+          )}
           <div className="oe-actions">
             <button
               className="oe-btn"
@@ -765,7 +869,9 @@ export default function TeacherExams({
             </button>
             <button
               className="oe-btn oe-primary"
-              disabled={busy}
+              disabled={
+                busy || (confirm === "publish" && !publishQuote?.canAfford)
+              }
               onClick={() => void change(confirm)}
             >
               {busy ? (
@@ -773,7 +879,11 @@ export default function TeacherExams({
               ) : (
                 <Check size={17} />
               )}{" "}
-              নিশ্চিত করুন
+              {confirm === "publish"
+                ? publishQuote?.total === 0
+                  ? "বিনা চার্জে প্রকাশ করুন"
+                  : "টাকা কেটে প্রকাশ করুন"
+                : "নিশ্চিত করুন"}
             </button>
           </div>
         </ExamDialog>

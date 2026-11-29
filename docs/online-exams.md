@@ -11,6 +11,15 @@ Only complete, standalone APPROVED A–D MCQs are selected from the requested ca
 
 The wizard saves a DRAFT. The teacher may edit the draft title, duration, negative marking and optional schedule without replacing its questions, exchange within the same subject/topic or remove questions (minimum one); answer visibility is opt-in in the preview. Publish rechecks approval and freezes questions/settings. An optional global start/end uses browser-local date/time converted to UTC. Otherwise the teacher manually closes the exam. Global ending/closing ends active attempts and releases results/answer explanations. Closing is permanent.
 
+## Publication billing
+Draft creation, question preview, exchange/removal and settings editing do not debit the wallet. The publish confirmation requests an owner-scoped, versioned server quote for the final question IDs. It shows current balance, total to deduct, resulting balance, previously purchased questions and applicable exemptions. Cancelling does not debit or buy questions.
+
+Publication reuses `lib/wallet.ts` policy: each unpaid MCQ costs 20 integer paisa (৳0.20), already purchased `wallet:question:<owner>:<id>` questions are not billed again, and freshly verified ADMIN / currently APPROVED, unexpired package purchases are exempt. Standard bonus/recharge/received/earnings spending order is unchanged. Rates and exemptions are never taken from the browser. Package coverage does not create permanent paid ownership, matching existing database checkout semantics.
+
+Quote and publish acquire the existing global financial advisory lock (937201026) **before** the per-exam lock; there is no nested transaction. Publication recomputes price and eligibility and requires the exact confirmed `expectedTotal` and exam version. Wallet debit, durable ledger/history, question entitlements, teacher-only publication receipt and DRAFT → OPEN update commit in one transaction. Insufficient funds, stale quote/version, revoked approval, changed MCQ type or any persistence failure leaves the draft unpublished and rolls back all financial changes. Duplicate clicks / lost-response retries cannot debit a published exam again. Subsequent joins, student attempts, closing or result views have no charges.
+
+Published exams predating billing remain usable, have no publication receipt and are never back-charged. The receipt records the amount and balance **at publication**, not the current wallet balance. Public/guest DTOs never include that receipt. The `/wallet` transaction history uses the existing ledger and description with exam code. No recharge/payment provider or wallet rate changes are made.
+
 ## Persistence and concurrency
 The existing PostgreSQL `Setting` store holds versioned, prefixed JSON records (`oe:v1:*`); no schema migration or environment variable is required. Per-exam PostgreSQL transaction advisory locks serialize joins, starts, saves and teacher transitions across instances. Owner version tokens and monotonically increasing attempt revisions reject stale edits, including multiple tabs. Original bank questions are snapshotted; later bank edits cannot alter an active paper.
 
@@ -30,10 +39,13 @@ No answer key or explanation is included in active/public question DTOs. Scores,
 
 ## Verification
 - `npm run typecheck`.
-- `node --test tests/online-exam.test.cjs` (unit/service/HTTP checks with an in-memory Prisma/auth double).
-- `node scripts/paper-browser/online-exam-check.cjs` (actual React + API + services with that double; Playwright integration, 390/768/1440px, save/reload/network retry, native dialogs, expiry, draft settings persistence/cancel, two students on one phone, prior-profile result recovery, stale-tab protection, owner answer sheet, CSV and browser-generated PDF).
+- `node --test tests/online-exam.test.cjs tests/online-exam-billing.test.cjs tests/wallet.test.cjs tests/wallet-funds.test.cjs tests/wallet-integration-safety.test.cjs` (unit/service/HTTP checks with an in-memory Prisma/auth double).
+- `node scripts/paper-browser/online-exam-check.cjs` (actual React + API + services with that double; Playwright integration, 390/768/1440px, save/reload/network retry, native dialogs, expiry, draft settings persistence/cancel, publish price/insufficient-balance/free-cancel/one-time debit, two students on one phone, prior-profile result recovery, stale-tab protection, owner answer sheet, CSV and browser-generated PDF).
 - Broader repository suite: 1837/1864 passed, 27 failures. All 27 failure names reproduced unchanged on the pre-feature e8a332e baseline in a separate archived working directory (128-test rerun: 101 passed, 27 failed). Do not describe the full repository suite as green.
 - No authenticated production teacher/student write E2E, physical print or concurrent-500-student load test was performed. Run a small owner-led classroom pilot before high-stakes use.
+
+## Billing-pass rollback
+Previous release: b5f6b660b15a066b1823b52ca0bbff6b692fa08d / deployment dpl_GqT5jsv1a4f1HrpNL72hvdFQEy6M. Redeploying it removes billing enforcement and allows free publication again; do not treat it as a billing-preserving rollback. Existing charged publications remain OPEN and financial records/entitlements must not be deleted or replayed. Never manually change an OPEN exam back to DRAFT to retry a charge. Any necessary refund must use the existing audited wallet process, not deletion of ledger/history.
 
 ## Completion-pass rollback
 Redeploy b4bc348e9aa9db22c18629ea45836fa9f7bf3b44 (deployment dpl_Fh5zRHGivkE3wZML5rPhRE9fn2qZ) to revert draft settings editing and shared-device switching. Existing attempts remain stored. **After a browser has switched students, this older release only recognizes its original cookie-backed profile, not the additional profiles**; use the current release to recover their access. Do not delete device registries or attempt records.

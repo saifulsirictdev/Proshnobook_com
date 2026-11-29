@@ -22,6 +22,11 @@ import {
   type OnlineExam,
 } from "./online-exam";
 import type { Prisma } from "@prisma/client";
+import {
+  quoteInTransaction,
+  changeWalletFunds,
+  WALLET_RATES,
+} from "@/lib/wallet";
 
 const prefix = "oe:v1:";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -103,10 +108,15 @@ function guestView(e: OnlineExam, a: OnlineAttempt | null) {
 async function locked<T>(
   code: string,
   fn: (tx: Prisma.TransactionClient, e: OnlineExam) => Promise<T>,
+  financial = false,
 ) {
   codeSchema.parse(code);
   return db.$transaction(
     async (tx) => {
+      // Match walletTransaction's global lock BEFORE the exam lock. Never nest transactions:
+      // balance, entitlements, ledger, publication receipt and OPEN must commit together.
+      if (financial)
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(937201026)`;
       // Shared lock serializes publish/close/join/start/save across instances and tabs.
       await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${examKey(code)}))`;
       const row = await tx.setting.findUnique({
@@ -116,7 +126,7 @@ async function locked<T>(
         throw new OnlineExamError("পরীক্ষাটি পাওয়া যায়নি। কোডটি যাচাই করুন।");
       return fn(tx, parseExam(row.value));
     },
-    { maxWait: 5000, timeout: 10000 },
+    { maxWait: 10000, timeout: 15000 },
   );
 }
 async function readAttempts(tx: Prisma.TransactionClient, code: string) {
@@ -315,6 +325,58 @@ export async function teacherExamDetail(ownerId: string, code: string) {
     };
   });
 }
+/** Recheck eligibility before quoting/debiting; no client-supplied question IDs or rates. */
+async function publicationQuote(tx: Prisma.TransactionClient, e: OnlineExam) {
+  if (e.status !== "DRAFT")
+    throw new OnlineExamError("প্রকাশিত পরীক্ষার জন্য নতুন মূল্য প্রযোজ্য নয়।");
+  if (!e.questions.length)
+    throw new OnlineExamError("প্রশ্ন ছাড়া পরীক্ষা প্রকাশ করা যাবে না।");
+  if (e.endsAt && Date.parse(e.endsAt) <= Date.now())
+    throw new OnlineExamError("শেষের সময় পার হয়েছে। নতুন পরীক্ষা তৈরি করুন।");
+  const approved = await tx.question.count({
+    where: { id: { in: e.questions.map((q) => q.id) }, approved: true },
+  });
+  if (approved !== e.questions.length)
+    throw new OnlineExamError(
+      "কিছু প্রশ্নের অনুমোদন পরিবর্তিত হয়েছে। নতুন পরীক্ষা তৈরি করুন।",
+    );
+  const quote = await quoteInTransaction(
+    tx,
+    e.ownerId,
+    e.questions.map((q) => q.id),
+  );
+  if (quote.counts.MCQ !== e.questions.length)
+    throw new OnlineExamError(
+      "কিছু প্রশ্নের ধরন বদলেছে। প্রশ্নগুলো আবার যাচাই করুন।",
+    );
+  return quote;
+}
+export async function teacherExamPublishQuote(
+  ownerId: string,
+  code: string,
+  version: unknown,
+) {
+  return locked(
+    code,
+    async (tx, e) => {
+      ownerCheck(e, ownerId);
+      if (version !== e.version)
+        throw new OnlineExamError(
+          "অন্য ট্যাবে পরীক্ষা বদলেছে। রিফ্রেশ করে আবার চেষ্টা করুন।",
+        );
+      const { unpaid, ...quote } = await publicationQuote(tx, e);
+      return {
+        ...quote,
+        version: e.version,
+        count: e.questions.length,
+        alreadyOwned: e.questions.length - unpaid.length,
+        unitPrice: WALLET_RATES.MCQ,
+      };
+    },
+    true,
+  );
+}
+
 export async function changeTeacherExam(
   ownerId: string,
   code: string,
@@ -323,84 +385,117 @@ export async function changeTeacherExam(
     version?: string;
     questionId?: string;
     settings?: unknown;
+    expectedTotal?: unknown;
   },
 ) {
-  return locked(code, async (tx, e) => {
-    ownerCheck(e, ownerId);
-    if (raw.version !== e.version)
-      throw new OnlineExamError(
-        "অন্য ট্যাবে পরীক্ষা বদলেছে। রিফ্রেশ করে আবার চেষ্টা করুন।",
-      );
-    if (raw.action === "close") {
-      if (e.status !== "OPEN" || examClosed(e))
-        throw new OnlineExamError("পরীক্ষাটি এখন চলমান নয়।");
-      e.status = "CLOSED";
-      e.closedAt = Date.now();
-    } else {
-      if (e.status !== "DRAFT")
+  return locked(
+    code,
+    async (tx, e) => {
+      ownerCheck(e, ownerId);
+      if (raw.version !== e.version)
         throw new OnlineExamError(
-          "প্রকাশের পরে প্রশ্ন বা সেটিংস বদলানো যাবে না।",
+          "অন্য ট্যাবে পরীক্ষা বদলেছে। রিফ্রেশ করে আবার চেষ্টা করুন।",
         );
-      if (raw.action === "settings") {
-        const settings = draftExamSettings.parse(raw.settings);
-        if (settings.endsAt && Date.parse(settings.endsAt) <= Date.now())
-          throw new OnlineExamError("পরীক্ষা শেষের সময় ভবিষ্যতে দিন।");
-        Object.assign(e, settings);
-      } else if (raw.action === "publish") {
-        if (!e.questions.length)
-          throw new OnlineExamError("প্রশ্ন ছাড়া পরীক্ষা প্রকাশ করা যাবে না।");
-        if (e.endsAt && Date.parse(e.endsAt) <= Date.now())
+      if (raw.action === "close") {
+        if (e.status !== "OPEN" || examClosed(e))
+          throw new OnlineExamError("পরীক্ষাটি এখন চলমান নয়।");
+        e.status = "CLOSED";
+        e.closedAt = Date.now();
+      } else {
+        if (e.status !== "DRAFT")
           throw new OnlineExamError(
-            "শেষের সময় পার হয়েছে। নতুন পরীক্ষা তৈরি করুন।",
+            "প্রকাশের পরে প্রশ্ন বা সেটিংস বদলানো যাবে না।",
           );
-        const approved = await tx.question.count({
-          where: { id: { in: e.questions.map((q) => q.id) }, approved: true },
-        });
-        if (approved !== e.questions.length)
-          throw new OnlineExamError(
-            "কিছু প্রশ্নের অনুমোদন পরিবর্তিত হয়েছে। নতুন পরীক্ষা তৈরি করুন।",
+        if (raw.action === "settings") {
+          const settings = draftExamSettings.parse(raw.settings);
+          if (settings.endsAt && Date.parse(settings.endsAt) <= Date.now())
+            throw new OnlineExamError("পরীক্ষা শেষের সময় ভবিষ্যতে দিন।");
+          Object.assign(e, settings);
+        } else if (raw.action === "publish") {
+          const quote = await publicationQuote(tx, e);
+          if (
+            !Number.isSafeInteger(raw.expectedTotal) ||
+            raw.expectedTotal !== quote.total
+          )
+            throw new OnlineExamError(
+              "মূল্য বদলেছে বা নিশ্চিত করা হয়নি। আবার মূল্য দেখে প্রকাশ করুন।",
+            );
+          if (!quote.canAfford)
+            throw new OnlineExamError(
+              "ব্যালেন্স পর্যাপ্ত নয়। ওয়ালেটে রিচার্জ করে আবার প্রকাশ করুন।",
+            );
+          if (quote.total > 0) {
+            await changeWalletFunds(tx, ownerId, {
+              operationId: `online-exam:publish:${e.code}`,
+              direction: "DEBIT",
+              amount: quote.total,
+              description: `অনলাইন পরীক্ষা প্রকাশ: ${e.title} (${e.code})`,
+            });
+            // Same question ownership as database checkout: never bill twice across tools.
+            for (const item of quote.unpaid)
+              await tx.setting.create({
+                data: {
+                  key: `wallet:question:${ownerId}:${item.id}`,
+                  value: JSON.stringify({
+                    userId: ownerId,
+                    questionId: item.id,
+                    amount: item.price,
+                    examCode: e.code,
+                    at: new Date().toISOString(),
+                  }),
+                },
+              });
+          }
+          e.publication = {
+            charged: quote.total,
+            balanceAfter: quote.balance - quote.total,
+            packageCovered: quote.packageCovered,
+            admin: quote.admin,
+            at: Date.now(),
+          };
+          e.status = "OPEN";
+        } else if (raw.action === "remove") {
+          if (e.questions.length <= 1)
+            throw new OnlineExamError("অন্তত একটি প্রশ্ন রাখতে হবে।");
+          if (!e.questions.some((q) => q.id === raw.questionId))
+            throw new OnlineExamError("প্রশ্নটি পাওয়া যায়নি।");
+          e.questions = e.questions.filter((q) => q.id !== raw.questionId);
+          e.count = e.questions.length;
+        } else if (raw.action === "exchange") {
+          const index = e.questions.findIndex((q) => q.id === raw.questionId);
+          if (index < 0) throw new OnlineExamError("প্রশ্নটি পাওয়া যায়নি।");
+          const stock = await approvedStock({
+            ...e,
+            subjects: [e.questions[index].subject],
+            topics: [e.questions[index].topic],
+          });
+          const used = new Set(e.questions.map((q) => q.id));
+          const texts = new Set(
+            e.questions.map((q) =>
+              q.text.normalize("NFKC").replace(/\s+/g, " ").trim(),
+            ),
           );
-        e.status = "OPEN";
-      } else if (raw.action === "remove") {
-        if (e.questions.length <= 1)
-          throw new OnlineExamError("অন্তত একটি প্রশ্ন রাখতে হবে।");
-        if (!e.questions.some((q) => q.id === raw.questionId))
-          throw new OnlineExamError("প্রশ্নটি পাওয়া যায়নি।");
-        e.questions = e.questions.filter((q) => q.id !== raw.questionId);
-        e.count = e.questions.length;
-      } else if (raw.action === "exchange") {
-        const index = e.questions.findIndex((q) => q.id === raw.questionId);
-        if (index < 0) throw new OnlineExamError("প্রশ্নটি পাওয়া যায়নি।");
-        const stock = await approvedStock({
-          ...e,
-          subjects: [e.questions[index].subject],
-          topics: [e.questions[index].topic],
-        });
-        const used = new Set(e.questions.map((q) => q.id));
-        const texts = new Set(
-          e.questions.map((q) =>
-            q.text.normalize("NFKC").replace(/\s+/g, " ").trim(),
-          ),
-        );
-        const choices = stock.filter(
-          (q) =>
-            !used.has(q.id) &&
-            !texts.has(q.text.normalize("NFKC").replace(/\s+/g, " ").trim()),
-        );
-        if (!choices.length)
-          throw new OnlineExamError(
-            "এই অধ্যায়ে অন্য উপযুক্ত অনুমোদিত প্রশ্ন নেই। আগের প্রশ্ন রাখা হয়েছে।",
+          const choices = stock.filter(
+            (q) =>
+              !used.has(q.id) &&
+              !texts.has(q.text.normalize("NFKC").replace(/\s+/g, " ").trim()),
           );
-        e.questions[index] = choices[randomInt(choices.length)];
-      } else throw new OnlineExamError("অনুরোধটি সঠিক নয়।");
-    }
-    e.version = randomUUID();
-    await tx.setting.update({
-      where: { key: examKey(code) },
-      data: { value: JSON.stringify(e) },
-    });
-    return { ok: true };
-  });
+          if (!choices.length)
+            throw new OnlineExamError(
+              "এই অধ্যায়ে অন্য উপযুক্ত অনুমোদিত প্রশ্ন নেই। আগের প্রশ্ন রাখা হয়েছে।",
+            );
+          e.questions[index] = choices[randomInt(choices.length)];
+        } else throw new OnlineExamError("অনুরোধটি সঠিক নয়।");
+      }
+      e.version = randomUUID();
+      await tx.setting.update({
+        where: { key: examKey(code) },
+        data: { value: JSON.stringify(e) },
+      });
+      return { ok: true };
+    },
+    raw.action === "publish",
+  );
 }
 type DeviceProfiles = { active: string; keys: string[]; registered: boolean };
 const deviceKey = (code: string, token: string) =>

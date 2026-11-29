@@ -54,6 +54,14 @@ export type OnlineExam = ExamSetup & {
   closedAt: number | null;
   version: string;
   questions: OnlineQuestion[];
+  /** Absent on pre-billing exams. Never infer or back-charge legacy publications. */
+  publication?: {
+    charged: number;
+    balanceAfter: number;
+    packageCovered: boolean;
+    admin: boolean;
+    at: number;
+  };
 };
 export type OnlineAttempt = {
   name: string;

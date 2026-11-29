@@ -1,13 +1,18 @@
 // In-memory Prisma double for unit/browser integration. Never connects to a database.
 const Module = require("node:module");
 require("./class8-reference.cjs");
-const settings = new Map();
+const settings = new Map(),
+  users = new Map(),
+  packages = [],
+  locks = [];
+let failKey = "";
 let bank = [],
   session = { user: { id: "teacher-one", role: "TEACHER" } },
   tail = Promise.resolve();
 const matches = (q, w = {}) =>
   Object.entries(w).every(([k, v]) => {
     if (k === "AND") return v.every((x) => matches(q, x));
+    if (k === "OR") return v.some((x) => matches(q, x));
     if (v && typeof v === "object") {
       if (v.in) return v.in.includes(q[k]);
       if (v.startsWith) return q[k].startsWith(v.startsWith);
@@ -30,6 +35,8 @@ const db = {
         .slice(0, take);
     },
     async create({ data }) {
+      if (failKey && data.key.startsWith(failKey))
+        throw Error("injected persistence failure");
       if (settings.has(data.key)) {
         const e = new Error("Unique constraint");
         e.code = "P2002";
@@ -39,6 +46,8 @@ const db = {
       return data;
     },
     async update({ where, data }) {
+      if (failKey && where.key.startsWith(failKey))
+        throw Error("injected persistence failure");
       if (!settings.has(where.key)) throw Error("missing");
       settings.set(where.key, data.value);
       return { key: where.key, ...data };
@@ -50,6 +59,23 @@ const db = {
     },
     async count({ where }) {
       return [...settings].filter(([key]) => matches({ key }, where)).length;
+    },
+  },
+  user: {
+    async findUnique({ where }) {
+      return users.get(where.id) ?? null;
+    },
+  },
+  packagePurchase: {
+    async findFirst({ where }) {
+      return (
+        packages.find(
+          (p) =>
+            p.userId === where.userId &&
+            p.status === where.status &&
+            p.expiresAt > where.expiresAt.gt,
+        ) ?? null
+      );
     },
   },
   question: {
@@ -74,7 +100,8 @@ const db = {
       return bank.filter((r) => matches(r, where)).length;
     },
   },
-  async $queryRaw() {
+  async $queryRaw(strings, ...values) {
+    locks.push({ sql: strings.join("?"), values });
     return [{ locked: 1 }];
   },
   async $transaction(fn) {
@@ -103,6 +130,12 @@ const service = require("../../lib/online-exam-store.ts"),
   logic = require("../../lib/online-exam.ts");
 function reset() {
   settings.clear();
+  users.clear();
+  packages.length = 0;
+  locks.length = 0;
+  failKey = "";
+  users.set("teacher-one", { id: "teacher-one", role: "TEACHER" });
+  users.set("other", { id: "other", role: "TEACHER" });
   session = { user: { id: "teacher-one", role: "TEACHER" } };
   bank = Array.from({ length: 40 }, (_, i) => ({
     id: "mcq-" + i,
@@ -130,6 +163,12 @@ const setup = {
 reset();
 module.exports = {
   db,
+  users,
+  packages,
+  locks,
+  setFailKey(key) {
+    failKey = key;
+  },
   settings,
   service,
   logic,

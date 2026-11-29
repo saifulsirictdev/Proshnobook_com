@@ -223,18 +223,76 @@ const tools =
       await page.waitForFunction(
         () => document.querySelectorAll(".oe-question").length === 4,
       );
+      assert.equal(
+        [...h.settings.keys()].some((k) => k.startsWith("wallet:")),
+        false,
+      );
+      if (width === 390) {
+        h.settings.set(
+          "wallet:account:teacher-one",
+          JSON.stringify({ balance: 0, bonus: 0 }),
+        );
+        await page.getByRole("button", { name: "পরীক্ষা প্রকাশ করুন" }).click();
+        await page
+          .getByRole("dialog")
+          .getByText("ব্যালেন্স পর্যাপ্ত নয়।", { exact: false })
+          .waitFor();
+        assert.equal(
+          await page
+            .getByRole("button", { name: "টাকা কেটে প্রকাশ করুন" })
+            .isDisabled(),
+          true,
+        );
+        await proof(page, `publish-insufficient-balance-${width}`);
+        await page.keyboard.press("Escape");
+        assert.equal(
+          JSON.parse(h.settings.get(`oe:v1:exam:${code}`)).status,
+          "DRAFT",
+        );
+        h.settings.set(
+          "wallet:account:teacher-one",
+          JSON.stringify({ balance: 2000, bonus: 2000 }),
+        );
+      }
       await page.getByRole("button", { name: "পরীক্ষা প্রকাশ করুন" }).click();
       await page.getByRole("dialog").waitFor();
+      await page.getByText("এখন কাটা হবে:", { exact: false }).waitFor();
       assert.ok(
         await page
           .getByRole("dialog")
           .evaluate((el) => el.contains(document.activeElement)),
       );
+      assert.match(
+        await page.getByRole("region", { name: "প্রকাশের খরচ" }).innerText(),
+        /এখন কাটা হবে: ৳0.80/,
+      );
+      await proof(page, `publish-price-confirm-${width}`);
       await page.keyboard.press("Escape");
       assert.equal(await page.getByRole("dialog").count(), 0);
+      assert.equal(
+        JSON.parse(h.settings.get("wallet:account:teacher-one")).balance,
+        2000,
+      );
+      assert.equal(
+        [...h.settings.keys()].filter((k) => k.startsWith("wallet:ledger:"))
+          .length,
+        0,
+      );
       await page.getByRole("button", { name: "পরীক্ষা প্রকাশ করুন" }).click();
-      await page.getByRole("button", { name: "নিশ্চিত করুন" }).click();
+      await page.getByRole("button", { name: "টাকা কেটে প্রকাশ করুন" }).click();
       await page.locator(".oe-share").waitFor();
+      assert.equal(
+        JSON.parse(h.settings.get("wallet:account:teacher-one")).balance,
+        1920,
+      );
+      assert.equal(
+        [...h.settings.keys()].filter((k) => k.startsWith("wallet:ledger:"))
+          .length,
+        1,
+      );
+      await page
+        .getByText("প্রকাশের সময় কাটা হয়েছে: ৳0.80।", { exact: false })
+        .waitFor();
       await proof(page, `teacher-share-${width}`);
       const studentCtx = await browser.newContext({
           viewport: { width, height: 920 },
@@ -412,19 +470,128 @@ const tools =
         .getByRole("heading", { name: "সাপ্তাহিক গণিত মূল্যায়ন" })
         .waitFor();
       await proof(page, `dashboard-populated-${width}`);
+      assert.equal(
+        JSON.parse(h.settings.get("wallet:account:teacher-one")).balance,
+        1920,
+      );
+      assert.equal(
+        [...h.settings.keys()].filter((k) => k.startsWith("wallet:ledger:"))
+          .length,
+        1,
+      );
       results.push({
         width,
-        flow: "create/edit-settings/cancel/exchange/remove/publish/QR/guest-join/start/save/reload/flag/submit/shared-phone/new-student/old-result/stale-tab-guard/hidden-result/close/result/rank/report",
+        flow: "create/edit-settings/cancel/exchange/remove/price-quote/free-cancel/wallet-debit-once/publish/QR/guest-join/start/save/reload/flag/submit/shared-phone/new-student/old-result/stale-tab-guard/hidden-result/close/result/rank/report",
         passed: true,
       });
       await studentCtx.close();
       await ctx.close();
     }
+    // A changed wallet quote requires fresh consent, not a hidden price change.
+    h.reset();
+    const paidDraft = await h.service.createTeacherExam("teacher-one", h.setup);
+    const billingCtx = await browser.newContext({
+        viewport: { width: 390, height: 920 },
+      }),
+      billingPage = await billingCtx.newPage();
+    billingPage.on("pageerror", (e) => errors.push(e.message));
+    await billingPage.goto(`${base}/online-exams/${paidDraft.code}`);
+    await billingPage
+      .getByRole("button", { name: "পরীক্ষা প্রকাশ করুন" })
+      .click();
+    await billingPage.getByText("এখন কাটা হবে:", { exact: false }).waitFor();
+    h.settings.set(
+      `wallet:question:teacher-one:${paidDraft.questions[0].id}`,
+      JSON.stringify({ amount: 20 }),
+    );
+    await billingPage
+      .getByRole("button", { name: "টাকা কেটে প্রকাশ করুন" })
+      .click();
+    await billingPage
+      .getByRole("dialog")
+      .getByText("মূল্য বদলেছে বা নিশ্চিত করা হয়নি।", { exact: false })
+      .waitFor();
+    assert.equal(
+      JSON.parse(h.settings.get("wallet:account:teacher-one")).balance,
+      2000,
+    );
+    assert.equal(
+      [...h.settings.keys()].filter((k) => k.startsWith("wallet:ledger:"))
+        .length,
+      0,
+    );
+    await proof(billingPage, "publish-stale-price-390");
+    await billingPage
+      .getByRole("button", { name: "আবার মূল্য দেখুন", exact: true })
+      .click();
+    await billingPage
+      .getByText("এখন কাটা হবে: ৳0.80", { exact: false })
+      .waitFor();
+    await billingPage
+      .getByRole("button", { name: "টাকা কেটে প্রকাশ করুন" })
+      .click();
+    await billingPage.locator(".oe-share").waitFor();
+    assert.equal(
+      JSON.parse(h.settings.get("wallet:account:teacher-one")).balance,
+      1920,
+    );
+    await billingCtx.close();
+    results.push({
+      width: 390,
+      flow: "changed-price/no-debit/requote/confirmed-publication",
+      passed: true,
+    });
+    h.reset();
+    h.packages.push({
+      id: "approved-active-package",
+      userId: "teacher-one",
+      status: "APPROVED",
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    const packageDraft = await h.service.createTeacherExam(
+      "teacher-one",
+      h.setup,
+    );
+    const packageCtx = await browser.newContext({
+        viewport: { width: 390, height: 920 },
+      }),
+      packagePage = await packageCtx.newPage();
+    packagePage.on("pageerror", (e) => errors.push(e.message));
+    await packagePage.goto(`${base}/online-exams/${packageDraft.code}`);
+    await packagePage
+      .getByRole("button", { name: "পরীক্ষা প্রকাশ করুন" })
+      .click();
+    await packagePage
+      .getByText("অনুমোদিত সক্রিয় প্যাকেজে অন্তর্ভুক্ত: চার্জ নেই।", {
+        exact: true,
+      })
+      .waitFor();
+    await proof(packagePage, "publish-package-covered-390");
+    await packagePage
+      .getByRole("button", { name: "বিনা চার্জে প্রকাশ করুন" })
+      .click();
+    await packagePage.locator(".oe-share").waitFor();
+    assert.equal(
+      JSON.parse(h.settings.get("wallet:account:teacher-one")).balance,
+      2000,
+    );
+    assert.equal(
+      [...h.settings.keys()].filter((k) => k.startsWith("wallet:ledger:"))
+        .length,
+      0,
+    );
+    await packageCtx.close();
+    results.push({
+      width: 390,
+      flow: "active-package/zero-price/no-debit/publication",
+      passed: true,
+    });
     // Exercise browser expiry with a deliberately shortened fixture clock (never production data).
     h.reset();
     let exp = await h.service.createTeacherExam("teacher-one", h.setup);
     await h.service.changeTeacherExam("teacher-one", exp.code, {
       action: "publish",
+      expectedTotal: 100,
       version: exp.version,
     });
     const ek = `oe:v1:exam:${exp.code}`,
