@@ -20,6 +20,8 @@ const link = { default: ({ children, ...props }) => React.createElement("a", pro
 let seen;
 const Browser = load("components/ready-papers/library-browser.tsx", {
   "next/link": link, "@/lib/ready-library-search": search,
+  "./paper-cover": load("components/ready-papers/paper-cover.tsx"),
+  "./library-covers.css": {},
 }).default;
 const HomeView = load("components/home/pdf-library-home.tsx", {
   "next/link": link,

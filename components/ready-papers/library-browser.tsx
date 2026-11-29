@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import PaperCover from "./paper-cover";
+import "./library-covers.css";
 import {
-  FileText,
   ArrowUpRight,
   Search,
   SlidersHorizontal,
@@ -216,24 +217,28 @@ export default function LibraryBrowser({
         )}
       </div>
       {results.length ? (
-        <div className="rp-library rp-professional-library">
+        <div className="rp-library rp-professional-library rp-book-library">
           {results.slice(0, limit).map((p) => (
             <article
               className={`rp-paper-card ${p.kind === "BOARD" ? "rp-paper-board" : ""}`}
               key={p.id}
             >
-              <div className="rp-paper-top">
-                <span className="rp-paper-icon" aria-hidden="true">
-                  <FileText size={27} />
+              <Link
+                className="rp-book-cover-link"
+                href={`/ready-papers/${p.id}`}
+                aria-label={`${p.title} — প্রথম পৃষ্ঠা ও প্রশ্নপত্র দেখুন`}
+              >
+                <PaperCover id={p.id} title={p.title} />
+                <span className="rp-book-badges">
+                  <span className="rp-paper-badge">
+                    {p.kind === "BOARD" ? "বোর্ড প্রশ্ন" : "স্কুল মডেল টেস্ট"}
+                  </span>
+                  <span className="rp-paper-year">
+                    <CalendarDays size={13} />
+                    {p.year}
+                  </span>
                 </span>
-                <span className="rp-paper-badge">
-                  {p.kind === "BOARD" ? "বোর্ড প্রশ্ন" : "স্কুল মডেল টেস্ট"}
-                </span>
-                <span className="rp-paper-year">
-                  <CalendarDays size={13} />
-                  {p.year}
-                </span>
-              </div>
+              </Link>
               <div className="rp-paper-content">
                 <div className="rp-paper-grade">
                   {p.grade} · {p.subject}
