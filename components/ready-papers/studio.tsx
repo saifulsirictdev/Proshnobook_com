@@ -58,9 +58,9 @@ import {
 } from "@/lib/ready-paper-browser";
 import { updateReadyPaper } from "@/app/actions/ready-papers";
 import "./ready.css";
-import AIAnswers, { AIAnswerSheets } from "./ai-answers";
+import { AIAnswerSheets } from "./ai-answers";
 import type { ReadyAIJob } from "@/lib/ready-ai";
-import AnswerAssistant, { AnswerSheets } from "./answer-assistant";
+import { AnswerSheets } from "./answer-assistant";
 import type { ReadyAnswer } from "@/lib/ready-answers";
 type Header = {
   school: string;
@@ -82,7 +82,7 @@ export default function ReadyStudio({
   answerEntries?: ReadyAnswer[];
   initialPurchase?: ReadyPurchase;
 }) {
-  const [aiJob, setAIJob] = useState<ReadyAIJob | null>(null);
+  const [aiJob] = useState<ReadyAIJob | null>(null);
   const [checkout, setCheckout] = useState(false);
   const outputLock = useRef(false);
   const [preparingOutput, setPreparingOutput] = useState(false);
@@ -762,7 +762,7 @@ export default function ReadyStudio({
           {message}
         </p>
       )}
-      {pages.length > 0 && (
+      {step === "select" && pages.length > 0 && (
         <div className="rp-toolbar rp-studio-actions" data-noprint>
           <button onClick={() => setStep("select")}>
             Page নির্বাচন ({selected.length})
@@ -786,76 +786,6 @@ export default function ReadyStudio({
               Saved draft খুলুন
             </button>
           )}
-        </div>
-      )}
-      {step === "edit" && (
-        <section
-          className="rp-save-confirmation"
-          data-noprint
-          aria-label="প্রিন্টের আগে প্রশ্নপত্র সেভ"
-        >
-          <button disabled={busy || !selected.length} onClick={save}>
-            <Save size={16} />
-            {busy ? "অপেক্ষা করুন…" : "প্রশ্নপত্র সেভ করুন"}
-          </button>
-          <button disabled={busy || !selected.length} onClick={() => void prepareOutput()}>
-            <Printer size={16} /> Print / Save PDF
-          </button>
-          {paid && receipt && !adminPreset && (
-            <button disabled={busy || !selected.length} onClick={() => void prepareOutput("questions", "market")}>
-              Marketplace-এ বিক্রির কপি প্রস্তুত করুন
-            </button>
-          )}
-          <p className="rp-muted">
-            হেডার ও নির্বাচিত পৃষ্ঠা দেখে Print / Save PDF চাপুন।
-          </p>
-          <p role="status">
-            {saveNotice ||
-              "Print চাপলে বর্তমান সেটআপ সেভ হবে, তারপর প্রিন্ট ডায়ালগ খুলবে।"}
-          </p>
-          <Link href="/question-builder/saved">সংরক্ষিত প্রশ্নপত্র দেখুন →</Link>
-        </section>
-      )}
-      <div className="rp-answer-tools" data-noprint>
-        {paid && receipt && !adminPreset && (
-          <AIAnswers
-            receiptId={receipt}
-            onJob={setAIJob}
-            onPrint={() => {
-              void prepareOutput("ai");
-            }}
-          />
-        )}
-        {pages.length > 0 && (
-          <AnswerAssistant
-            id={paper.id}
-            url={paper.url}
-            pages={pages}
-            selected={selected}
-            admin={adminPreset}
-            entries={entries}
-            onSaved={(entry) =>
-              setEntries((old) => [
-                ...old.filter((v) => v.questionPage !== entry.questionPage),
-                entry,
-              ])
-            }
-            onPrint={(kind) => {
-              void prepareOutput(kind);
-            }}
-          />
-        )}
-      </div>
-      {step === "edit" && paid && receipt && !adminPreset && (
-        <div className="rp-phone-answer" data-noprint>
-          <button
-            type="button"
-            onClick={() => {
-              void prepareOutput("ai");
-            }}
-          >
-            উত্তরপত্র প্রিন্ট করুন
-          </button>
         </div>
       )}
       {step === "select" && (
@@ -1298,9 +1228,34 @@ export default function ReadyStudio({
               <Printer size={16} />
               Print / Save PDF
             </button>
+            <details className="rp-workspace-options">
+              <summary>সংরক্ষণ ও অন্যান্য অপশন</summary>
+              <div className="rp-toolbar">
+                <button type="button" disabled={busy} onClick={save}>
+                  <Save size={16} />
+                  {adminPreset ? "Admin preset save" : "প্রশ্নপত্র সেভ করুন"}
+                </button>
+                {!adminPreset && (
+                  <button type="button" disabled={busy} onClick={restore}>
+                    Saved draft খুলুন
+                  </button>
+                )}
+                {paid && receipt && !adminPreset && (
+                  <button type="button" disabled={busy || !selected.length} onClick={() => void prepareOutput("questions", "market")}>
+                    Marketplace-এ বিক্রির কপি প্রস্তুত করুন
+                  </button>
+                )}
+                <Link href="/ready-papers/saved">আমার প্রশ্নপত্র ও প্যাকেজ</Link>
+                <Link href="/question-builder/saved">সংরক্ষিত প্রশ্নপত্র দেখুন →</Link>
+              </div>
+            </details>
+            {saveNotice && <p role="status" className="rp-muted">{saveNotice}</p>}
           </aside>
           <section className="rp-canvas-panel">
             <div className="rp-toolbar">
+              <button type="button" disabled={busy} onClick={() => { closeControls(); setStep("select"); }}>
+                <ArrowLeft size={16} /> পৃষ্ঠা নির্বাচন
+              </button>
               <strong>Page {active}</strong>
               <button
                 ref={controlsToggle}
