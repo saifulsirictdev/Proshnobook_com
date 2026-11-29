@@ -173,13 +173,16 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       assert.equal(await size.inputValue(),originalSize);
       await page.locator('.qb-settings-sidebar').getByRole('button',{name:'↷ রিডু',exact:true}).click();
       assert.equal(await size.inputValue(),'18');
-      const setup=page.getByText('Page Setup ও অতিরিক্ত সেটিংস',{exact:true});
-      await setup.click();
-      const school=page.getByRole('textbox',{name:'স্কুল / প্রতিষ্ঠানের নাম',exact:true});
+      assert.equal(await page.getByText('প্রশ্নের মূল্য ও account balance',{exact:true}).count(),0);
+      assert.equal(await page.getByRole('navigation',{name:'প্রশ্নপত্রের অংশ'}).count(),0);
+      assert.equal(await page.getByText('Page Setup ও অতিরিক্ত সেটিংস',{exact:true}).count(),0);
+      assert.equal(await page.getByText('সম্পাদিত মডেলের কাঠামো বদলেছে',{exact:true}).count(),0);
+      await page.getByRole('button',{name:'ডিফল্ট হেডার এডিট করুন',exact:true}).click();
+      const school=page.locator('textarea[aria-label="প্রতিষ্ঠানের নাম"]:visible').first();
       await school.fill('Live school '+width);
-      await page.waitForFunction(t=>document.querySelector('#paper .paper-sheet')?.textContent.includes(t),'Live school '+width);
       assert.equal(await school.evaluate(el=>el===document.activeElement),true);
-      await setup.click();
+      await page.getByRole('button',{name:'ডিফল্ট হেডার সেভ করুন',exact:true}).click();
+      await page.waitForFunction(t=>document.querySelector('#paper .paper-sheet')?.textContent.includes(t),'Live school '+width);
       await page.evaluate(()=>{window.printCalls=0;window.print=()=>window.printCalls++;});
       await page.locator('.qb-settings-sidebar').getByRole('button',{name:'ডাউনলোড / প্রিন্ট',exact:true}).click();
       await page.waitForFunction(()=>window.printCalls===1);
@@ -190,12 +193,13 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
       assert.equal(await page.locator('.qb-settings-sidebar').isVisible(),false);
       assert.equal(await page.locator('#paper .paper-sheet').first().isVisible(),true);
       if([390,1280].includes(width)) await page.pdf({path:path.join(out,`database-${width}.pdf`),preferCSSPageSize:true});
-      assert.deepEqual(errors,[]); results.push({width,...metrics,printSidebarHidden:true,liveHeader:true,undoRedo:true,printAction:true,equalHeaderCards:true,smartDynamicDialogs:true,errors});
+      assert.deepEqual(errors,[]); results.push({width,...metrics,printSidebarHidden:true,liveHeader:true,undoRedo:true,printAction:true,markedBlocksRemoved:true,equalHeaderCards:true,smartDynamicDialogs:true,errors});
       await context.close();
     }
     for(const width of [390,1280]){
       const shortPage=await browser.newPage({viewport:{width,height:900}});
       await shortPage.goto(base+'/short');
+      assert.equal(await shortPage.getByText('সম্পাদিত মডেলের কাঠামো বদলেছে',{exact:true}).count(),0);
       const question=shortPage.locator('#paper .paper-sheet .paper-question').first();await question.waitFor();
       assert.match(await question.innerText(),/প্রথম বারোটি সংখ্যার যোগফল/);
       assert.doesNotMatch(await question.innerText(),/সংক্ষিপ্ত প্রশ্ন[:ঃ]/);

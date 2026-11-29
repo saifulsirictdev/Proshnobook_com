@@ -3,7 +3,7 @@ import {
   applyEnglishTextEdits,
   resolveEnglishField,
 } from "@/lib/english/editable-text";
-import { autoModelSections, autoModelIssues } from "@/lib/auto-model-paper";
+import { autoModelSections } from "@/lib/auto-model-paper";
 import { loadEnglishPaper } from "@/app/actions/english-paper";
 import {
   PAPER_SECTION_ORDER,
@@ -718,26 +718,7 @@ export default function QbBuilder({
     );
   return (
     <div className={`paper-builder-root${english ? "" : " qb-inline-workspace"}`}>
-      {!purchased && !english && <WalletCheckout ids={data.map((q) => q.id)} />}
       <style>{style}</style>
-      {s.autoModel && autoModelIssues(data, s).length > 0 && (
-        <aside
-          data-noprint
-          role="alert"
-          className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
-        >
-          <b>সম্পাদিত মডেলের কাঠামো বদলেছে</b>
-          <ul>
-            {autoModelIssues(data, s).map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-          <p>
-            এটি এখন কাস্টম খসড়া; পূর্ণ practice model হিসেবে ব্যবহার করার আগে
-            প্রশ্নসংখ্যা মিলিয়ে নিন।
-          </p>
-        </aside>
-      )}
       {missingCount > 0 && (
         <p
           role="alert"
@@ -758,29 +739,31 @@ export default function QbBuilder({
           বিভাগ” নির্বাচন করুন।
         </p>
       )}
-      <nav
-        data-noprint
-        aria-label="প্রশ্নপত্রের অংশ"
-        className="mb-4 flex flex-wrap gap-2"
-      >
-        {PAPER_SECTION_ORDER.filter((type) => counts[type] > 0).map((type) => (
-          <button
-            key={type}
-            className="rounded-xl border px-3 py-2"
-            onClick={() =>
-              document
-                .getElementById(`paper-section-${type}`)
-                ?.scrollIntoView({ behavior: "smooth", block: "start" })
-            }
-          >
-            {type === "SHORT" ? "SQ" : type} ({counts[type]}) — অংশ দেখুন
-          </button>
-        ))}
-        <p className="w-full text-sm text-slate-500">
-          সব নির্বাচিত অংশ ধারাবাহিকভাবে আছে: MCQ → CQ → SQ। অংশ দেখতে উপরের
-          বাটনে চাপুন।
-        </p>
-      </nav>
+      {english && (
+        <nav
+          data-noprint
+          aria-label="প্রশ্নপত্রের অংশ"
+          className="mb-4 flex flex-wrap gap-2"
+        >
+          {PAPER_SECTION_ORDER.filter((type) => counts[type] > 0).map((type) => (
+            <button
+              key={type}
+              className="rounded-xl border px-3 py-2"
+              onClick={() =>
+                document
+                  .getElementById(`paper-section-${type}`)
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+            >
+              {type === "SHORT" ? "SQ" : type} ({counts[type]}) — অংশ দেখুন
+            </button>
+          ))}
+          <p className="w-full text-sm text-slate-500">
+            সব নির্বাচিত অংশ ধারাবাহিকভাবে আছে: MCQ → CQ → SQ। অংশ দেখতে উপরের
+            বাটনে চাপুন।
+          </p>
+        </nav>
+      )}
       <div
         data-noprint
         className="mb-5 flex flex-wrap items-center justify-between gap-3"
@@ -1019,64 +1002,66 @@ export default function QbBuilder({
             </section>
           )}
           <HeaderManager settings={s} update={update} compact={!english} />
-          <details
-            data-noprint
-            className="mb-5 rounded-xl border border-slate-200 bg-white p-3"
-          >
-            <summary className="cursor-pointer text-sm font-semibold">
-              Page Setup ও অতিরিক্ত সেটিংস
-            </summary>
-            <section
+          {english && (
+            <details
               data-noprint
-              className="mb-5 rounded-2xl border border-slate-200 bg-white p-5"
+              className="mb-5 rounded-xl border border-slate-200 bg-white p-3"
             >
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-bold text-slate-900">Page Setup ও হেডার</h2>
-                <span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700">
-                  স্বয়ংক্রিয় সংরক্ষণ
-                </span>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {field(
-                  "inst",
-                  "স্কুল / প্রতিষ্ঠানের নাম",
-                  "আপনার প্রতিষ্ঠানের নাম",
-                  true,
-                )}
-                {field(
-                  "exam",
-                  "পরীক্ষা / প্রোগ্রামের নাম",
-                  "যেমন: অর্ধবার্ষিক পরীক্ষা",
-                )}
-                {field("cls", "শ্রেণি", "নবম/দশম")}
-                {field("subject", "বিষয়", "গণিত")}
-                {field("chapter", "অধ্যায় / টপিক", "অধ্যায় ১ – বাস্তব সংখ্যা")}
-                {field(
-                  "minutes",
-                  "সময় (মিনিট বা পূর্ণ বিবরণ)",
-                  "যেমন: ৩০ মিনিট / ১ ঘণ্টা ১৫ মিনিট",
-                )}
-                {field("marks", "পূর্ণমান", "১০০")}
-                {field("section", "MCQ অংশের শিরোনাম", "বহুনির্বাচনি অংশ")}
-                {field("code", "বিষয় কোড", "১০৯")}
-                {s.show.address &&
-                  field("address", "প্রতিষ্ঠানের ঠিকানা", "আপনার ঠিকানা")}
-                {s.show.watermark && field("watermark", "জলছাপের লেখা", "খসড়া")}
-                <label className="sm:col-span-2">
-                  <span className="mb-1 block text-xs text-slate-500">
-                    নির্দেশনা
+              <summary className="cursor-pointer text-sm font-semibold">
+                Page Setup ও অতিরিক্ত সেটিংস
+              </summary>
+              <section
+                data-noprint
+                className="mb-5 rounded-2xl border border-slate-200 bg-white p-5"
+              >
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="font-bold text-slate-900">Page Setup ও হেডার</h2>
+                  <span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700">
+                    স্বয়ংক্রিয় সংরক্ষণ
                   </span>
-                  <textarea
-                    className={input}
-                    aria-label="নির্দেশনা"
-                    rows={2}
-                    value={s.info.instr}
-                    onChange={(e) => info("instr", e.target.value)}
-                  />
-                </label>
-              </div>
-            </section>
-          </details>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {field(
+                    "inst",
+                    "স্কুল / প্রতিষ্ঠানের নাম",
+                    "আপনার প্রতিষ্ঠানের নাম",
+                    true,
+                  )}
+                  {field(
+                    "exam",
+                    "পরীক্ষা / প্রোগ্রামের নাম",
+                    "যেমন: অর্ধবার্ষিক পরীক্ষা",
+                  )}
+                  {field("cls", "শ্রেণি", "নবম/দশম")}
+                  {field("subject", "বিষয়", "গণিত")}
+                  {field("chapter", "অধ্যায় / টপিক", "অধ্যায় ১ – বাস্তব সংখ্যা")}
+                  {field(
+                    "minutes",
+                    "সময় (মিনিট বা পূর্ণ বিবরণ)",
+                    "যেমন: ৩০ মিনিট / ১ ঘণ্টা ১৫ মিনিট",
+                  )}
+                  {field("marks", "পূর্ণমান", "১০০")}
+                  {field("section", "MCQ অংশের শিরোনাম", "বহুনির্বাচনি অংশ")}
+                  {field("code", "বিষয় কোড", "১০৯")}
+                  {s.show.address &&
+                    field("address", "প্রতিষ্ঠানের ঠিকানা", "আপনার ঠিকানা")}
+                  {s.show.watermark && field("watermark", "জলছাপের লেখা", "খসড়া")}
+                  <label className="sm:col-span-2">
+                    <span className="mb-1 block text-xs text-slate-500">
+                      নির্দেশনা
+                    </span>
+                    <textarea
+                      className={input}
+                      aria-label="নির্দেশনা"
+                      rows={2}
+                      value={s.info.instr}
+                      onChange={(e) => info("instr", e.target.value)}
+                    />
+                  </label>
+                </div>
+              </section>
+            </details>
+          )}
           <div data-noprint className="mb-4 flex flex-wrap items-center gap-2">
             <Link
               href="/question-builder?append=1"
