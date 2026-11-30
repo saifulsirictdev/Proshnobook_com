@@ -21,18 +21,22 @@ query waits are bounded. Raw errors and connection strings are never printed.
 A successful connection with `questionTablePresent: false` is normal for an
 empty new database; it is NOT evidence of a completed import.
 
-To run without building or serving the application, use a **per-deployment**
-settings override (never change the saved project settings):
+Run using a **per-deployment** build-command override (never change saved
+project settings): `npx prisma generate && node scripts/question-database-probe.cjs && npm run build`.
+Keep the existing Next.js framework and default output directory. Deploy from
+the working branch and verify Vercel resolves it to the reviewed commit SHA.
+Using a SHA as `git_source.ref` also changes Vercel's commit-ref environment
+variable to that SHA and intentionally fails the branch gate; use the branch ref.
 
-- Framework: Other (`null`)
-- Build command: `npx prisma generate && node scripts/question-database-probe.cjs`
-- Output directory: `.database-probe-output`
-- Source: exact reviewed SHA on the working branch, Preview target
-
-The output is a static noindex status page containing only booleans/status codes.
-There is no public endpoint that can execute more queries. Do not promote this
-diagnostic deployment to Production. Do not use a production deployment as its
-redeploy source. No `DATABASE_URL` or auth variables need be copied to Preview.
+Vercel retains this project's Next.js framework even when the connector sends a
+null framework override, so a standalone static-output build is not used here.
+The probe writes an ignored static noindex report locally, but the authoritative
+operator result is the safe `QUESTION_DATABASE_PROBE` build-log line. That
+ignored directory is not an application route or a runtime query endpoint.
+Do not promote this diagnostic deployment to Production. Do not use a production
+deployment as its redeploy source. No `DATABASE_URL` or auth variables need be
+copied to Preview. A successful probe does not certify authenticated Preview
+pages: the original database and auth secrets are scoped to Production.
 
 ## Stage 2: source backup and question-stock design
 
