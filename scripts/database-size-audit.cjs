@@ -29,7 +29,10 @@ function failureCode(result) {
   if (result.error?.code === 'ETIMEDOUT') return 'CONNECTION_OR_QUERY_TIMEOUT';
   const text = String(result.stderr || '');
   const patterns = [
-    [/password authentication failed|authentication failed|no password supplied/i, 'DATABASE_AUTHENTICATION_FAILED'],
+    [/quota|data transfer|allowance|usage limit|compute.*limit|limit.*exceeded|exceeded.*limit/i, 'DATABASE_PROVIDER_QUOTA_OR_LIMIT'],
+    [/must install.*postgresql-client|no suitable cluster|pg_wrapper/i, 'PSQL_CLIENT_NOT_CONFIGURED'],
+    [/password authentication failed|authentication failed|no password supplied|password is missing|authentication method/i, 'DATABASE_AUTHENTICATION_FAILED'],
+    [/endpoint ID is not specified|invalid endpoint|endpoint.*(suspend|inactive)|project.*(disabled|suspend|inactive)|could not connect to compute/i, 'DATABASE_ENDPOINT_UNAVAILABLE'],
     [/could not translate host name|name or service not known|temporary failure in name resolution/i, 'DATABASE_HOSTNAME_RESOLUTION_FAILED'],
     [/invalid URI query parameter|invalid connection option|invalid percent-encoded token|missing .* in URI|invalid integer value/i, 'DATABASE_CONNECTION_OPTIONS_INVALID'],
     [/endpoint.*(not found|disabled)|compute.*(not found|disabled)/i, 'DATABASE_ENDPOINT_UNAVAILABLE'],

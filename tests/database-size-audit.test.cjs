@@ -33,6 +33,9 @@ test('workflow audit path skips database dump and default backup remains opt-in 
 });
 test('connection diagnostics expose fixed codes only, not stderr/user/host/password fragments',()=>{
  const cases=[
+  ['private endpoint has exceeded the data transfer quota','DATABASE_PROVIDER_QUOTA_OR_LIMIT'],
+  ['Error: You must install at least one postgresql-client-version package','PSQL_CLIENT_NOT_CONFIGURED'],
+  ['Endpoint ID is not specified; private-host','DATABASE_ENDPOINT_UNAVAILABLE'],
   ['password authentication failed for user private-user','DATABASE_AUTHENTICATION_FAILED'],
   ['could not translate host name private-host: Name or service not known','DATABASE_HOSTNAME_RESOLUTION_FAILED'],
   ['invalid URI query parameter: private-option','DATABASE_CONNECTION_OPTIONS_INVALID'],
