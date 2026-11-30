@@ -22,6 +22,15 @@ on:
         description: "Read-only new Neon question/content targets; no copy, setup, backup or deploy"
         type: boolean
         default: false
+      neon_targets_rollout:
+        description: "Explicit new Neon target setup/copy/verify; canonical stays read-only"
+        type: boolean
+        default: false
+      neon_rollout_action:
+        description: "Operation for new Neon targets only"
+        type: choice
+        options: [setup, copy, verify]
+        default: setup
       verified_backup_drive_file_id:
         description: "Required for read-model sync: independently verified Drive backup file ID"
         type: string
@@ -33,9 +42,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   inspect-neon-targets:
-    if: ${{ inputs.neon_targets_inspect == true && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
+    if: ${{ (inputs.neon_targets_inspect == true || inputs.neon_targets_rollout == true) && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,8 +74,18 @@ jobs:
           NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
           NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
         run: node scripts/neon-targets-inspect.cjs
+      - name: Explicit protected Neon target operation (no website cutover)
+        if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
+          NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
+          VERIFIED_BACKUP_DRIVE_FILE_ID: ${{ inputs.verified_backup_drive_file_id }}
+          NEON_ROLLOUT_APPROVED: "1"
+          NEON_ROLLOUT_ACTION: ${{ inputs.neon_rollout_action }}
+        run: node scripts/neon-rollout.cjs
   question-read-model-sync:
-    if: ${{ inputs.neon_targets_inspect != true && (inputs.question_read_model_sync == true || inputs.question_read_model_inspect == true) }}
+    if: ${{ inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && (inputs.question_read_model_sync == true || inputs.question_read_model_inspect == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -100,7 +119,7 @@ jobs:
           QUESTION_READ_MODEL_SYNC_APPROVED: "1"
         run: node scripts/question-read-model-sync.cjs --apply
   restore-smoke:
-    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.restore_smoke_test == true }}
+    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -113,7 +132,7 @@ jobs:
       - name: Restore synthetic valid dump and reject invalid dump in isolated containers
         run: node scripts/site-data-restore-smoke.cjs
   audit:
-    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.restore_smoke_test != true && inputs.read_only_audit == true }}
+    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test != true && inputs.read_only_audit == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -137,7 +156,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   backup:
-    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.restore_smoke_test != true && inputs.read_only_audit != true }}
+    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test != true && inputs.read_only_audit != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

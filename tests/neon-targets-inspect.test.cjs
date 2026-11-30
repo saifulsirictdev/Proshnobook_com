@@ -36,9 +36,9 @@ test('both targets tested independently, source never instantiated, raw errors n
 });
 test('manual inspection workflow has no migrations, sync, deploy, source backup or automatic trigger',()=>{
  const all=fs.readFileSync('.github/workflows/site-data-backup.yml','utf8');
- const workflow=all.split('  inspect-neon-targets:')[1].split('  question-read-model-sync:')[0];
+ const workflow=all.split('  inspect-neon-targets:')[1].split('      - name: Explicit protected Neon target operation')[0];
  assert.match(all,/neon_targets_inspect:/);
- assert.equal((all.match(/inputs.neon_targets_inspect != true/g)||[]).length,4);
+ assert.equal((all.match(/inputs.neon_targets_inspect != true/g)||[]).length,5);
  assert.match(all,/workflow_dispatch:/);assert.doesNotMatch(workflow,/schedule:|push:|pull_request:|--apply|prisma (db|migrate)|neon deploy|site-data-backup.cjs|question-read-model-sync.cjs/);
  assert.match(workflow,/persist-credentials: false/);assert.match(workflow,/NEON_CONTENT_DATABASE_URL/);
 });
