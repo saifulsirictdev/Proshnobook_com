@@ -149,8 +149,8 @@ test('Second-paper class differences are preserved rather than copied from first
   const html=renderStarter(String(grade<=8?grade:grade<=10?'SSC':'HSC'),'English 2nd Paper','full');assert.match(html,/>Auto model test<\/option>/);assert.doesNotMatch(html,/aria-label="English topic type"|aria-label="English lesson"|aria-label="English question item"/);
  }
  const item=renderStarter('6','English 2nd Paper','topic','verbs',false,'');
- const button=item.match(/<button[^>]*class="flex w-full[^>]*>/)?.[0];assert.ok(button);assert.doesNotMatch(button,/ disabled(?:=|[ >])/);
- const root=renderStarter('6','English 2nd Paper','topic','',false,'');const disabled=root.match(/<button[^>]*class="flex w-full[^>]*>/)?.[0];assert.match(disabled,/ disabled(?:=|[ >])/);
+ const button=item.match(/<button[^>]*class="qbs-continue flex w-full[^>]*>/)?.[0];assert.ok(button);assert.doesNotMatch(button,/ disabled(?:=|[ >])/);
+ const root=renderStarter('6','English 2nd Paper','topic','',false,'');const disabled=root.match(/<button[^>]*class="qbs-continue flex w-full[^>]*>/)?.[0];assert.match(disabled,/ disabled(?:=|[ >])/);
 });
 
  test('Combined SSC first-paper entry uses Class 10 stock without relabelling explicit Class 9',()=>{

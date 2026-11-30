@@ -46,7 +46,8 @@ async function renderHome(records, params = {}) {
 test("homepage shows both original creation paths and real searchable PDF cards", async () => {
   const { html, calls, props } = await renderHome([record]);
   assert.equal(calls, 1);
-  for (const path of ["/question-builder", "/ready-papers", "/ready-papers/public-paper", "/ready-papers/upload", "/ready-papers/saved", "/marketplace"])
+  assert.doesNotMatch(html, /href="\/marketplace"/);
+  for (const path of ["/question-builder", "/ready-papers", "/ready-papers/public-paper", "/ready-papers/upload", "/ready-papers/saved", "/online-exams"])
     assert.ok(html.includes(`href="${path}"`), path);
   assert.match(html, /সঠিক প্রশ্ন খুঁজুন/);
   assert.match(html, /<h2 id="ph-library-title">বিগত সালের বোর্ড প্রশ্নপত্র থেকে প্রশ্ন তৈরি করুন মিনিটে<\/h2>/);

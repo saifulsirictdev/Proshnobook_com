@@ -214,7 +214,7 @@ Final validation **46474671235**, exact app/operator commit
   purchase/refund/financial-report checks passed. No live financial writes.
 - Targeted local adapter/refresh/security/cache/audit tests: 42/42 passed.
 
-Vercel Production **dpl_4b5uN45v67WzCJWrqsyZrDYnXnU2**, exact commit above,
+Initial controlled Vercel Production **dpl_4b5uN45v67WzCJWrqsyZrDYnXnU2**, exact commit above,
 READY/PROMOTED, alias proshnobook.com verified. Existing sensitive target env vars
 were extended to Production without extracting their values. Production-only
 NEON_QUESTION_READ_MODE=read, NEON_CONTENT_READ_MODE=read and
@@ -229,21 +229,38 @@ post-release proof. Authenticated Production AutoModel traffic and actual target
 hit/fallback rates have not been observed. Configured routing is not evidence
 that every request avoids canonical fallback, nor does it cover the whole QB API.
 
+### Scheduler activation — supersedes earlier inactive/open-PR notes
+
+PR **38** was merged without an admin override at merge commit
+**c734fb53c36a94fae83dbba6f82c55e5a76c861d**. The last verified Production
+release is **dpl_FYpWJ3ZwKaiiMMRKiAzhuhvbXEXe**, READY/PROMOTED at that SHA.
+Post-promotion anonymous health and blog checks succeeded. This regression-cleanup
+change has NOT been deployed and does not change live routing or finance policy.
+
+Workflow **435995287** is active on the default branch. Its schedule is
+`17 2,14 * * *` UTC (08:17 and 20:17 Bangladesh time; GitHub delays are possible).
+Manual dispatcher run **46477406706** and its protected refresh child
+**46477425034**, job **142055250042**, both succeeded. The child reused the
+31,539-question snapshot with `sourcePayloadTransferred=false` and canonical
+read-only access. This proves dispatch/child operation, NOT a cron-fired run.
+Keep operator branch `arena/25610643-proshnobook-com`: the dispatcher explicitly
+references it. Automatic branch deletion is disabled. After 24 hours, stale
+snapshots still fail safely back to canonical.
+
 ### Remaining limits and no blanket release certification
 
-- Full local diagnostic suite: 1,930 passed / 87 failed of 2,017. Broad PR security
-  check is also red. Existing UI/policy/fixture expectations need investigation;
-  not all failures have been classified. This is NOT an all-tests-passing release.
-- Historical test fixtures were updated to reflect intentional retired policies,
-  not to re-enable withdrawal or teacher marketplace writes. Production finance
-  implementation was unchanged. Current real SSC release gate still rejects
-  incompatible geometry stock; only historical transaction fixtures are adapted.
-- PR **38** remains OPEN/UNMERGED; no failed required check was overridden.
-- Twice-daily Actions dispatch exists in .github/workflows/neon-read-refresh.yml,
-  but it is NOT active until it reaches the default branch. Do not claim recurring
-  sync installed merely because it exists on this branch. Until then, explicitly
-  run guarded manual refresh. After 24h stale target snapshots fail safely back
-  to canonical; offloading is not durable without successful periodic refresh.
+- Latest complete local diagnostic run: **2,043 passed / 49 failed of 2,092**,
+  with zero skips, using `node --test --test-concurrency=4 tests/*.test.cjs`.
+  One newly exposed timing-sensitive import-UI test was subsequently fixed and
+  passed in isolation; a complete suite has not been rerun after that final fix.
+  See `docs/REMAINING-RELEASE-WORK.md` for the exact unresolved inventory.
+  Earlier baseline was 1,930 passed / 87 failed of 2,017; counts differ because
+  fixing file-load errors exposes previously unexecuted tests. No green-suite or
+  latest-CI-success claim is made.
+- Historical test fixtures reflect intentional retired policies, not permission
+  to re-enable withdrawal or teacher marketplace writes. Production finance was
+  unchanged. The geometry supplement's full-stock verification still fails;
+  that gate was NOT weakened or bypassed.
 - Source full-field hashes still run every read. Cold requests can be slower,
   scopes larger than the cache entry bound may never cache, and no measured
   reduction in monthly CU-hours/egress/cost or full production load certification

@@ -6,7 +6,7 @@ const Module = require("node:module");
 const brand = require("./helpers/brand.cjs");
 function load(file, db) {
   const m = new Module(file, module);
-  m.require = (id) => id === "@/lib/brand" ? brand : id === "@/lib/db" ? { db } : require(id);
+  m.require = (id) => id === "@/lib/public-content-read-model" ? { loadPublicPosts: (args) => db.post.findMany({ ...args, where: { published: true } }) } : id === "@/lib/brand" ? brand : id === "@/lib/db" ? { db } : require(id);
   m._compile(ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, file);
   return m.exports;
 }

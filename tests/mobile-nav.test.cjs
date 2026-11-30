@@ -43,7 +43,7 @@ test("global mobile navigation has five real destinations with create center and
     "/question-builder/saved",
     "/question-builder",
     "/wallet",
-    "/my-profile",
+    "/profile",
   ])
     assert.ok(html.includes(`href="${href}"`));
   assert.equal((html.match(/<a /g) || []).length, 5);
@@ -58,7 +58,7 @@ test("only one active link across home, saved, English saved, builder, wallet an
     "/question-builder/create",
     "/wallet",
     "/dashboard",
-    "/my-profile",
+    "/profile",
     "/teachers/proshnobook",
   ])
     assert.equal((render(path).match(/aria-current="page"/g) || []).length, 1);

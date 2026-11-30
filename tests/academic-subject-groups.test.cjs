@@ -35,7 +35,7 @@ test('streams show only their subjects; common math/English remain under General
  assert.ok(humanities.includes('বিজ্ঞান'));assert.ok(!general.includes('পদার্থবিজ্ঞান'));
 });
 test('SSC requires a group before subjects; changing group clears subject, chapter and model choices',()=>{
- const h=harness();assert.equal(h.byLabel('SSC বিভাগ'),undefined);h.click('SSC (নবম-দশম)');
+ const h=harness();assert.equal(h.byLabel('SSC বিভাগ'),undefined);h.click('SSC');
  assert.equal(h.byLabel('বিষয়').props.disabled,true);assert.deepEqual(h.options('বিষয়'),[]);assert.ok(h.all().indexOf(h.byLabel('SSC বিভাগ'))<h.all().indexOf(h.byLabel('বিষয়')));
  h.change('SSC বিভাগ','general');h.change('বিষয়','গণিত');h.click('Chapter');h.change('প্রস্তুতির টপিক',require('../lib/nctb-data.ts').NCTB_CLASSES.find(c=>c.class==='Class 9').subjects.find(s=>s.name==='গণিত').chapters[0]);h.click('Auto Model');h.click('CQ');assert.equal(h.button('মডেল প্রস্তুত').props.disabled,false);
  h.change('SSC বিভাগ','science');assert.equal(h.byLabel('বিষয়').props.value,'');assert.equal(h.button('Auto Model'),undefined);assert.equal(h.byLabel('প্রস্তুতির টপিক'),undefined);assert.equal(h.button('প্রশ্ন তৈরী').props.disabled,true);
@@ -43,17 +43,17 @@ test('SSC requires a group before subjects; changing group clears subject, chapt
  h.change('SSC বিভাগ','general');h.change('বিষয়','গণিত');assert.equal(h.button('Auto Model').props['aria-pressed'],false);assert.equal(h.byLabel('প্রস্তুতির টপিক'),undefined);
 });
 test('math Auto Model route/marks contract is unchanged; stale or injected subject cannot navigate',()=>{
- const h=harness();h.click('SSC (নবম-দশম)');h.change('SSC বিভাগ','general');h.change('বিষয়','গণিত');h.click('Auto Model');h.click('CQ');h.click('মডেল প্রস্তুত');assert.equal(h.pushes.length,1);const u=new URL(h.pushes[0],'https://local.invalid');assert.equal(u.pathname,'/question-builder/auto-model');assert.equal(u.searchParams.get('category'),'SSC');assert.equal(u.searchParams.get('subject'),'গণিত');assert.equal(u.searchParams.get('variant'),'CQ');
+ const h=harness();h.click('SSC');h.change('SSC বিভাগ','general');h.change('বিষয়','গণিত');h.click('Auto Model');h.click('CQ');h.click('মডেল প্রস্তুত');assert.equal(h.pushes.length,1);const u=new URL(h.pushes[0],'https://local.invalid');assert.equal(u.pathname,'/question-builder/auto-model');assert.equal(u.searchParams.get('category'),'SSC');assert.equal(u.searchParams.get('subject'),'গণিত');assert.equal(u.searchParams.get('variant'),'CQ');
  h.change('SSC বিভাগ','science');h.change('বিষয়','গণিত');h.click('Auto Model');h.click('CQ');assert.equal(h.button('মডেল প্রস্তুত').props.disabled,true);h.click('মডেল প্রস্তুত');assert.equal(h.pushes.length,1);
 });
 test('English follows its existing modes; group change and class change clear downstream selection',()=>{
- const h=harness();h.click('SSC (নবম-দশম)');h.change('SSC বিভাগ','general');assert.ok(h.options('বিষয়').includes('English 2nd Paper'));h.change('বিষয়','English Grammar and Composition');assert.ok(h.byLabel('English প্রশ্নপত্রের ধরন'));h.change('English প্রশ্নপত্রের ধরন','full');
+ const h=harness();h.click('SSC');h.change('SSC বিভাগ','general');assert.ok(h.options('বিষয়').includes('English 2nd Paper'));h.change('বিষয়','English Grammar and Composition');assert.ok(h.byLabel('English প্রশ্নপত্রের ধরন'));h.change('English প্রশ্নপত্রের ধরন','full');
  h.change('SSC বিভাগ','business');assert.equal(h.byLabel('English প্রশ্নপত্রের ধরন'),undefined);assert.equal(h.byLabel('বিষয়').props.value,'');h.change('Class 1-8','6');assert.equal(h.byLabel('SSC বিভাগ'),undefined);assert.ok(h.options('বিষয়').includes('গণিত'));
- h.click('SSC (নবম-দশম)');assert.equal(h.byLabel('SSC বিভাগ').props.value,'');assert.deepEqual(h.options('বিষয়'),[]);
+ h.click('SSC');assert.equal(h.byLabel('SSC বিভাগ').props.value,'');assert.deepEqual(h.options('বিষয়'),[]);
 });
 test('Admission, Job and lower classes have no group selector; append retains its existing workflow',()=>{
  for(const label of ['Admission','Job']){const h=harness();h.click(label);assert.equal(h.byLabel('SSC বিভাগ'),undefined)}
- const h=harness(true);h.click('SSC (নবম-দশম)');h.change('SSC বিভাগ','general');h.change('বিষয়','গণিত');assert.equal(h.button('Auto Model'),undefined);h.click('প্রশ্ন তৈরী');const u=new URL(h.pushes[0],'https://local.invalid');assert.equal(u.searchParams.get('append'),'1');assert.equal(u.searchParams.get('subject'),'গণিত');
+ const h=harness(true);h.click('SSC');h.change('SSC বিভাগ','general');h.change('বিষয়','গণিত');assert.equal(h.button('Auto Model'),undefined);h.click('প্রশ্ন তৈরী');const u=new URL(h.pushes[0],'https://local.invalid');assert.equal(u.searchParams.get('append'),'1');assert.equal(u.searchParams.get('subject'),'গণিত');
 });
 
 test('HSC catalog papers are all reachable, with common subjects separate and shared electives mapped explicitly',()=>{
@@ -66,12 +66,12 @@ test('HSC catalog papers are all reachable, with common subjects separate and sh
  for(const group of ['science','humanities','business'])assert.ok(groups.hscGroupSubjects(names,group).includes('পরিসংখ্যান ২য় পত্র'));
 });
 test('HSC group precedes subjects; Auto Model routes to explicit syllabus setup without inheriting mathematics',()=>{
- const h=harness();h.click('HSC (একাদশ-দ্বাদশ)');assert.ok(h.byLabel('HSC বিভাগ'));assert.equal(h.byLabel('বিষয়').props.disabled,true);
+ const h=harness();h.click('HSC');assert.ok(h.byLabel('HSC বিভাগ'));assert.equal(h.byLabel('বিষয়').props.disabled,true);
  h.change('HSC বিভাগ','science');h.change('বিষয়','পদার্থবিজ্ঞান ১ম পত্র');h.click('Auto Model');h.click('CQ');assert.equal(h.button('মডেল প্রস্তুত').props.disabled,false);h.click('মডেল প্রস্তুত');const setup=new URL(h.pushes.pop(),'https://local.invalid');assert.equal(setup.pathname,'/question-builder/auto-model');assert.equal(setup.searchParams.get('category'),'HSC');assert.equal(setup.searchParams.get('subject'),'পদার্থবিজ্ঞান ১ম পত্র');assert.equal(require('../lib/auto-model.ts').autoModelBlueprint('HSC','পদার্থবিজ্ঞান ১ম পত্র','CQ'),null);
  h.click('Chapter');h.click('প্রশ্ন তৈরী');const url=new URL(h.pushes[0],'https://local.invalid');assert.equal(url.searchParams.get('category'),'HSC');assert.equal(url.searchParams.get('subject'),'পদার্থবিজ্ঞান ১ম পত্র');
  h.change('HSC বিভাগ','humanities');assert.equal(h.byLabel('বিষয়').props.value,'');assert.ok(!h.options('বিষয়').includes('পদার্থবিজ্ঞান ১ম পত্র'));
- h.click('SSC (নবম-দশম)');assert.equal(h.byLabel('SSC বিভাগ').props.value,'');assert.deepEqual(h.options('বিষয়'),[]);h.change('SSC বিভাগ','science');assert.ok(h.options('বিষয়').includes('পদার্থবিজ্ঞান'));assert.ok(!h.options('বিষয়').includes('পদার্থবিজ্ঞান ১ম পত্র'));
+ h.click('SSC');assert.equal(h.byLabel('SSC বিভাগ').props.value,'');assert.deepEqual(h.options('বিষয়'),[]);h.change('SSC বিভাগ','science');assert.ok(h.options('বিষয়').includes('পদার্থবিজ্ঞান'));assert.ok(!h.options('বিষয়').includes('পদার্থবিজ্ঞান ১ম পত্র'));
 });
 test('HSC common English retains the existing English modes and stream changes clear them',()=>{
- const h=harness();h.click('HSC (একাদশ-দ্বাদশ)');h.change('HSC বিভাগ','general');h.change('বিষয়','ইংরেজি ২য় পত্র');assert.ok(h.byLabel('English প্রশ্নপত্রের ধরন'));h.change('English প্রশ্নপত্রের ধরন','full');h.change('HSC বিভাগ','business');assert.equal(h.byLabel('English প্রশ্নপত্রের ধরন'),undefined);assert.equal(h.byLabel('বিষয়').props.value,'');assert.ok(h.options('বিষয়').includes('হিসাববিজ্ঞান ১ম পত্র'));
+ const h=harness();h.click('HSC');h.change('HSC বিভাগ','general');h.change('বিষয়','ইংরেজি ২য় পত্র');assert.ok(h.byLabel('English প্রশ্নপত্রের ধরন'));h.change('English প্রশ্নপত্রের ধরন','full');h.change('HSC বিভাগ','business');assert.equal(h.byLabel('English প্রশ্নপত্রের ধরন'),undefined);assert.equal(h.byLabel('বিষয়').props.value,'');assert.ok(h.options('বিষয়').includes('হিসাববিজ্ঞান ১ম পত্র'));
 });
