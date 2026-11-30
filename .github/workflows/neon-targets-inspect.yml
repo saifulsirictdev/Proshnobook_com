@@ -1,0 +1,42 @@
+name: Neon target connections (read-only, manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: encrypted-site-data-backup
+  cancel-in-progress: false
+jobs:
+  inspect-neon-targets:
+    if: ${{ github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate separate Neon configuration without displaying secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
+          NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
+        run: |
+          node - <<'NODE'
+          const {configuration}=require('./scripts/neon-targets-inspect.cjs');
+          const {issues}=configuration(process.env);
+          console.log(JSON.stringify({ok:issues.length===0,issues}));
+          if(issues.length)process.exitCode=1;
+          NODE
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Generate existing Prisma client only (no migration)
+        run: npx prisma generate
+      - name: Verify both target connections in readonly transactions
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
+          NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
+        run: node scripts/neon-targets-inspect.cjs
