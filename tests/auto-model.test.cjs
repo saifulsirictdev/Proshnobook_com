@@ -211,6 +211,8 @@ function action(user, rows, fail = false) {
   m.require = (id) =>
     id === "@/auth"
       ? { auth: async () => ({ user }) }
+      : id === "@/lib/question-read-model"
+        ? require("./helpers/canonical-question-reader.cjs")(m.require("@/lib/db").db)
       : id === "@/lib/db"
         ? {
             db: {

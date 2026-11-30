@@ -2,6 +2,7 @@
 import type { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { loadApprovedModelRows } from "@/lib/question-read-model";
 import { createHash, randomUUID } from "crypto";
 import { categoryAliases, pendingSource, visibleQuestions, DAILY_PREPARATION_BATCHES } from "@/lib/paper-generation";
 import { resolveSyllabusSelection, planSyllabusModel, syllabusRowKind, autoModelTopics } from "@/lib/auto-model-syllabus";
@@ -98,10 +99,8 @@ async function prepareRegisteredBank(plan: ReturnType<typeof resolveSyllabusSele
 > {
   if (!plan.registered) return {ok: false as const, error: "নির্ধারিত মানবণ্টন ও টপিক নির্বাচন করুন।"};
   try {
-    const rows = await db.question.findMany({
-      where: {category: {in: categoryAliases(plan.request.category)}, subject: plan.request.subject, approved: true},
-      select: {id: true, text: true, topic: true, options: true, correct: true, explanation: true},
-      orderBy: {id: "asc"}, take: 10001,
+    const rows = await loadApprovedModelRows({
+      categories: categoryAliases(plan.request.category), subject: plan.request.subject,
     });
     if (rows.length > 10000) return {ok: false as const, error: "এই প্রশ্নভান্ডারটি বড়; পূর্ণ স্টক যাচাইয়ের সীমা ছাড়িয়েছে।"};
     const result = assembleSubjectAutoModel(rows, plan.request.category, plan.request.subject, plan.request.variant, Math.random, new Set(plan.request.avoidQuestionIds ?? []));
@@ -125,11 +124,8 @@ async function completeApprovedBook(plan: ReturnType<typeof resolveSyllabusSelec
     sections: plan.request.syllabus.sections.map(({topics: _selection, ...section}) => section)};
   const book = resolveSyllabusSelection({...plan.request, topics, avoidQuestionIds: [],
     ...(syllabus ? {syllabus} : {})});
-  const rows = await db.question.findMany({
-    where: {category: {in: categoryAliases(plan.request.category)},subject: plan.request.subject,
-      topic: {in: topics},approved: true},
-    select: {id: true,text: true,topic: true,options: true,correct: true,explanation: true},
-    orderBy: {id: "asc"},take: 10001,
+  const rows = await loadApprovedModelRows({
+    categories: categoryAliases(plan.request.category), subject: plan.request.subject, topics,
   });
   if (rows.length > 10000) throw Error("Full-book stock scan exceeded safe bound; AI disabled");
   return planSyllabusModel(rows, book, () => 0.5).ok;

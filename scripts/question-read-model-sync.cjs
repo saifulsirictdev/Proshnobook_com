@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+// Explicit operator run only. Neon is read-only; versioned target snapshots only.
+const {randomUUID}=require('node:crypto');
+const {PAYLOAD_SQL,REVISION_SQL,ITEM_HASH_SQL,manifest,targetURL}=require('../lib/question-read-model-core.cjs');
+async function captureSource(source){
+ return source.$transaction(async tx=>{
+  await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
+  await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '60s'");
+  await tx.$executeRawUnsafe("SET LOCAL lock_timeout = '2s'");
+  const [clock]=await tx.$queryRawUnsafe('SELECT transaction_timestamp() AS "capturedAt"');
+  const rows=await tx.$queryRawUnsafe(`SELECT q."id",${REVISION_SQL} AS revision,${PAYLOAD_SQL} AS payload FROM public."Question" q WHERE q."approved" = true ORDER BY q."id" LIMIT 100001`);
+  if(rows.length>100000)throw Error('SOURCE_SNAPSHOT_BOUND_EXCEEDED');
+  return {capturedAt:clock.capturedAt,rows,manifestHash:manifest(rows)};
+ },{isolationLevel:'RepeatableRead',maxWait:10000,timeout:90000});
+}
+async function publishSnapshot(target,snapshot,id=randomUUID()){
+ if(!Number.isFinite(new Date(snapshot.capturedAt).getTime())||manifest(snapshot.rows)!==snapshot.manifestHash)throw Error('INVALID_SOURCE_SNAPSHOT');
+ return target.$transaction(async tx=>{
+  // Serialize publishers only on the target, never lock the source database.
+  await tx.$queryRawUnsafe("SELECT pg_advisory_xact_lock(706214380)");
+  const heads=await tx.$queryRawUnsafe('SELECT s."sourceCapturedAt" FROM public."QuestionReadHead" h JOIN public."QuestionReadSnapshot" s ON s.id=h."snapshotId" WHERE h.key=\'approved-v1\'');
+  if(heads[0]&&new Date(heads[0].sourceCapturedAt)>new Date(snapshot.capturedAt))throw Error('OLDER_SNAPSHOT_REJECTED');
+  await tx.$executeRawUnsafe('INSERT INTO public."QuestionReadSnapshot" (id,"sourceCapturedAt","rowCount","manifestHash") VALUES ($1,$2,$3,$4)',id,new Date(snapshot.capturedAt),snapshot.rows.length,snapshot.manifestHash);
+  for(let offset=0;offset<snapshot.rows.length;offset+=200){
+   const chunk=snapshot.rows.slice(offset,offset+200);
+   await tx.$executeRawUnsafe(`INSERT INTO public."QuestionReadItem" ("snapshotId",id,revision,payload) SELECT $1,r.id,r.revision,r.payload FROM jsonb_to_recordset($2::jsonb) AS r(id text,revision text,payload jsonb)`,id,JSON.stringify(chunk));
+  }
+  const checked=await tx.$queryRawUnsafe(`SELECT i.id,i.revision,${ITEM_HASH_SQL} AS "computedRevision" FROM public."QuestionReadItem" i WHERE i."snapshotId"=$1`,id);
+  if(checked.length!==snapshot.rows.length||checked.some(r=>r.revision!==r.computedRevision)||manifest(checked)!==snapshot.manifestHash)throw Error('TARGET_CHECKSUM_MISMATCH');
+  await tx.$executeRawUnsafe('UPDATE public."QuestionReadSnapshot" SET "publishedAt"=CURRENT_TIMESTAMP WHERE id=$1',id);
+  await tx.$executeRawUnsafe(`INSERT INTO public."QuestionReadHead" (key,"snapshotId") VALUES ('approved-v1',$1) ON CONFLICT (key) DO UPDATE SET "snapshotId"=EXCLUDED."snapshotId"`,id);
+  return {snapshotId:id,rowCount:checked.length,manifestHash:snapshot.manifestHash};
+ },{maxWait:15000,timeout:120000});
+}
+async function main(){
+ if(process.argv.slice(2).join(' ')!=='--apply'||process.env.QUESTION_READ_MODEL_SYNC_APPROVED!=='1')throw Error('EXPLICIT_OPERATOR_SYNC_APPROVAL_REQUIRED');
+ const {databaseEnv}=require('./site-data-backup.cjs');databaseEnv(process.env.DATABASE_URL);
+ const url=targetURL(process.env.QUESTION_DATABASE_URL,process.env.DATABASE_URL);
+ const {PrismaClient}=require('@prisma/client');
+ const source=new PrismaClient({log:[]}),target=new PrismaClient({datasourceUrl:url,log:[]});
+ try{
+  const snapshot=await captureSource(source);const report=await publishSnapshot(target,snapshot);
+  console.log(JSON.stringify({ok:true,code:'QUESTION_READ_MODEL_SYNC_VERIFIED',...report,sourceReadOnly:true,productionRoutingChanged:false}));
+ }finally{await Promise.all([source.$disconnect(),target.$disconnect()]);}
+}
+module.exports={captureSource,publishSnapshot};
+if(require.main===module)main().catch(()=>{console.error('QUESTION_READ_MODEL_SYNC_FAILED: check secure configuration, target schema and backup gate; sensitive errors suppressed.');process.exitCode=1;});
