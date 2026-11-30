@@ -111,3 +111,44 @@ on binaries.prisma.sh. Direct next build compiled then was killed during type
 checking under sandbox memory limits; generated tracked files were restored.
 Neither attempt is reported as a passing full build. CI validation is the
 independent full-build path; record its actual conclusion before claiming pass.
+
+## Independent functional validation and release decision
+
+Actions run **46439369849**, job **141919946950**, exact code commit
+**2d475ee2f62b39446c59aaf0550a527248bed785**, SUCCESS (2m27s):
+
+- Actual TS question adapter served 1,000 / 1,000 / 803 scoped approved rows
+  from the NEW Neon target; all fields matched canonical data; zero fallbacks.
+- Actual TS public content reader returned zero published posts and null for a
+  nonexistent page, matching the source. Nonempty edit/unpublish/delete cases
+  are tested with real isolated SQL, not claimed as live editorial data.
+- Live content fixture roundtrip verified Unicode, arrays, foreign keys and
+  rollback: zero synthetic rows retained in all five tables.
+- Target database sizes: question 48,971,776 bytes; content 8,159,232 bytes.
+  Both below the conservative 400 MiB storage gate. This does NOT verify monthly
+  compute/egress quota or total account allowance.
+- Focused CI regression suite: 22/22 passed.
+- Exact command `npm run build`: PASSED in CI, with deliberately dummy DB/auth
+  values rather than live credentials. No fake production authentication claim.
+- Built Next app started and HTTP smoke passed: /, /blog, /feed.xml, /robots.txt,
+  /login all 200; unauthenticated /dashboard 307 redirects to /login.
+- Aggregate notices are retained in the ignored operator receipt directory.
+
+**Production activation is withheld, not completed.** Functional success does
+not equal a performance/security release approval. Measured adapter vs direct
+canonical read timings (milliseconds) in that CI environment:
+
+| Approved rows | New verified read path | Direct canonical read |
+|---:|---:|---:|
+| 1000 | 2195 | 715 |
+| 1000 | 1168 | 399 |
+| 803 | 1082 | 344 |
+
+This is approximately 3x latency for these three samples, NOT a production
+load benchmark. No evidence of source-compute savings was established. Extra
+source hashing and sequential cross-DB reads can be counterproductive. Do not
+turn on live modes or claim quotas/cost reduced from these results. All modes
+remain default off and no Production target secrets or release flag were set.
+Authenticated Vercel Preview, real paid/private checkout regression, pressure
+and outage tests, durable bounded resync/retention, and demonstrated performance
+benefit remain prerequisites, not silently waived by broad execution permission.
