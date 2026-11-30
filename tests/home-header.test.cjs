@@ -46,3 +46,63 @@ test("shared brand uses larger responsive typography and bounded mobile layout",
   assert.ok(header.includes("{BRAND.nameBn}"));
   assert.ok(header.includes("<ThemeToggle />"));
 });
+
+function header(user) {
+  const m = new Module("header", module);
+  m.paths = module.paths;
+  m.require = (n) => {
+    if (n === "next/navigation") return { usePathname: () => "/" };
+    if (n === "next/link")
+      return ({ href, children, ...props }) =>
+        React.createElement("a", { href, ...props }, children);
+    if (n === "@/lib/brand")
+      return { BRAND: { nameBn: "প্রশ্নবুক.কম", tagline: "প্রশ্ন তৈরি" } };
+    if (n === "@/components/theme-toggle")
+      return () => React.createElement("button", null, "Theme");
+    if (n.endsWith(".css")) return {};
+    return require(n);
+  };
+  m._compile(
+    ts.transpileModule(fs.readFileSync("components/site-header.tsx", "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
+    }).outputText,
+    "header",
+  );
+  return renderToStaticMarkup(
+    React.createElement(m.exports.default, {
+      user,
+      logout: async () => {},
+      notice: "",
+    }),
+  );
+}
+test("guest account button is beside Packages and outside breakpoint-hidden actions", () => {
+  const html = header(null);
+  const top = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+  assert.match(top, /href="\/packages"[^>]*qm-header-package/);
+  assert.match(top, /href="\/login"[^>]*qm-header-account/);
+  assert.ok(
+    top.indexOf("qm-header-package") < top.indexOf("qm-header-account"),
+  );
+  assert.ok(
+    top.indexOf("qm-header-account") <
+      top.indexOf("hidden items-center gap-2 xl:flex"),
+  );
+  assert.ok(!top.includes('href="/dashboard"'));
+});
+test("teachers, students and admins see Dashboard instead of Login; other actions retained", () => {
+  for (const role of ["TEACHER", "STUDENT", "ADMIN"]) {
+    const html = header({ name: "Test", role });
+    const top = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    assert.match(top, /href="\/dashboard"[^>]*qm-header-account/);
+    assert.ok(top.includes("ড্যাশবোর্ড"));
+    assert.ok(!html.includes('href="/login"'));
+    assert.ok(html.includes("লগআউট"));
+    assert.ok(html.includes('href="/question-builder"'));
+    assert.equal(html.includes('href="/admin"'), role === "ADMIN");
+  }
+});

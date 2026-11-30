@@ -15,7 +15,6 @@
   }
   .qm-app .qm-header-brand { grid-column: 1; grid-row: 1; }
   .qm-app .qm-header-actions { grid-column: 2; grid-row: 1; gap: 12px; }
-  .qm-app .qm-header-package { display: none; } /* Package already appears in nav. */
   .qm-app .qm-header-nav {
     grid-column: 1 / -1;
     grid-row: 2;
