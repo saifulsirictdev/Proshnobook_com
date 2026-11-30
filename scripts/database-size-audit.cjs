@@ -53,5 +53,11 @@ if (require.main === module) {
   const output = process.env.DATABASE_AUDIT_OUTPUT;
   if (output) { fs.mkdirSync(path.dirname(output), { recursive: true }); fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n'); }
   console.log(JSON.stringify(report));
+  // Surface ONLY the same aggregate report through the Checks API; raw runner
+  // logs/artifact downloads may be unavailable to restricted audit clients.
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    const message = JSON.stringify(report).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    console.log(`::${report.ok ? 'notice' : 'error'} title=Read-only database metadata audit::${message}`);
+  }
   if (!report.ok) process.exitCode = 1;
 }
