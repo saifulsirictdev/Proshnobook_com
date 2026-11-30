@@ -33,11 +33,29 @@ async function setup(target,onStage=()=>{}){
   return {ok:true,code:'QUESTION_TARGET_SCHEMA_AND_SYNTHETIC_ROUNDTRIP_OK',preExistingPublicTables:0,snapshots:0,items:0,heads:0,sourceDataCopied:false,productionRoutingChanged:false};
  },{maxWait:10000,timeout:30000});
 }
+async function inspect(target){
+ return target.$transaction(async tx=>{
+  await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
+  await tx.$executeRawUnsafe("SET LOCAL statement_timeout='15s'");
+  const tables=await tx.$queryRawUnsafe("SELECT tablename,rowsecurity FROM pg_catalog.pg_tables WHERE schemaname='public'");
+  const expected=['QuestionReadSnapshot','QuestionReadItem','QuestionReadHead'];
+  const [privileges]=await tx.$queryRawUnsafe("SELECT has_schema_privilege(current_user,'public','CREATE') AS \"canCreateInPublic\"");
+  return {ok:true,code:'QUESTION_TARGET_READONLY_CATALOG_OK',readOnly:true,publicTableCount:tables.length,
+   readModelTableCount:tables.filter(t=>expected.includes(t.tablename)).length,
+   unrelatedTableCount:tables.filter(t=>!expected.includes(t.tablename)).length,
+   readModelRlsCount:tables.filter(t=>expected.includes(t.tablename)&&t.rowsecurity).length,
+   canCreateInPublic:privileges.canCreateInPublic,sourceDataCopied:false,productionRoutingChanged:false};
+ },{maxWait:10000,timeout:30000});
+}
 let lastStage='operator_gate';
 async function main(){
- if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!==BRANCH||process.env.QUESTION_TARGET_SETUP!=='approved-read-model-v1')throw Error('EXACT_PREVIEW_OPERATOR_GATE_REQUIRED');
+ if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!==BRANCH||!['approved-read-model-v1','inspect-read-model-v1'].includes(process.env.QUESTION_TARGET_SETUP))throw Error('EXACT_PREVIEW_OPERATOR_GATE_REQUIRED');
  const {PrismaClient}=require('@prisma/client');const target=new PrismaClient({datasourceUrl:targetURL(process.env.QUESTION_DATABASE_URL),log:[]});
- try{console.log('QUESTION_TARGET_SETUP '+JSON.stringify(await setup(target,stage=>{lastStage=stage;})));}finally{await target.$disconnect();}
+ try{
+  const inspectOnly=process.env.QUESTION_TARGET_SETUP==='inspect-read-model-v1';
+  if(inspectOnly)lastStage='readonly_catalog';
+  console.log('QUESTION_TARGET_SETUP '+JSON.stringify(inspectOnly?await inspect(target):await setup(target,stage=>{lastStage=stage;})));
+ }finally{await target.$disconnect();}
 }
 function safeFailure(error,stage){
  const known=['EMPTY_TARGET_REQUIRED','EXACT_PREVIEW_OPERATOR_GATE_REQUIRED','PRISMA_POSTGRES_TARGET_REQUIRED','UNICODE_JSON_MISMATCH','FIXTURE_CLEANUP_FAILED'];
@@ -45,5 +63,5 @@ function safeFailure(error,stage){
   ...(typeof error?.code==='string'&&/^P\d{4}$/.test(error.code)?{driverCode:error.code}:{}),
   ...(typeof error?.meta?.code==='string'&&/^[0-9A-Z]{5}$/.test(error.meta.code)?{sqlState:error.meta.code}:{})};
 }
-module.exports={setup,safeFailure};
+module.exports={setup,inspect,safeFailure};
 if(require.main===module)main().catch(error=>{console.log('QUESTION_TARGET_SETUP '+JSON.stringify(safeFailure(error,lastStage)));process.exitCode=1;});

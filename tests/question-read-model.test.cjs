@@ -127,3 +127,14 @@ test('operator setup failures return only constant stage and allowlisted driver 
  assert.deepEqual(result,{ok:false,code:'TARGET_SETUP_FAILED_NO_RAW_ERRORS',stage:'schema_statement_0',driverCode:'P2010',sqlState:'42501'});
  assert.doesNotMatch(JSON.stringify(result),/private|password|secret-host/);
 });
+test('permission denied at PUBLIC revoke rolls back all DDL; readonly catalog confirms empty target',()=>databases(async({target,targetDB})=>{
+ const denied={...target,$transaction:fn=>target.$transaction(tx=>fn({...tx,$executeRawUnsafe:async(sql,...args)=>{
+  if(sql.startsWith('REVOKE ALL'))throw Object.assign(Error('redacted'),{code:'P2010',meta:{code:'42501'}});
+  return tx.$executeRawUnsafe(sql,...args);
+ }}))};
+ let stage;await assert.rejects(setup(denied,s=>{stage=s;}),/redacted/);assert.equal(stage,'schema_statement_6');
+ const {inspect}=require('../scripts/question-read-model-target-setup.cjs');
+ const report=await inspect(target);assert.equal(report.publicTableCount,0);assert.equal(report.readOnly,true);
+ assert.match(target.queries.join('\n'),/SET TRANSACTION READ ONLY/);
+ assert.equal((await targetDB.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,0);
+}));

@@ -118,3 +118,23 @@ behavior is mocked in PGlite (real PostgreSQL advisory lock is used by live
 publisher); concurrent publisher serialization is not certified by that mock.
 The existing AutoModel harnesses now load the real reader's default-off branch
 with their original DB mocks. Production financial concurrency is not claimed.
+
+## Live operator blockers (86c547a diagnostic run)
+
+- Preview operator `dpl_5yRUnr4qoL1qKowHNz1Fs1hsWY9L` reached
+  `schema_statement_6`: the final `REVOKE ALL ... FROM PUBLIC` statement.
+  Prisma reported P2010 / PostgreSQL 42501 (insufficient privilege). Do not
+  remove/skip this protection, claim setup succeeded, or retry unchanged.
+  The underlying provider privilege restriction is not yet established.
+- All DDL is in one transaction. The automated failure-injection test proves
+  rollback in isolated PostgreSQL-compatible PGlite, not the remote catalog.
+  Use exact-branch Preview `QUESTION_TARGET_SETUP=inspect-read-model-v1` for a
+  read-only remote catalog confirmation; it prints only aggregate counts and
+  one CREATE privilege boolean, never credentials/role names/raw exceptions.
+- Actions run `46425233398` failed preflight QUESTION_DATABASE_URL_MISSING.
+  Vercel Preview secrets do not populate Actions. A separately secured Actions
+  target connection is required; configure it through GitHub's secret UI, not
+  chat. Do not widen Production secret scope or extract Vercel sensitive values.
+- No source capture, target snapshot publication or Production cutover has run.
+  Provider-approved target privileges, successful protected schema setup, secure
+  workflow connectivity and all validation gates above are still required.
