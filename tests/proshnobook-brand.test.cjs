@@ -14,7 +14,7 @@ function load(file, mocks = {}) {
       ? brand
       : n.endsWith(".css")
         ? {}
-        : mocks[n] || require(n);
+        : (n === "server-only" ? {} : n === "./public-metadata-cache.cjs" ? require("../lib/public-metadata-cache.cjs") : mocks[n] || require(n));
   m._compile(
     ts.transpileModule(fs.readFileSync(file, "utf8"), {
       compilerOptions: {

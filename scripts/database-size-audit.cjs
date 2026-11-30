@@ -11,10 +11,18 @@ SELECT json_build_object(
     SELECT relname AS name, n_live_tup AS estimated_rows,
       pg_total_relation_size(relid) AS total_bytes,
       pg_relation_size(relid) AS heap_bytes,
-      pg_indexes_size(relid) AS index_bytes
+      pg_indexes_size(relid) AS index_bytes,
+      seq_scan, seq_tup_read, idx_scan, n_tup_ins, n_tup_upd, n_tup_del
     FROM pg_stat_user_tables WHERE schemaname = 'public'
     ORDER BY pg_total_relation_size(relid) DESC LIMIT 20
   ) t),
+  'connections', (SELECT json_build_object(
+    'total',count(*),'active',count(*) FILTER (WHERE state='active'),
+    'idle',count(*) FILTER (WHERE state='idle'),
+    'idleInTransaction',count(*) FILTER (WHERE state LIKE 'idle in transaction%'),
+    'oldestActiveSeconds',max(EXTRACT(EPOCH FROM CURRENT_TIMESTAMP-query_start)) FILTER (WHERE state='active'),
+    'waitingOnLock',count(*) FILTER (WHERE wait_event_type='Lock'))
+    FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()),
   'publicTableCount', (SELECT count(*) FROM pg_stat_user_tables WHERE schemaname = 'public'),
   'cumulativeStats', (SELECT json_build_object('since', stats_reset,
     'transactionsCommitted', xact_commit, 'transactionsRolledBack', xact_rollback,

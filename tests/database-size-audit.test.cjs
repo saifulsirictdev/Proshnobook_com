@@ -3,7 +3,7 @@ const {SQL,audit}=require('../scripts/database-size-audit.cjs');
 test('audit is metadata-only in an explicitly read-only timed transaction',()=>{
   assert.match(SQL,/BEGIN READ ONLY/);assert.match(SQL,/ROLLBACK/);
   assert.match(SQL,/statement_timeout = '15s'/);assert.match(SQL,/lock_timeout = '2s'/);
-  assert.match(SQL,/pg_database_size/);assert.match(SQL,/LIMIT 20/);
+  assert.match(SQL,/pg_database_size/);assert.match(SQL,/seq_tup_read/);assert.match(SQL,/pg_stat_activity/);assert.doesNotMatch(SQL,/query\s*,|client_addr|usename|application_name/);assert.match(SQL,/LIMIT 20/);
   assert.doesNotMatch(SQL,/\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|COPY|VACUUM|ANALYZE)\b/i);
   assert.doesNotMatch(SQL,/FROM "?(Question|User|Setting|Wallet)/);
 });
@@ -30,8 +30,11 @@ test('connection failures never leak stderr or credentials',()=>{
 });
 test('workflow audit path skips database dump and default backup remains opt-in manual',()=>{
   const y=fs.readFileSync('.github/workflows/site-data-backup.yml','utf8');
-  assert.match(y,/audit:\n    if: \$\{\{ inputs.question_read_model_sync != true && inputs.restore_smoke_test != true && inputs.read_only_audit == true \}\}/);
-  assert.match(y,/backup:\n    if: \$\{\{ inputs.question_read_model_sync != true && inputs.restore_smoke_test != true && inputs.read_only_audit != true \}\}/);
+  for (const name of ['audit','backup']) {
+    const guard=y.split(`  ${name}:\n`)[1].split('\n')[0];
+    for (const other of ['question_read_model_sync','question_read_model_inspect','neon_targets_inspect','neon_targets_rollout','restore_smoke_test']) assert.ok(guard.includes(`inputs.${other} != true`));
+    assert.ok(guard.includes(`inputs.read_only_audit ${name==='audit'?'==':'!='} true`));
+  }
   assert.match(y,/default: false/);assert.doesNotMatch(y,/schedule:|push:/);
 });
 test('connection diagnostics expose fixed codes only, not stderr/user/host/password fragments',()=>{

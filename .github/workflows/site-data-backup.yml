@@ -100,7 +100,7 @@ jobs:
           AUTH_SECRET: ci-build-fixture-not-a-production-secret-123456789
           AUTH_TRUST_HOST: "true"
         run: |
-          node --test tests/neon-rollout.test.cjs tests/neon-targets-inspect.test.cjs tests/question-read-model.test.cjs tests/public-content-read-model.test.cjs tests/verified-question-cache.test.cjs
+          node --test tests/neon-rollout.test.cjs tests/neon-targets-inspect.test.cjs tests/question-read-model.test.cjs tests/public-content-read-model.test.cjs tests/verified-question-cache.test.cjs tests/public-metadata-cache.test.cjs tests/database-size-audit.test.cjs
           npm run build
           echo '::notice title=Application build::NPM_RUN_BUILD_PASSED_NO_LIVE_CREDENTIALS'
           node scripts/neon-app-smoke.cjs
