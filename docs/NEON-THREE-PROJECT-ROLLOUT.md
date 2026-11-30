@@ -195,3 +195,63 @@ No schedule or Production activation was configured. Authenticated Preview needs
 properly scoped canonical/auth credentials (currently not provisioned there), and
 paid/private/load/outage, account quota and deployment-locality gates remain open.
 The prior backup receipt was reused, not a newly created database backup.
+
+## Controlled Production read release — supersedes default-off status above
+
+The owner explicitly requested completion of live read routing. Fresh encrypted
+backup + isolated restore **46472042905** succeeded. Final refresh
+**46472984216** verified all 31,539 approved questions and 3 categories with the
+same manifests, reusing question payloads without source payload transfer.
+The new hash-only refresh still checks current source approval/full revisions
+and stored target payload integrity under the publication lock.
+
+Final validation **46474671235**, exact app/operator commit
+**e8864fa2aba6cc4b8d9a1026d63302b1c1dc8ae9**, SUCCESS:
+- Actual live read-copy parity, mandatory canonical validation, zero fallbacks
+  in the measured scopes, full build and built-app HTTP smoke.
+- Disposable PostgreSQL auth, wallet checkout/recharge/ledger/transfer concurrency,
+  rollback, retired withdrawal/teacher-sale rejection, current admin platform
+  purchase/refund/financial-report checks passed. No live financial writes.
+- Targeted local adapter/refresh/security/cache/audit tests: 42/42 passed.
+
+Vercel Production **dpl_4b5uN45v67WzCJWrqsyZrDYnXnU2**, exact commit above,
+READY/PROMOTED, alias proshnobook.com verified. Existing sensitive target env vars
+were extended to Production without extracting their values. Production-only
+NEON_QUESTION_READ_MODE=read, NEON_CONTENT_READ_MODE=read and
+NEON_READ_MODELS_PRODUCTION_APPROVED=1 were configured and their key presence in
+the resulting deployment was verified. Canonical DATABASE_URL/auth/financial
+values, schema and write paths were not changed. Public metadata cache is enabled.
+
+Post-promotion anonymous fetches: /api/health returned liveness OK; /blog rendered
+"No posts yet", matching canonical published content. The broader public smoke
+46475982305 passed but completed just BEFORE this promotion and is not labelled
+post-release proof. Authenticated Production AutoModel traffic and actual target
+hit/fallback rates have not been observed. Configured routing is not evidence
+that every request avoids canonical fallback, nor does it cover the whole QB API.
+
+### Remaining limits and no blanket release certification
+
+- Full local diagnostic suite: 1,930 passed / 87 failed of 2,017. Broad PR security
+  check is also red. Existing UI/policy/fixture expectations need investigation;
+  not all failures have been classified. This is NOT an all-tests-passing release.
+- Historical test fixtures were updated to reflect intentional retired policies,
+  not to re-enable withdrawal or teacher marketplace writes. Production finance
+  implementation was unchanged. Current real SSC release gate still rejects
+  incompatible geometry stock; only historical transaction fixtures are adapted.
+- PR **38** remains OPEN/UNMERGED; no failed required check was overridden.
+- Twice-daily Actions dispatch exists in .github/workflows/neon-read-refresh.yml,
+  but it is NOT active until it reaches the default branch. Do not claim recurring
+  sync installed merely because it exists on this branch. Until then, explicitly
+  run guarded manual refresh. After 24h stale target snapshots fail safely back
+  to canonical; offloading is not durable without successful periodic refresh.
+- Source full-field hashes still run every read. Cold requests can be slower,
+  scopes larger than the cache entry bound may never cache, and no measured
+  reduction in monthly CU-hours/egress/cost or full production load certification
+  exists. Public content currently has no published posts/pages to offload.
+
+Rollback: immediately set both read modes to off (or approval flag to 0) and
+redeploy, or restore the previous known deployment
+**dpl_H1URBgJPKmTAmasyzUW9URd5LjD5** / ee646b546e09d41a0380f190d7129f54302b40eb.
+Do not reverse-copy target data. All new writes remain canonical, so read-routing
+rollback preserves them. Environment changes affect subsequent deployments;
+restoring a previous deployment does not reset saved project env values.
