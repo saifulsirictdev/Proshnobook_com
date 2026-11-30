@@ -89,3 +89,20 @@ Required order:
 The broader current-site-identity test expects an About-page /marketplace link
 that is absent in the committed baseline. That unrelated test was not weakened
 or changed. Cache-specific, audit, footer and brand tests are run separately.
+
+
+## Implementation verification
+
+Emergency application commit **3bd75aa999677f43d45bf9f98855796a101df8e3**:
+local TypeScript check passed; 18/18 targeted cache/audit/footer/brand tests passed.
+CI validation **46465641204**, job **142013561148**, SUCCESS, including actual
+live read-model parity (source read-only), focused tests, full build without live
+credentials and built-app HTTP smoke. These are NOT authenticated production
+transaction tests. Incidental Vercel Preview was canceled; no live cache saving
+is claimed. Production continues using its prior deployment.
+
+Enhanced audit **46465631850** succeeded. Its original Checks annotation exceeded
+the provider's message-size limit; the full JSON artifact exists but could not be
+downloaded through this sandbox's outbound restriction. Subsequent summaries cap
+tables at five while retaining all twenty in the full artifact, avoiding invalid
+truncated JSON. Do not infer connection metrics from the truncated first notice.

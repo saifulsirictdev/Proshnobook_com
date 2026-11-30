@@ -76,3 +76,9 @@ test('Neon pooled URL maps only to the same endpoint direct host, never edits th
   return {status:0,stdout:'{}'};
  });assert.equal(env.DATABASE_URL,raw);
 });
+
+test('Checks summary is bounded independently of the full twenty-table artifact',()=>{
+ const script=fs.readFileSync('scripts/database-size-audit.cjs','utf8');
+ assert.match(script,/tables: report.metrics.tables\?\.slice\(0, 5\)/);
+ assert.match(script,/annotationTableLimit: 5/);
+});

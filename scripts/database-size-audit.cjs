@@ -95,7 +95,9 @@ if (require.main === module) {
   // Surface ONLY the same aggregate report through the Checks API; raw runner
   // logs/artifact downloads may be unavailable to restricted audit clients.
   if (process.env.GITHUB_ACTIONS === 'true') {
-    const message = JSON.stringify(report).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    // Checks annotations are size-limited; full twenty-table report stays in artifact.
+    const noticeReport = report.ok ? { ...report, metrics: { ...report.metrics, tables: report.metrics.tables?.slice(0, 5) }, annotationTableLimit: 5 } : report;
+    const message = JSON.stringify(noticeReport).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
     console.log(`::${report.ok ? 'notice' : 'error'} title=Read-only database metadata audit::${message}`);
   }
   if (!report.ok) process.exitCode = 1;
