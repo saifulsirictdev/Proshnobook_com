@@ -89,6 +89,12 @@ test('target outage, corruption, expired snapshots and shadow/off mode return ca
  assert.equal((await reader(source,target,{...preview,QUESTION_READ_MODEL_MODE:'shadow'})(scope)).length,1);
  assert.equal((await reader(source,broken,{...preview,QUESTION_READ_MODEL_MODE:'off'})(scope)).length,1);
 }));
+test('unchanged verified snapshot refresh reuses head without retaining duplicate payloads',()=>databases(async({source,target,targetDB})=>{
+ await setup(target);const snapshot=await captureSource(source);await publishSnapshot(target,snapshot,'original');
+ const refreshed=await publishSnapshot(target,await captureSource(source),'unused');
+ assert.equal(refreshed.reusedVerifiedSnapshot,true);assert.equal(refreshed.snapshotId,'original');
+ assert.equal((await targetDB.query('SELECT count(*)::int n FROM public."QuestionReadSnapshot"')).rows[0].n,1);
+}));
 test('failed checksum and older publication roll back atomically without replacing previous snapshot',()=>databases(async({source,target,targetDB})=>{
  await setup(target);const good=await captureSource(source);await publishSnapshot(target,good,'original');
  const bad={...good,rows:good.rows.map(r=>({...r,payload:{...r.payload,text:'tampered'}}))};

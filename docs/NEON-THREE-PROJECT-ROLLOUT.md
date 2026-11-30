@@ -78,6 +78,11 @@ Use existing site-data-backup.yml on branch arena/25610643-proshnobook-com:
 - action=copy: approved-question bounded snapshot publication and initial empty
   content copy with stable IDs and full JSONB checksums. Captures both sources
   before publication; no claim of cross-target atomicity.
+- action=refresh: capture read-only sources, atomically replace each target's public
+  content after verifying the old manifest and rejecting older captures. Question
+  publication reuses an unchanged snapshot only after checking incoming and stored
+  payload hashes; otherwise publishes a new head. Target-only retention preserves
+  head plus at most one non-head rollback snapshot under the publication lock.
 - action=verify: independent current-source and target checksums/counts.
 - action=validate: actual TS adapters with real databases, limited scopes and
   comparative timing, target capacity gate, synthetic content transaction fixture
@@ -85,9 +90,9 @@ Use existing site-data-backup.yml on branch arena/25610643-proshnobook-com:
 - All write/validation actions require verified_backup_drive_file_id above.
   All unrelated backup/audit/Prisma/synthetic-restore jobs are skipped.
 
-Never rerun copy blindly: question publisher retains snapshots, and editorial
-publisher deliberately refuses nonempty content tables. Recurring content sync,
-retention, final write coordination and authority transfer require separate work.
+Never rerun initial copy blindly: editorial initial copy refuses nonempty tables.
+Use guarded manual refresh for later snapshots. Automated recurring sync, final
+write coordination and authority transfer remain separate release decisions.
 No scheduled copying was enabled to consume quota silently.
 
 ## Remaining release conditions
@@ -152,3 +157,41 @@ remain default off and no Production target secrets or release flag were set.
 Authenticated Vercel Preview, real paid/private checkout regression, pressure
 and outage tests, durable bounded resync/retention, and demonstrated performance
 benefit remain prerequisites, not silently waived by broad execution permission.
+
+
+## Cache/refresh follow-up (supersedes the earlier latency result)
+
+Code commit **4b1bbd820d24958d63556b476c6480eb918abd0e**:
+
+- Guarded live refresh **46456697902**, job **141981579309**, SUCCESS.
+  All 31,539 questions and 3 categories retained their original manifests.
+  Question snapshot was verified/reused; no old target snapshots needed deletion.
+  Source remained read-only; Production routing was unchanged.
+- Live validation **46456920742**, job **141982335479**, SUCCESS, including
+  focused regression tests, full `npm run build` and built-app HTTP smoke.
+- Three scopes matched canonical content, zero fallbacks. Twelve mandatory
+  canonical header/hash reads and three target reads across cold+three warm
+  requests per scope demonstrate cache reuse without cached authorization.
+
+| Rows | Cold adapter ms | Direct canonical ms | Warm median ms |
+|---:|---:|---:|---:|
+| 1000 | 900 | 228 | 47 |
+| 1000 | 319 | 81 | 46 |
+| 803 | 244 | 74 | 43 |
+
+Warm latency passed the diagnostic 125% gate; cold reads remain slower. These
+are small CI samples, not representative load, Vercel usage or cost savings.
+
+The cache is server-process memory only: 8 MiB total, 2 MiB per entry, 64 entries,
+30 seconds maximum and never beyond snapshot expiry. Values are cloned on read.
+It is Neon-only and can be disabled with `NEON_QUESTION_CACHE=off`. Current scoped
+canonical approval and full field revisions are still required on EVERY request;
+source outage never permits target-only serving. Canonical header verification is
+now one SELECT (no transaction setup roundtrips); its former transaction-local
+8-second timeout does not apply to that source SELECT. Review source query timeout
+and realistic pressure before release. Full source hashing still consumes compute.
+
+No schedule or Production activation was configured. Authenticated Preview needs
+properly scoped canonical/auth credentials (currently not provisioned there), and
+paid/private/load/outage, account quota and deployment-locality gates remain open.
+The prior backup receipt was reused, not a newly created database backup.
