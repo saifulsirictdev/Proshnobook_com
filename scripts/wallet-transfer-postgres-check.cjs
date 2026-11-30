@@ -189,7 +189,7 @@ withDisposableWalletDatabase(async (db) => {
   // Seed one historical hold ONLY in this helper's random disposable localhost DB.
   const historicalKey="wallet:withdrawal:v1:u:11111111-1111-1111-1111-111111111111";
   await wallet.walletTransaction(async tx=>{
-    await wallet.changeWalletFunds(tx,"u",{operationId:"fixture:historical-withdrawal",amount:10000,direction:"DEBIT",source:"earnings",description:"Disposable historical hold only"});
+    await wallet.changeWalletFunds(tx,"u",{operationId:"fixture:historical-withdrawal",amount:10000,direction:"DEBIT",earningsOnly:true,description:"Disposable historical hold only"});
     await tx.setting.create({data:{key:historicalKey,value:JSON.stringify({version:1,id:"11111111-1111-1111-1111-111111111111",userId:"u",amount:10000,number:"01712345678",status:"HELD",createdAt:new Date().toISOString()})}});
     await tx.setting.create({data:{key:"wallet:withdrawal-active:v1:u",value:historicalKey}});
   });
@@ -285,6 +285,14 @@ withDisposableWalletDatabase(async (db) => {
   purchaseForm.set("confirmed", "on");
   const buyerBefore = await wallet.ensureWallet("u"),
     sellerBefore = await wallet.ensureWallet("v");
+  // Teacher marketplace checkout is retired: assert no charge, then exercise
+  // supported admin-owned PLATFORM checkout, without re-enabling teacher sales.
+  assert.equal((await purchases.buyMarketPaper({},purchaseForm)).ok,false);
+  assert.deepEqual(await wallet.ensureWallet("u"),buyerBefore);
+  assert.deepEqual(await wallet.ensureWallet("v"),sellerBefore);
+  sale.ownerId="a";
+  await db.setting.update({where:{key:market.MARKET_PREFIX+paperId},data:{value:JSON.stringify(sale)}});
+  purchaseForm.set("terms",commerce.purchaseTerms(sale,"PLATFORM"));
   await db.$executeRawUnsafe(
     "CREATE OR REPLACE FUNCTION fail_market_platform() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.key LIKE 'market:platform:v1:%' THEN RAISE EXCEPTION 'forced platform receipt failure'; END IF; RETURN NEW; END; $$",
   );
@@ -313,7 +321,7 @@ withDisposableWalletDatabase(async (db) => {
   );
   assert.equal(
     (await wallet.ensureWallet("v")).funds.earnings,
-    sellerBefore.funds.earnings + 600,
+    sellerBefore.funds.earnings,
   );
   const copy = commerce.validatePurchase(
     (
@@ -324,7 +332,9 @@ withDisposableWalletDatabase(async (db) => {
     "u",
     paperId,
   );
-  assert.equal(copy.platformAmount, 401);
+  assert.equal(copy.platformAmount, 1001);
+  assert.equal(copy.sellerAmount, 0);
+  assert.equal(copy.revenueMode, "PLATFORM");
   const institutionForm = new FormData();
   institutionForm.set("paperId", paperId);
   institutionForm.set("institution", "Disposable school");
@@ -342,7 +352,7 @@ withDisposableWalletDatabase(async (db) => {
   assert.deepEqual(saved.snapshot, snapshot);
   assert.equal(saved.institution, "Disposable school");
   console.log(
-    "PASS PostgreSQL marketplace: platform receipt failure rolls back both wallets/copy, 8 retries purchase once, exact 600/401 paisa split, institution edit preserves snapshot.",
+    "PASS PostgreSQL marketplace: platform receipt failure rolls back both wallets/copy, 8 retries purchase once, retired teacher sale rejected, admin platform receives all 1001 paisa, institution edit preserves snapshot.",
   );
   const disputes = load("app/actions/marketplace-refund.ts"),
     refunds = load("lib/marketplace-refund.ts");
@@ -412,7 +422,7 @@ withDisposableWalletDatabase(async (db) => {
     );
   assert.equal(
     (await wallet.ensureWallet("v")).funds.earnings,
-    sellerPreRefund.funds.earnings - 600,
+    sellerPreRefund.funds.earnings,
   );
   const refunded = (
     await db.setting.findUnique({
