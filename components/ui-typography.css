@@ -4,8 +4,9 @@
   .qm-app {
     --qm-ui-font: var(--qm-bangla), var(--qm-latin), "SolaimanLipi", sans-serif;
     font-family: var(--qm-ui-font) !important;
-    /* Baseline remains 16px on phones/tablets; desktop is 12.5% larger.
-       The PostCSS type pass also scales fixed-pixel and Tailwind text sizes. */
+    /* Phones/tablets retain their metrics. Desktop uses a 20px body and
+       a 16px floor for small interface labels via the PostCSS type pass. */
+    --qm-desktop-min-type: 0px;
     --qm-desktop-type-scale: 1;
     font-size: calc(1rem * var(--qm-desktop-type-scale, 1));
   }
@@ -16,6 +17,7 @@
     .rp-print-sheet, .paper-demo-sheet, .booklet-output
   ) {
     --qm-desktop-type-scale: 1;
+    --qm-desktop-min-type: 0px;
     font-size: 1rem;
   }
   .qm-app
@@ -86,6 +88,10 @@
    Screen-only: mobile/tablet typography and printed PDFs stay unchanged. */
 @media screen and (min-width: 1024px) {
   .qm-app {
-    --qm-desktop-type-scale: 1.125;
+    --qm-desktop-type-scale: 1.25;
+    --qm-desktop-min-type: 16px;
+  }
+  .qm-app :is(.qbs-panel, .tw-feature, .tw-panel, .hm-creation-heading) p {
+    line-height: 1.7;
   }
 }

@@ -63,6 +63,12 @@ const p=new URLSearchParams(location.search);window.testRole=p.get('role')||'TEA
     ],
     { stdio: "pipe" },
   );
+  // Match the production PostCSS type pass for both Tailwind and component CSS.
+  for (const name of ["app.css", "global.css"]) {
+    const file = path.join(out, name);
+    const built = await require("postcss")([require(path.join(root, "scripts/postcss-desktop-type.cjs"))()]).process(fs.readFileSync(file, "utf8"), { from: file });
+    fs.writeFileSync(file, built.css);
+  }
   fs.writeFileSync(
     path.join(out, "index.html"),
     `<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/global.css"><link rel="stylesheet" href="/app.css"><style>@font-face{font-family:Kalpurush;src:url(/fonts/Kalpurush.woff2)}:root{--qm-bangla:Kalpurush;--qm-latin:sans-serif;--font-bn:Kalpurush;--font-en:sans-serif;--qk-body:Kalpurush}body{margin:0}</style><body class="qm-app"><div id="root"></div><script src="/app.js"></script></body></html>`,
