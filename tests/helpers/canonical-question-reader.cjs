@@ -7,6 +7,7 @@ module.exports=function(db){
   if(name==='server-only')return {};
   if(name==='@/lib/db')return {db};
   if(name==='@prisma/client')return require('@prisma/client');
+  if(name==='./neon-database-url.cjs')return require('../../lib/neon-database-url.cjs');
   if(name==='./question-read-model-core.cjs')return require('../../lib/question-read-model-core.cjs');
   throw Error('Unexpected question reader import');
  }});return exports;

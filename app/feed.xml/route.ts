@@ -1,12 +1,12 @@
 import { BRAND, PUBLIC_SITE_ORIGIN } from "@/lib/brand";
-import { db } from "@/lib/db";
+import { loadPublicPosts } from "@/lib/public-content-read-model";
 export const dynamic = "force-dynamic";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export async function GET() {
   const base = PUBLIC_SITE_ORIGIN;
-  const posts = await db.post.findMany({ where: { published: true }, orderBy: { createdAt: "desc" }, take: 30 }).catch(() => []);
+  const posts = await loadPublicPosts({ take: 30 }).catch(() => []);
   const items = posts.map((p) => {
     const link = `${base}/blog/${p.slug ?? p.id}`;
     return `<item><title>${esc(p.title)}</title><link>${esc(link)}</link><guid isPermaLink="true">${esc(link)}</guid><pubDate>${p.createdAt.toUTCString()}</pubDate><description>${esc(p.metaDescription || p.excerpt || p.body.slice(0, 200))}</description>${p.tags.map((t) => `<category>${esc(t)}</category>`).join("")}</item>`;

@@ -29,7 +29,7 @@ on:
       neon_rollout_action:
         description: "Operation for new Neon targets only"
         type: choice
-        options: [setup, copy, verify]
+        options: [setup, copy, verify, validate]
         default: setup
       verified_backup_drive_file_id:
         description: "Required for read-model sync: independently verified Drive backup file ID"
@@ -75,7 +75,7 @@ jobs:
           NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
         run: node scripts/neon-targets-inspect.cjs
       - name: Explicit protected Neon target operation (no website cutover)
-        if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true }}
+        if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action != 'validate' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
@@ -84,6 +84,26 @@ jobs:
           NEON_ROLLOUT_APPROVED: "1"
           NEON_ROLLOUT_ACTION: ${{ inputs.neon_rollout_action }}
         run: node scripts/neon-rollout.cjs
+      - name: Validate actual read adapters against live Neon targets (synthetic target fixture rolled back)
+        if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action == 'validate' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
+          NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
+          VERIFIED_BACKUP_DRIVE_FILE_ID: ${{ inputs.verified_backup_drive_file_id }}
+          NEON_ROLLOUT_APPROVED: "1"
+        run: node scripts/neon-runtime-validate.cjs
+      - name: Run focused regression tests and full application build (no live database credentials)
+        if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action == 'validate' }}
+        env:
+          DATABASE_URL: postgresql://build:build@127.0.0.1:9/build?connect_timeout=1
+          AUTH_SECRET: ci-build-fixture-not-a-production-secret-123456789
+          AUTH_TRUST_HOST: "true"
+        run: |
+          node --test tests/neon-rollout.test.cjs tests/neon-targets-inspect.test.cjs tests/question-read-model.test.cjs tests/public-content-read-model.test.cjs
+          npm run build
+          echo '::notice title=Application build::NPM_RUN_BUILD_PASSED_NO_LIVE_CREDENTIALS'
+          node scripts/neon-app-smoke.cjs
   question-read-model-sync:
     if: ${{ inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && (inputs.question_read_model_sync == true || inputs.question_read_model_inspect == true) }}
     runs-on: ubuntu-latest

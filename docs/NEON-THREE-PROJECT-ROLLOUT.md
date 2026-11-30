@@ -1,0 +1,113 @@
+# Three Neon projects: protected staged rollout
+
+## Authority and rollback
+
+The user selected Neon for both new targets instead of Prisma Postgres and
+Supabase. Old target credentials/resources are not deleted or modified.
+
+- Canonical DATABASE_URL: users/auth, financial transactions, entitlements,
+  exams/results, private drafts, original Question, editorial admin writes and
+  view counters. No authority, source schema or source write path is migrated.
+- NEON_QUESTION_DATABASE_URL: approved-question snapshot read model only.
+- NEON_CONTENT_DATABASE_URL: public editorial copy only: all Category/Page/
+  Testimonial records, published Post, active Notice. No drafts/inactive notices,
+  Setting, credentials, private questions or financial records are copied.
+
+All source capture/verification transactions explicitly set READ ONLY. Target
+setup and publication are transactional but two targets are NOT a distributed
+transaction. There are no automatic migrations/build-time operators or schedules.
+
+Rollback is mode off: every new write still exists in the canonical DB. No reverse
+migration of target-authoritative writes is needed. Do not delete canonical data.
+
+## Backup gate
+
+Verified encrypted original backup and isolated restore:
+Actions run 46418699671; private Drive file 18Xax7VqO3mxLJnhXex2hTY9L-kDoJFIi.
+The existing independently verified receipt is retained in the operator workspace.
+The new operator requires this exact receipt reference; it does not itself
+re-check the external Drive file on each run. Original source is never written.
+A pre-change tracked source archive at a5ef8ff is also retained in the ignored
+operator backup directory. This is not certification of full application recovery.
+
+## Live results
+
+- Read-only connections: run 46433536575, success.
+- Protected setup: run 46436797447, success; 3 question tables, 5 editorial
+  tables plus ContentReadState; RLS on and PUBLIC grants revoked, catalog verified.
+- Initial copy: run 46438008027, success, exact commit 9f5b0e7:
+  - Questions: 31,539, manifest SHA256
+    37211ddcb0a0a7bb646023368b6a28fb56afc5dd3000927ef082349a0b6c2741
+  - Category: 3, manifest SHA256
+    25c6a39b2416cfbd6fe029fbfedba192e1d2db97e6174565ecd5df36d5f4c9e2
+  - Published Post / Page / active Notice / Testimonial: 0 each at capture.
+- Independent current-source verification: run 46438259560, success; counts
+  and all manifests match the current canonical source, not just copy metadata.
+- Earlier copy failed before publication: direct canonical endpoint normalization
+  fixed source access; typed projection of advisory-lock result fixed Prisma's
+  inability to deserialize PostgreSQL void. Failed target transactions rolled back.
+
+## App read paths and fail-closed modes
+
+Defaults are OFF. No Production release flag is configured by this change.
+
+- NEON_QUESTION_READ_MODE=shadow|read selects the Neon question target (takes
+  precedence over the older Prisma-specific config). Internal authenticated
+  approved-stock AutoModel assembly only; consumption/payment checks unchanged.
+- NEON_CONTENT_READ_MODE=shadow|read selects the content target for public blog,
+  tag list, feed, popular tags, and public /p/[slug] pages. Admin/draft single-post
+  reads and all mutation paths remain canonical. Category and other public
+  consumers not listed here are not silently rerouted.
+- Exact working-branch Preview only. Production additionally requires
+  NEON_READ_MODELS_PRODUCTION_APPROVED=1, a separate release decision.
+- Every read requires current canonical scoped IDs/full-content hashes before
+  accepting target payloads. Unpublish/revoke/edit/delete invalidates old content
+  immediately at source SELECT snapshot. Outage, stale/missing/corrupt target or
+  snapshots older than 24h fall back to a fresh canonical read. Source failure
+  never enables target-only serving. Shadow always returns canonical content.
+
+No NEXT_PUBLIC secret and no new HTTP diagnostic endpoint exist.
+
+## Manual operator
+
+Use existing site-data-backup.yml on branch arena/25610643-proshnobook-com:
+
+- neon_targets_inspect=true: connection/catalog only; takes precedence over rollout.
+- neon_targets_rollout=true and neon_rollout_action=setup: empty-target protected
+  setup, or verify already-prepared protected table inventory.
+- action=copy: approved-question bounded snapshot publication and initial empty
+  content copy with stable IDs and full JSONB checksums. Captures both sources
+  before publication; no claim of cross-target atomicity.
+- action=verify: independent current-source and target checksums/counts.
+- action=validate: actual TS adapters with real databases, limited scopes and
+  comparative timing, target capacity gate, synthetic content transaction fixture
+  rolled back, focused regression tests, full npm build and built-app HTTP smoke.
+- All write/validation actions require verified_backup_drive_file_id above.
+  All unrelated backup/audit/Prisma/synthetic-restore jobs are skipped.
+
+Never rerun copy blindly: question publisher retains snapshots, and editorial
+publisher deliberately refuses nonempty content tables. Recurring content sync,
+retention, final write coordination and authority transfer require separate work.
+No scheduled copying was enabled to consume quota silently.
+
+## Remaining release conditions
+
+Adding a database is not itself an optimization. Current hash verification still
+reads/hashes source content; it can increase source CPU and request latency.
+Views changing on Post may invalidate a copy; canonical fallback is safe but can
+make offloading ineffective. Do not claim source compute or Vercel usage reduced
+without measurements. No production financial/auth concurrency certification.
+
+Before Production: successful live adapter validation and app build, authenticated
+Preview checkout/private/paid regression, realistic pressure/outage validation,
+verified quota headroom and measured benefit, refreshed snapshot/final sync,
+secure Production target secrets and explicit release flag. Preview currently
+has new target secrets but historically lacked canonical auth/DB credentials;
+these are not broadened or extracted by the operator. Ohio targets and iad1 app
+runtime are both US regions, not a verified same-region deployment.
+
+Local build attempt: npm run build was blocked by sandbox outbound restrictions
+on binaries.prisma.sh. Direct next build compiled then was killed during type
+checking under sandbox memory limits; generated tracked files were restored.
+Neither attempt is reported as a passing full build. CI validation is the
+independent full-build path; record its actual conclusion before claiming pass.

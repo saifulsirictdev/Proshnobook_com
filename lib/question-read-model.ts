@@ -3,6 +3,8 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ITEM_HASH_SQL, REVISION_SQL, readMode, targetURL, verifiedPayloads } from "./question-read-model-core.cjs";
 
+import { neonTargetURL, neonReadMode } from "./neon-database-url.cjs";
+
 type Scope = { categories: string[]; subject: string; topics?: string[] };
 type ModelRow = { id: string; text: string; topic: string; options: Prisma.JsonValue; correct: string; explanation: string };
 type Header = { id: string; revision: string };
@@ -10,7 +12,9 @@ type Item = Header & { computedRevision: string; payload: ModelRow };
 const globalTarget = globalThis as unknown as { questionReadTarget?: PrismaClient };
 function target() {
   return globalTarget.questionReadTarget ??= new PrismaClient({
-    datasourceUrl: targetURL(process.env.QUESTION_DATABASE_URL, process.env.DATABASE_URL), log: [],
+    datasourceUrl: process.env.NEON_QUESTION_DATABASE_URL
+      ? neonTargetURL(process.env.NEON_QUESTION_DATABASE_URL, process.env.DATABASE_URL)
+      : targetURL(process.env.QUESTION_DATABASE_URL, process.env.DATABASE_URL), log: [],
   });
 }
 /** Internal approved-stock model assembly ONLY. This never serves question content
@@ -24,7 +28,9 @@ export async function loadApprovedModelRows(scope: Scope): Promise<ModelRow[]> {
   const canonical = () => db.question.findMany({ where,
     select: { id: true, text: true, topic: true, options: true, correct: true, explanation: true },
     orderBy: { id: "asc" }, take: 10001 });
-  const mode = readMode(process.env);
+  const mode = process.env.NEON_QUESTION_DATABASE_URL
+    ? neonReadMode(process.env, "NEON_QUESTION_DATABASE_URL", "NEON_QUESTION_READ_MODE")
+    : readMode(process.env);
   if (mode === "off") return canonical();
   try {
     if (!scope.categories.length || scope.categories.length > 20 || !scope.subject || (scope.topics?.length ?? 0) > 1000) throw Error("INVALID_SCOPE");

@@ -43,6 +43,7 @@ function reader(source,target,env=preview){
   if(name==='server-only')return {};
   if(name==='@/lib/db')return {db:source};
   if(name==='@prisma/client')return {Prisma,PrismaClient:function(){return target;}};
+  if(name==='./neon-database-url.cjs')return require('../lib/neon-database-url.cjs');
   if(name==='./question-read-model-core.cjs')return core;
   throw Error('Unexpected import '+name);
  }};
