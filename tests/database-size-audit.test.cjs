@@ -66,3 +66,10 @@ test('libpq receives decoded independent connection fields, not URI-only PGDATAB
  });assert.equal(result.ok,true);
  assert.deepEqual(audit({DATABASE_URL:'postgresql://example.invalid/'},()=>{throw Error('must not connect');}),{ok:false,code:'DATABASE_URL_INCOMPLETE'});
 });
+test('Neon pooled URL maps only to the same endpoint direct host, never edits the configured secret',()=>{
+ const raw='postgresql://u:p@ep-fixture-pooler.us-east-2.aws.neon.tech/app?sslmode=require';
+ const env={DATABASE_URL:raw};audit(env,(cmd,args,{env:pg})=>{
+  assert.equal(pg.PGHOST,'ep-fixture.us-east-2.aws.neon.tech');assert.equal(pg.PGDATABASE,'app');
+  return {status:0,stdout:'{}'};
+ });assert.equal(env.DATABASE_URL,raw);
+});

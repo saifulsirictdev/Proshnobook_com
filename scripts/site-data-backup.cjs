@@ -7,7 +7,10 @@ const {restoreDump}=require('./site-data-restore-check.cjs');
 function databaseEnv(raw){
  const u=new URL(raw||'invalid:');
  if(!['postgres:','postgresql:'].includes(u.protocol)||!u.hostname.endsWith('.neon.tech')||!u.username||!u.password||u.pathname.length<2||u.hash)throw Error('Expected Neon connection URL');
- return {PGHOST:u.hostname,PGPORT:u.port||'5432',PGDATABASE:decodeURIComponent(u.pathname.slice(1)),PGUSER:decodeURIComponent(u.username),PGPASSWORD:decodeURIComponent(u.password),PGSSLMODE:'require',PGCONNECT_TIMEOUT:'30',PGOPTIONS:'-c default_transaction_read_only=on',...(u.searchParams.get('channel_binding')==='require'?{PGCHANNELBINDING:'require'}:{})};
+ // pg_dump and operator audits use the direct endpoint, never PgBouncer.
+ // Neon identifies the same endpoint's pooler by this exact first-label suffix.
+ const host=u.hostname.replace(/^([a-z0-9-]+)-pooler\./,'$1.');
+ return {PGHOST:host,PGPORT:u.port||'5432',PGDATABASE:decodeURIComponent(u.pathname.slice(1)),PGUSER:decodeURIComponent(u.username),PGPASSWORD:decodeURIComponent(u.password),PGSSLMODE:'require',PGCONNECT_TIMEOUT:'30',PGOPTIONS:'-c default_transaction_read_only=on',...(u.searchParams.get('channel_binding')==='require'?{PGCHANNELBINDING:'require'}:{})};
 }
 function run(command,args,env=process.env){
  const r=spawnSync(command,args,{env,stdio:['ignore','pipe','pipe'],timeout:900000,maxBuffer:4*1024*1024});

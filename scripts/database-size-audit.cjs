@@ -56,7 +56,7 @@ function audit(env = process.env, run = spawnSync) {
     // psql cannot accidentally fall back to the runner's local Unix socket.
     // Credentials remain OUT of argv/logs. Prisma-only URI options never reach libpq.
     const pg = {
-      PGHOST: u.hostname, PGPORT: u.port || '5432',
+      PGHOST: u.hostname.endsWith('.neon.tech') ? u.hostname.replace(/^([a-z0-9-]+)-pooler\./,'$1.') : u.hostname, PGPORT: u.port || '5432',
       PGDATABASE: decodeURIComponent(u.pathname.slice(1)),
       PGUSER: decodeURIComponent(u.username), PGPASSWORD: decodeURIComponent(u.password),
       PGSSLMODE: ['verify-ca','verify-full'].includes(u.searchParams.get('sslmode')) ? u.searchParams.get('sslmode') : 'require',
