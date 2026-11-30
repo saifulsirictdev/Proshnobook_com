@@ -143,7 +143,8 @@ export async function savePublicPhoto(
       where: { id },
       select: { role: true },
     });
-    const identity = user?.role === "ADMIN" ? OFFICIAL_PROFILE : id;
+    if (user?.role !== "ADMIN") throw Error("Only the official profile is public");
+    const identity = OFFICIAL_PROFILE;
     const kind = form.get("kind") === "cover" ? "cover" : "avatar";
     const file = form.get("photo");
     if (!(file instanceof File) || file.size < 100 || file.size > 2_000_000)
@@ -236,8 +237,8 @@ export async function savePublicDetails(
         where: { id },
         select: { role: true },
       });
-      if (!user) throw Error();
-      const identity = user.role === "ADMIN" ? OFFICIAL_PROFILE : id;
+      if (user?.role !== "ADMIN") throw Error("Only the official profile is public");
+      const identity = OFFICIAL_PROFILE;
       if (user.role === "ADMIN") tid = OFFICIAL_PROFILE;
       const key = `social:profile:v1:${identity}`;
       const value = JSON.stringify({ name, designation });

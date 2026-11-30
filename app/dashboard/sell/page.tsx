@@ -25,6 +25,7 @@ export default async function SellPage() {
     select: { role: true },
   });
   const admin = fresh?.role === "ADMIN";
+  if (!admin) redirect("/dashboard");
   const [papers, readyPapers, draftRows] = await Promise.all([
     listPapers(),
     listReadyPurchases(),

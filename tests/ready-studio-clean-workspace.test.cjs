@@ -7,10 +7,11 @@ test('setup removes the marked duplicate action and answer blocks, rather than h
  assert.doesNotMatch(studio,/<AIAnswers\b|<AnswerAssistant\b|import AIAnswers\b|import AnswerAssistant\b/);
  assert.match(studio,/step === "select" && pages.length > 0 && \(\s*<div className="rp-toolbar rp-studio-actions"/);
 });
-test('essential save, draft and marketplace actions remain in a closed lower workspace menu',()=>{
+test('save and draft remain in a closed lower workspace menu without retired marketplace promotion',()=>{
  const options=studio.slice(studio.indexOf('<details className="rp-workspace-options">'),studio.indexOf('</aside>',studio.indexOf('<details className="rp-workspace-options">')));
  assert.ok(options.length>0); assert.doesNotMatch(options,/<details[^>]*\bopen\b/);
- for(const pattern of [/onClick=\{save\}/,/onClick=\{restore\}/,/prepareOutput\("questions", "market"\)/,/href="\/ready-papers\/saved"/,/saveNotice/])assert.match(options,pattern);
+ for(const pattern of [/onClick=\{save\}/,/onClick=\{restore\}/,/href="\/ready-papers\/saved"/,/saveNotice/])assert.match(options,pattern);
+ assert.doesNotMatch(options,/Marketplace|prepareOutput\("questions", "market"\)/);
  assert.ok(studio.indexOf('rp-workspace-options')>studio.indexOf('className="rp-editor"'));
 });
 test('setup retains direct print, back-to-selection, live A4 and header editing',()=>{

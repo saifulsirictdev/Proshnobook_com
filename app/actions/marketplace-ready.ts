@@ -16,14 +16,9 @@ async function ownedReceipt(receiptId: string) {
   if (!/^[a-f0-9]{64}$/.test(receiptId)) throw Error("Invalid receipt");
   const session = await auth();
   const ownerId = session?.user?.role === "STUDENT" ? null : session?.user?.id;
-  if (
-    !ownerId ||
-    !(await db.user.findUnique({
-      where: { id: ownerId },
-      select: { id: true },
-    }))
-  )
-    throw Error("Forbidden");
+  if (!ownerId) throw Error("Forbidden");
+  const owner = await db.user.findUnique({where:{id:ownerId},select:{role:true}});
+  if (owner?.role !== "ADMIN") throw Error("Official publication only");
   const row = await db.setting.findUnique({
     where: { key: `readyowned:v1:${ownerId}:${receiptId}` },
   });

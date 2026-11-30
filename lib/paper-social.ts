@@ -14,14 +14,17 @@ export function socialRelationKey(
 }
 export async function requirePublicPaper(
   paperId: string,
-  tx: Pick<typeof db, "setting"> = db,
+  tx: Pick<typeof db, "setting" | "user"> = db,
 ) {
   if (!/^[a-f0-9]{64}$/.test(paperId)) throw Error("Invalid paper");
   const row = await tx.setting.findUnique({
     where: { key: MARKET_PREFIX + paperId },
   });
   if (!row) throw Error("Missing paper");
-  return saleRecord(row.value, paperId);
+  const record = saleRecord(row.value, paperId);
+  const owner = await tx.user.findUnique({where:{id:record.ownerId},select:{role:true}});
+  if (owner?.role !== "ADMIN") throw Error("Teacher marketplace is retired");
+  return record;
 }
 export async function paperSocialSummary(paperId: string, viewerId?: string) {
   const [likes, comments, liked, saved] = await Promise.all([

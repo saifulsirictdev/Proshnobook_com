@@ -105,9 +105,7 @@ export default function TeacherWorkspace({
           <BrandWordmark name={BRAND.nameBn} />
         </Link>
         <nav aria-label="অ্যাকাউন্ট মেনু">
-          <Link className="tw-recharge" href="/wallet#recharge">
-            রিচার্জ
-          </Link>
+          {!admin && <Link className="tw-recharge" href="/wallet#recharge">রিচার্জ</Link>}
           <Link className="tw-balance" href="/wallet">
             <Wallet size={16} />
             <span>{admin ? "ADMIN" : balance}</span>

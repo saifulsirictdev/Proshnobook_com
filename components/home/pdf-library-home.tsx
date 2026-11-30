@@ -63,7 +63,7 @@ export default function PdfLibraryHome({ papers, catalog, initial }: {
         <div><h2>নিজের PDF আছে?</h2><p>নিজের ফাইল আপলোড করে প্রয়োজনের পৃষ্ঠা বেছে প্রশ্নপত্র তৈরি করুন।</p></div>
         <Link href="/ready-papers/upload">নিজের PDF ব্যবহার করুন <ArrowUpRight size={18} aria-hidden="true" /></Link>
       </aside>
-      <div className="ph-secondary-links"><p>শিক্ষকদের তৈরি প্রশ্নপত্রও খুঁজছেন?</p><Link href="/marketplace">শিক্ষকদের প্রশ্নপত্র দেখুন <ArrowRight size={16} aria-hidden="true" /></Link></div>
+
     </div>
   );
 }

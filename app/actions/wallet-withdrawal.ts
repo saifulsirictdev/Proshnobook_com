@@ -4,7 +4,6 @@ import {
   assertNoPendingHandover,
 } from "@/lib/withdrawal-handover";
 import { auth } from "@/auth";
-import { readWalletLimits } from "@/lib/wallet-limits";
 import {
   walletTransaction,
   account,
@@ -38,77 +37,12 @@ function refresh() {
   revalidatePath("/wallet/withdraw");
   revalidatePath("/admin/withdrawals");
 }
+/** Retired for new requests. Historical holds remain for admin settlement/release. */
 export async function requestWithdrawal(
   _: WithdrawalState,
-  form: FormData,
+  _form: FormData,
 ): Promise<WithdrawalState> {
-  try {
-    const userId = await actor(),
-      id = String(form.get("requestId") || ""),
-      number = String(form.get("number") || "").trim(),
-      raw = String(form.get("amount") || "").trim();
-    if (
-      !/^[a-f0-9-]{36}$/.test(id) ||
-      !/^01[3-9]\d{8}$/.test(number) ||
-      !/^\d{1,5}(\.\d{1,2})?$/.test(raw) ||
-      form.get("confirmed") !== "on"
-    )
-      throw new WalletError("সঠিক bKash নম্বর, পরিমাণ এবং সম্মতি দিন।");
-    const [whole, fraction = ""] = raw.split("."),
-      amount = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-    if (amount < 10000 || amount > 5000000)
-      throw new WalletError("৳১০০ থেকে ৳৫০,০০০ অনুরোধ করা যাবে।");
-    await walletTransaction(async (tx) => {
-      const wallet = await account(tx, userId);
-      if (wallet.admin) throw new WalletError("ADMIN-এর জন্য প্রযোজ্য নয়।");
-      const key = `wallet:withdrawal:v1:${userId}:${id}`,
-        old = await tx.setting.findUnique({ where: { key } });
-      if (old) {
-        const r = JSON.parse(old.value) as Withdrawal;
-        if (r.amount !== amount || r.number !== number)
-          throw new WalletError("একই অনুরোধের তথ্য বদলেছে। পেজটি নতুন করে খুলুন।");
-        return;
-      }
-      const limits = await readWalletLimits(tx);
-      if (amount > limits.withdrawalMax)
-        throw new WalletError("পরিমাণ বর্তমান উত্তোলন সীমার চেয়ে বেশি।");
-      const activeKey = `wallet:withdrawal-active:v1:${userId}`;
-      if ((await tx.setting.findUnique({ where: { key: activeKey } }))?.value)
-        throw new WalletError("আগের অনুরোধ নিষ্পত্তি হওয়া পর্যন্ত অপেক্ষা করুন।");
-      await changeWalletFunds(tx, userId, {
-        operationId: `withdraw-hold:${id}`,
-        amount,
-        direction: "DEBIT",
-        earningsOnly: true,
-        description: "bKash উত্তোলন অনুরোধে বিক্রির আয় সংরক্ষিত",
-      });
-      const record: Withdrawal = {
-        version: 1,
-        id,
-        userId,
-        amount,
-        number,
-        status: "HELD",
-        createdAt: new Date().toISOString(),
-      };
-      await tx.setting.create({ data: { key, value: JSON.stringify(record) } });
-      const active = await tx.setting.findUnique({ where: { key: activeKey } });
-      if (active)
-        await tx.setting.update({
-          where: { key: activeKey },
-          data: { value: key },
-        });
-      else await tx.setting.create({ data: { key: activeKey, value: key } });
-    });
-    refresh();
-    return {
-      ok: true,
-      message:
-        "অনুরোধ নথিভুক্ত আছে। নিচের ইতিহাসে বর্তমান অবস্থা দেখুন। নতুন অনুরোধের টাকা হোল্ড থাকে; এটি স্বয়ংক্রিয় পেমেন্ট নয়।",
-    };
-  } catch (e) {
-    return failure(e);
-  }
+  return { ok: false, message: "উত্তোলন অনুরোধ বন্ধ রয়েছে। ব্যালেন্স প্রশ্ন তৈরি ও কেনায় ব্যবহার করুন।" };
 }
 export async function reviewWithdrawal(
   _: WithdrawalState,

@@ -80,6 +80,7 @@ export async function buyMarketPaper(
       if (r.ownerId === buyerId)
         throw new WalletError("নিজের প্রশ্নপত্র কেনা যাবে না।");
       const seller = await account(tx, r.ownerId);
+      if (!seller.admin) throw new WalletError("শিক্ষকদের মার্কেটপ্লেস কেনাকাটা বন্ধ রয়েছে।");
       const revenueMode = seller.admin ? ("PLATFORM" as const) : undefined;
       if (purchaseTerms(r, revenueMode) !== terms)
         throw new WalletError(

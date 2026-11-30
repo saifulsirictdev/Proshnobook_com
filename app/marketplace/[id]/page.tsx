@@ -58,10 +58,12 @@ export default async function MarketDetail({
     if (seller && record.ownerId !== user?.id)
       terms = purchaseTerms(record, platformSale ? "PLATFORM" : undefined);
   } catch {}
+  // Legacy URLs remain only for the administrator's official publications.
+  if (!platformSale) notFound();
   const social = await paperSocialSummary(id, user?.id);
   return (
     <main className="qm-feature-page mx-auto max-w-3xl p-5 space-y-4">
-      <Link href="/marketplace">← মার্কেটপ্লেস</Link>
+      <Link href="/teachers/proshnobook">← অফিসিয়াল প্রকাশনা</Link>
       <p className="text-indigo-700">{paper.metadata.examType}</p>
       <h1 className="text-3xl font-bold">{paper.metadata.title}</h1>
       <p>
@@ -84,8 +86,8 @@ export default async function MarketDetail({
           ? "ফ্রি"
           : formatMoney(paper.metadata.pricePaisa)}
       </p>
-      <Link href={`/teachers/${paper.sellerTid}`} className="block qm-action-link">
-        বিক্রেতার প্রোফাইল · {paper.sellerTid}
+      <Link href="/teachers/proshnobook" className="block qm-action-link">
+        প্রশ্নবুক.কম · অফিসিয়াল প্রকাশনা
       </Link>
       {readyRaster ? (
         <MarketplaceRasterPreview raster={readyRaster} branded />

@@ -1240,11 +1240,6 @@ export default function ReadyStudio({
                     Saved draft খুলুন
                   </button>
                 )}
-                {paid && receipt && !adminPreset && (
-                  <button type="button" disabled={busy || !selected.length} onClick={() => void prepareOutput("questions", "market")}>
-                    Marketplace-এ বিক্রির কপি প্রস্তুত করুন
-                  </button>
-                )}
                 <Link href="/ready-papers/saved">আমার প্রশ্নপত্র ও প্যাকেজ</Link>
                 <Link href="/question-builder/saved">সংরক্ষিত প্রশ্নপত্র দেখুন →</Link>
               </div>

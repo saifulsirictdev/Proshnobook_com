@@ -28,7 +28,7 @@ export default async function SubmittedPreview({
     where: { id: session.id },
     select: { id: true, role: true },
   });
-  if (!user) notFound();
+  if (!user || user.role !== "ADMIN") notFound();
   const row = await db.setting.findUnique({
     where: { key: MARKET_PREFIX + id },
   });
