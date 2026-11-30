@@ -181,7 +181,18 @@ withDisposableWalletDatabase(async (db) => {
   const holds = await Promise.all(
     Array.from({ length: 8 }, () => withdrawals.requestWithdrawal({}, wf)),
   );
-  assert.ok(holds.every((r) => r.ok));
+  // New withdrawal requests are intentionally retired. Concurrency must NOT
+  // debit funds or create requests. Historical admin settlement is tested below.
+  assert.ok(holds.every((r) => !r.ok));
+  assert.equal((await wallet.ensureWallet("u")).balance,beforeHold);
+  assert.equal(await db.setting.count({where:{key:{startsWith:"wallet:withdrawal:v1:"}}}),0);
+  // Seed one historical hold ONLY in this helper's random disposable localhost DB.
+  const historicalKey="wallet:withdrawal:v1:u:11111111-1111-1111-1111-111111111111";
+  await wallet.walletTransaction(async tx=>{
+    await wallet.changeWalletFunds(tx,"u",{operationId:"fixture:historical-withdrawal",amount:10000,direction:"DEBIT",source:"earnings",description:"Disposable historical hold only"});
+    await tx.setting.create({data:{key:historicalKey,value:JSON.stringify({version:1,id:"11111111-1111-1111-1111-111111111111",userId:"u",amount:10000,number:"01712345678",status:"HELD",createdAt:new Date().toISOString()})}});
+    await tx.setting.create({data:{key:"wallet:withdrawal-active:v1:u",value:historicalKey}});
+  });
   assert.equal((await wallet.ensureWallet("u")).funds.earnings, 20000);
   const review = new FormData();
   review.set(
@@ -220,7 +231,7 @@ withDisposableWalletDatabase(async (db) => {
   assert.equal((await wallet.ensureWallet("u")).balance, beforeHold);
   assert.equal((await wallet.ensureWallet("u")).funds.earnings, 30000);
   console.log(
-    "PASS PostgreSQL withdrawal: 8 claims across two admins yield one exclusive owner; other admin review blocked; forced request failure rolls back hold, 8 concurrent requests hold once, rejection restores earnings once.",
+    "PASS PostgreSQL withdrawal: 8 claims across two admins yield one exclusive owner; other admin review blocked; 8 retired requests cannot debit/create records; seeded historical hold rejection restores earnings once.",
   );
   const purchases = load("app/actions/marketplace-purchase.ts"),
     commerce = load("lib/marketplace-purchase.ts"),
