@@ -116,10 +116,13 @@ async function main(){
   if(action==='setup')result=await prepare(question,content);
   else{
    checkInventory(await inventory(question),QUESTION_TABLES);checkInventory(await inventory(content),CONTENT_TABLES);
-   source=new PrismaClient({datasourceUrl:env.DATABASE_URL,log:[]});
+   const sourceURL=new URL(env.DATABASE_URL);
+   sourceURL.hostname=require('./site-data-backup.cjs').databaseEnv(env.DATABASE_URL).PGHOST;
+   sourceURL.searchParams.set('connection_limit','2');sourceURL.searchParams.set('connect_timeout','30');sourceURL.searchParams.set('pool_timeout','30');
+   source=new PrismaClient({datasourceUrl:sourceURL.toString(),log:[]});
    if(action==='copy'){
     // Capture everything before publishing either target. No cross-DB atomicity claimed.
-    stage='source_question_capture';const questions=await captureSource(source);
+    stage='source_question_capture';const questions=await captureSource(source,s=>{stage='source_question_'+s;});
     stage='source_content_capture';const editorial=await captureContent(source);
     stage='publish_questions';const questionReport=await publishSnapshot(question,questions);
     stage='publish_content';const contentReport=await publishContent(content,editorial);
@@ -138,7 +141,7 @@ module.exports={prepare,inventory,checkInventory,captureContent,publishContent,v
 if(require.main===module)main().then(report=>{
  console.log(JSON.stringify(report));console.log('::notice title=Neon rollout::'+JSON.stringify(report));
 }).catch(error=>{
- const allowed=['EMPTY_CONTENT_TARGET_REQUIRED','TARGET_SCHEMA_OR_SECURITY_MISMATCH','EMPTY_CONTENT_COPY_REQUIRED','CONTENT_CHECKSUM_MISMATCH','CONTENT_TARGET_CHECKSUM_MISMATCH','QUESTION_TARGET_CHECKSUM_MISMATCH','SOURCE_CHANGED_RESYNC_REQUIRED','EXPLICIT_ROLLOUT_AND_BACKUP_GATE_REQUIRED','NEON_CONFIGURATION_REQUIRED'];
- const report={ok:false,code:allowed.includes(error?.message)?error.message:'NEON_ROLLOUT_FAILED_NO_RAW_ERRORS',stage,...(/^P\d{4}$/.test(error?.code)?{driverCode:error.code}:{}),...(/^[0-9A-Z]{5}$/.test(error?.meta?.code)?{sqlState:error.meta.code}:{})};
+ const allowed=['SOURCE_SNAPSHOT_BOUND_EXCEEDED','INVALID_SNAPSHOT_MANIFEST','EMPTY_CONTENT_TARGET_REQUIRED','TARGET_SCHEMA_OR_SECURITY_MISMATCH','EMPTY_CONTENT_COPY_REQUIRED','CONTENT_CHECKSUM_MISMATCH','CONTENT_TARGET_CHECKSUM_MISMATCH','QUESTION_TARGET_CHECKSUM_MISMATCH','SOURCE_CHANGED_RESYNC_REQUIRED','EXPLICIT_ROLLOUT_AND_BACKUP_GATE_REQUIRED','NEON_CONFIGURATION_REQUIRED'];
+ const report={ok:false,code:allowed.includes(error?.message)?error.message:'NEON_ROLLOUT_FAILED_NO_RAW_ERRORS',stage,...(/^P\d{4}$/.test(error?.code||error?.errorCode)?{driverCode:error.code||error.errorCode}:{}),...(['PrismaClientInitializationError','PrismaClientKnownRequestError','PrismaClientUnknownRequestError','PrismaClientRustPanicError'].includes(error?.name)?{errorType:error.name}:{}),...(/^[0-9A-Z]{5}$/.test(error?.meta?.code)?{sqlState:error.meta.code}:{})};
  console.log('::error title=Neon rollout::'+JSON.stringify(report));process.exitCode=1;
 });

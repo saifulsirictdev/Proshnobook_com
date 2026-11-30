@@ -2,13 +2,18 @@
 // Explicit operator run only. Neon is read-only; versioned target snapshots only.
 const {randomUUID}=require('node:crypto');
 const {PAYLOAD_SQL,REVISION_SQL,ITEM_HASH_SQL,manifest,targetURL}=require('../lib/question-read-model-core.cjs');
-async function captureSource(source){
+async function captureSource(source,onStage=()=>{}){
+ onStage("transaction_start");
  return source.$transaction(async tx=>{
+  onStage('readonly_settings');
   await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
   await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '60s'");
   await tx.$executeRawUnsafe("SET LOCAL lock_timeout = '2s'");
+  onStage('source_clock');
   const [clock]=await tx.$queryRawUnsafe('SELECT transaction_timestamp() AS "capturedAt"');
+  onStage('approved_question_select');
   const rows=await tx.$queryRawUnsafe(`SELECT q."id",${REVISION_SQL} AS revision,${PAYLOAD_SQL} AS payload FROM public."Question" q WHERE q."approved" = true ORDER BY q."id" LIMIT 100001`);
+  onStage('source_manifest');
   if(rows.length>100000)throw Error('SOURCE_SNAPSHOT_BOUND_EXCEEDED');
   return {capturedAt:clock.capturedAt,rows,manifestHash:manifest(rows)};
  },{isolationLevel:'RepeatableRead',maxWait:10000,timeout:90000});
