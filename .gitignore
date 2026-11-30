@@ -6,6 +6,7 @@ node_modules/
 !.env.example
 
 .cache/
+.database-probe-output/
 
 # Local PDF-review tooling
 .venv/
