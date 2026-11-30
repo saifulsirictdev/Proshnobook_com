@@ -3,16 +3,21 @@
 const fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {targetURL,manifest,verifiedPayloads,ITEM_HASH_SQL}=require('../lib/question-read-model-core.cjs');
 const BRANCH='arena/25610643-proshnobook-com';
-async function setup(target){
+async function setup(target,onStage=()=>{}){
+ onStage('connect');
  return target.$transaction(async tx=>{
+  onStage('empty_target_inventory');
   await tx.$executeRawUnsafe("SET LOCAL statement_timeout='15s'");
   await tx.$executeRawUnsafe("SET LOCAL lock_timeout='2s'");
   const before=await tx.$queryRawUnsafe("SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname='public'");
   if(before.length)throw Error('EMPTY_TARGET_REQUIRED');
   const ddl=fs.readFileSync(path.join(__dirname,'question-read-model-schema.sql'),'utf8');
-  for(const statement of ddl.split(';').map(s=>s.trim()).filter(Boolean))await tx.$executeRawUnsafe(statement);
+  const statements=ddl.split(';').map(s=>s.trim()).filter(Boolean);
+  for(let i=0;i<statements.length;i++){onStage(`schema_statement_${i}`);await tx.$executeRawUnsafe(statements[i]);}
+  onStage('fixture_savepoint');
   await tx.$executeRawUnsafe('SAVEPOINT synthetic_fixture');
   const id=randomUUID(),payload={id:'fixture-only',text:'বাংলা প্রশ্ন x² + ৪',topic:'অধ্যায় ১',options:{type:'CQ',parts:[{marks:4,text:'ব্যাখ্যা কর'}],diagram:{svg:'<svg></svg>'}},correct:'ক',explanation:'পরীক্ষা মাত্র'};
+  onStage('fixture_digest');
   const [digest]=await tx.$queryRawUnsafe("SELECT encode(sha256(convert_to($1::jsonb::text,'UTF8')),'hex') AS revision",JSON.stringify(payload));
   const rows=[{id:payload.id,revision:digest.revision,payload}];
   await tx.$executeRawUnsafe('INSERT INTO public."QuestionReadSnapshot" (id,"sourceCapturedAt","rowCount","manifestHash","publishedAt") VALUES ($1,CURRENT_TIMESTAMP,1,$2,CURRENT_TIMESTAMP)',id,manifest(rows));
@@ -21,16 +26,24 @@ async function setup(target){
   const checked=await tx.$queryRawUnsafe(`SELECT i.id,i.revision,i.payload,${ITEM_HASH_SQL} AS "computedRevision" FROM public."QuestionReadItem" i WHERE i."snapshotId"=$1`,id);
   const verified=verifiedPayloads(rows,checked);
   if(!require('node:util').isDeepStrictEqual(verified[0],payload))throw Error('UNICODE_JSON_MISMATCH');
+  onStage('fixture_rollback');
   await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT synthetic_fixture');
   const [counts]=await tx.$queryRawUnsafe('SELECT (SELECT count(*)::int FROM public."QuestionReadSnapshot") AS snapshots,(SELECT count(*)::int FROM public."QuestionReadItem") AS items,(SELECT count(*)::int FROM public."QuestionReadHead") AS heads');
   if(counts.snapshots||counts.items||counts.heads)throw Error('FIXTURE_CLEANUP_FAILED');
   return {ok:true,code:'QUESTION_TARGET_SCHEMA_AND_SYNTHETIC_ROUNDTRIP_OK',preExistingPublicTables:0,snapshots:0,items:0,heads:0,sourceDataCopied:false,productionRoutingChanged:false};
  },{maxWait:10000,timeout:30000});
 }
+let lastStage='operator_gate';
 async function main(){
  if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!==BRANCH||process.env.QUESTION_TARGET_SETUP!=='approved-read-model-v1')throw Error('EXACT_PREVIEW_OPERATOR_GATE_REQUIRED');
  const {PrismaClient}=require('@prisma/client');const target=new PrismaClient({datasourceUrl:targetURL(process.env.QUESTION_DATABASE_URL),log:[]});
- try{console.log('QUESTION_TARGET_SETUP '+JSON.stringify(await setup(target)));}finally{await target.$disconnect();}
+ try{console.log('QUESTION_TARGET_SETUP '+JSON.stringify(await setup(target,stage=>{lastStage=stage;})));}finally{await target.$disconnect();}
 }
-module.exports={setup};
-if(require.main===module)main().catch(()=>{console.log('QUESTION_TARGET_SETUP {"ok":false,"code":"TARGET_SETUP_FAILED_NO_RAW_ERRORS"}');process.exitCode=1;});
+function safeFailure(error,stage){
+ const known=['EMPTY_TARGET_REQUIRED','EXACT_PREVIEW_OPERATOR_GATE_REQUIRED','PRISMA_POSTGRES_TARGET_REQUIRED','UNICODE_JSON_MISMATCH','FIXTURE_CLEANUP_FAILED'];
+ return {ok:false,code:known.includes(error?.message)?error.message:'TARGET_SETUP_FAILED_NO_RAW_ERRORS',stage,
+  ...(typeof error?.code==='string'&&/^P\d{4}$/.test(error.code)?{driverCode:error.code}:{}),
+  ...(typeof error?.meta?.code==='string'&&/^[0-9A-Z]{5}$/.test(error.meta.code)?{sqlState:error.meta.code}:{})};
+}
+module.exports={setup,safeFailure};
+if(require.main===module)main().catch(error=>{console.log('QUESTION_TARGET_SETUP '+JSON.stringify(safeFailure(error,lastStage)));process.exitCode=1;});

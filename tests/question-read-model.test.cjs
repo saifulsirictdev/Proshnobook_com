@@ -121,3 +121,9 @@ test('manual sync requires verified backup reference and server-only source/targ
  assert.match(workflow,/question-read-model-sync-preflight\.cjs/);assert.doesNotMatch(workflow,/schedule:|push:|pull_request:/);
  const sync=fs.readFileSync('scripts/question-read-model-sync.cjs','utf8');assert.match(sync,/QUESTION_READ_MODEL_SYNC_APPROVED/);assert.doesNotMatch(sync,/DROP TABLE|TRUNCATE|DELETE FROM/);
 });
+test('operator setup failures return only constant stage and allowlisted driver codes, never credentials/errors',()=>{
+ const {safeFailure}=require('../scripts/question-read-model-target-setup.cjs');
+ const result=safeFailure({message:'postgres://private:password@secret-host/db',code:'P2010',meta:{code:'42501',message:'private SQL payload'}},'schema_statement_0');
+ assert.deepEqual(result,{ok:false,code:'TARGET_SETUP_FAILED_NO_RAW_ERRORS',stage:'schema_statement_0',driverCode:'P2010',sqlState:'42501'});
+ assert.doesNotMatch(JSON.stringify(result),/private|password|secret-host/);
+});
