@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {PGlite}=require('@electric-sql/pglite');
 const {Prisma}=require('@prisma/client');
 const core=require('../lib/question-read-model-core.cjs');
-const {captureSource,publishSnapshot}=require('../scripts/question-read-model-sync.cjs');
+const {captureSource,publishSnapshot,refreshSnapshot}=require('../scripts/question-read-model-sync.cjs');
 const {setup}=require('../scripts/question-read-model-target-setup.cjs');
 const preview={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'arena/25610643-proshnobook-com',QUESTION_DATABASE_URL:'postgresql://u:p@db.prisma.io/test',QUESTION_READ_MODEL_MODE:'read'};
 function adapter(db){
@@ -169,4 +169,14 @@ test('Neon cache revalidates canonical on every hit, isolates mutable objects, a
  await sourceDB.exec('UPDATE public."Question" SET approved=false');assert.equal((await load(scope)).length,0);
  const broken={...source,$queryRaw:async()=>{throw Error('source unavailable');},question:{findMany:async()=>{throw Error('canonical unavailable');}}};
  await assert.rejects(reader(broken,target,env)(scope),/canonical unavailable/);
+}));
+
+test('hash-only refresh verifies target and source changes force full publication',()=>databases(async({source,target,sourceDB,targetDB})=>{
+ await setup(target);await publishSnapshot(target,await captureSource(source),'original');
+ const unchanged=await refreshSnapshot(source,target);assert.equal(unchanged.sourcePayloadTransferred,false);assert.equal(unchanged.snapshotId,'original');
+ await sourceDB.exec(`UPDATE public."Question" SET text='updated' WHERE id='stable-original-id'`);
+ const changed=await refreshSnapshot(source,target);assert.notEqual(changed.snapshotId,'original');
+ assert.equal((await reader(source,target)(scope))[0].text,'updated');
+ await targetDB.exec(`UPDATE public."QuestionReadItem" SET payload=jsonb_set(payload,'{text}','"tampered"')`);
+ await assert.rejects(refreshSnapshot(source,target),/CHECKSUM_MISMATCH/);
 }));

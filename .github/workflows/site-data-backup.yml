@@ -104,6 +104,42 @@ jobs:
           npm run build
           echo '::notice title=Application build::NPM_RUN_BUILD_PASSED_NO_LIVE_CREDENTIALS'
           node scripts/neon-app-smoke.cjs
+  transaction-regression:
+    if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action == 'validate' && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      auth-rate-postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: auth_rate
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: auth_rate_test
+        ports:
+          - 5439:5432
+        options: >-
+          --health-cmd "pg_isready -U auth_rate -d auth_rate_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Actual authentication and financial regressions in disposable PostgreSQL only
+        env:
+          AUTH_RATE_TEST_DATABASE_URL: postgresql://auth_rate:disposable_ci_only@127.0.0.1:5439/auth_rate_test
+          WALLET_TEST_DATABASE_URL: postgresql://auth_rate:disposable_ci_only@127.0.0.1:5439/auth_rate_test
+        run: |
+          node scripts/auth-attempts-postgres-check.cjs
+          node scripts/wallet-postgres-check.cjs
+          node scripts/wallet-transfer-postgres-check.cjs
+          echo '::notice title=Transactional release regression::DISPOSABLE_POSTGRES_AUTH_WALLET_LEDGER_CONCURRENCY_PASSED_NO_LIVE_WRITES'
   question-read-model-sync:
     if: ${{ inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && (inputs.question_read_model_sync == true || inputs.question_read_model_inspect == true) }}
     runs-on: ubuntu-latest

@@ -29,3 +29,9 @@ test('integration only selects public display values and leaves auth/financial r
  const site=fs.readFileSync('lib/site.ts','utf8');assert.match(site,/PREFIXES.map/);assert.match(site,/PUBLIC_METADATA_CACHE === "off"/);
  assert.match(fs.readFileSync('scripts/database-size-audit.cjs','utf8'),/pg_stat_activity/);
 });
+
+test('recurring refresh only dispatches the existing protected target operator',()=>{
+ const y=fs.readFileSync('.github/workflows/neon-read-refresh.yml','utf8');
+ assert.match(y,/cron: '17 2,14 \* \* \*'/);assert.match(y,/--ref arena\/25610643-proshnobook-com/);
+ assert.match(y,/neon_rollout_action=refresh/);assert.doesNotMatch(y,/secrets\.|DATABASE_URL|read_only_audit|psql|pg_dump/);
+});

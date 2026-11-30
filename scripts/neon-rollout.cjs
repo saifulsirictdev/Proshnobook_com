@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {configuration,operatorAllowed}=require('./neon-targets-inspect.cjs');
 const {setup:setupQuestions}=require('./question-read-model-target-setup.cjs');
-const {captureSource,publishSnapshot}=require('./question-read-model-sync.cjs');
+const {captureSource,publishSnapshot,refreshSnapshot}=require('./question-read-model-sync.cjs');
 const {manifest,ITEM_HASH_SQL}=require('../lib/question-read-model-core.cjs');
 const BACKUP='18Xax7VqO3mxLJnhXex2hTY9L-kDoJFIi';
 const TABLES=['Category','Post','Page','Notice','Testimonial'];
@@ -145,10 +145,10 @@ async function main(){
    sourceURL.searchParams.set('connection_limit','2');sourceURL.searchParams.set('connect_timeout','30');sourceURL.searchParams.set('pool_timeout','30');
    source=new PrismaClient({datasourceUrl:sourceURL.toString(),log:[]});
    if(action==='copy'||action==='refresh'){
-    // Capture everything before publishing either target. No cross-DB atomicity claimed.
-    stage='source_question_capture';const questions=await captureSource(source,s=>{stage='source_question_'+s;});
+    // Content capture precedes publication. Each target is atomic; no cross-DB atomicity.
+    stage='source_question_capture';const questions=action==='copy'?await captureSource(source,s=>{stage='source_question_'+s;}):null;
     stage='source_content_capture';const editorial=await captureContent(source);
-    stage='publish_questions';const questionReport=await publishSnapshot(question,questions,undefined,s=>{stage='publish_question_'+s;});
+    stage='publish_questions';const questionReport=action==='refresh'?await refreshSnapshot(source,question,s=>{stage='refresh_question_'+s;}):await publishSnapshot(question,questions,undefined,s=>{stage='publish_question_'+s;});
     stage='publish_content';const contentReport=await publishContent(content,editorial,{replace:action==='refresh'});
     result={questions:questionReport,content:contentReport,...(action==='refresh'?{retention:await retainQuestionSnapshots(question)}:{})};
    }else{

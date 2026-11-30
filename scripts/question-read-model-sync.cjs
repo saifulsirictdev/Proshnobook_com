@@ -55,6 +55,30 @@ async function publishSnapshot(target,snapshot,id=randomUUID(),onStage=()=>{}){
   return {snapshotId:id,rowCount:checked.length,manifestHash:snapshot.manifestHash};
  },{maxWait:15000,timeout:120000});
 }
+// Unchanged daily refresh transfers source IDs/hashes, not all question payloads.
+// Every revision covers all replicated fields and approval is read afresh.
+async function refreshSnapshot(source,target,onStage=()=>{}){
+ const snapshot=await source.$transaction(async tx=>{
+  await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
+  await tx.$executeRawUnsafe("SET LOCAL statement_timeout='30s'");
+  const [clock]=await tx.$queryRawUnsafe('SELECT transaction_timestamp() AS "capturedAt"');
+  const rows=await tx.$queryRawUnsafe(`SELECT q."id",${REVISION_SQL} AS revision FROM public."Question" q WHERE q."approved"=true ORDER BY q."id" LIMIT 100001`);
+  if(rows.length>100000)throw Error('SOURCE_SNAPSHOT_BOUND_EXCEEDED');
+  return {capturedAt:clock.capturedAt,rows,manifestHash:manifest(rows)};
+ },{isolationLevel:'RepeatableRead',maxWait:10000,timeout:60000});
+ const reused=await target.$transaction(async tx=>{
+  await tx.$executeRawUnsafe("SET LOCAL statement_timeout='30s'");
+  await tx.$queryRawUnsafe('SELECT 1::int AS locked FROM pg_advisory_xact_lock(706214380)');
+  const [head]=await tx.$queryRawUnsafe(`SELECT s.id,s."sourceCapturedAt",s."manifestHash",s."rowCount" FROM public."QuestionReadHead" h JOIN public."QuestionReadSnapshot" s ON s.id=h."snapshotId" WHERE h.key='approved-v1'`);
+  if(head&&new Date(head.sourceCapturedAt)>new Date(snapshot.capturedAt))throw Error('OLDER_SNAPSHOT_REJECTED');
+  if(!head||head.rowCount!==snapshot.rows.length||head.manifestHash!==snapshot.manifestHash)return null;
+  const rows=await tx.$queryRawUnsafe(`SELECT i.id,i.revision,${ITEM_HASH_SQL} AS "computedRevision" FROM public."QuestionReadItem" i WHERE i."snapshotId"=$1`,head.id);
+  if(rows.length!==snapshot.rows.length||rows.some(r=>r.revision!==r.computedRevision)||manifest(rows)!==snapshot.manifestHash)throw Error('TARGET_CHECKSUM_MISMATCH');
+  await tx.$executeRawUnsafe('UPDATE public."QuestionReadSnapshot" SET "sourceCapturedAt"=$1,"publishedAt"=CURRENT_TIMESTAMP WHERE id=$2',new Date(snapshot.capturedAt),head.id);
+  return {snapshotId:head.id,rowCount:rows.length,manifestHash:snapshot.manifestHash,reusedVerifiedSnapshot:true,sourcePayloadTransferred:false};
+ },{maxWait:15000,timeout:60000});
+ return reused||publishSnapshot(target,await captureSource(source,onStage),undefined,onStage);
+}
 async function main(){
  if(process.argv.slice(2).join(' ')!=='--apply'||process.env.QUESTION_READ_MODEL_SYNC_APPROVED!=='1')throw Error('EXPLICIT_OPERATOR_SYNC_APPROVAL_REQUIRED');
  const {databaseEnv}=require('./site-data-backup.cjs');databaseEnv(process.env.DATABASE_URL);
@@ -66,5 +90,5 @@ async function main(){
   console.log(JSON.stringify({ok:true,code:'QUESTION_READ_MODEL_SYNC_VERIFIED',...report,sourceReadOnly:true,productionRoutingChanged:false}));
  }finally{await Promise.all([source.$disconnect(),target.$disconnect()]);}
 }
-module.exports={captureSource,publishSnapshot};
+module.exports={captureSource,publishSnapshot,refreshSnapshot};
 if(require.main===module)main().catch(()=>{console.error('QUESTION_READ_MODEL_SYNC_FAILED: check secure configuration, target schema and backup gate; sensitive errors suppressed.');process.exitCode=1;});
