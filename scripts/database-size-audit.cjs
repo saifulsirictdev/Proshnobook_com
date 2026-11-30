@@ -51,11 +51,20 @@ function audit(env = process.env, run = spawnSync) {
   try {
     const u = new URL(env.DATABASE_URL);
     if (!['postgres:', 'postgresql:'].includes(u.protocol)) return { ok: false, code: 'DATABASE_URL_INVALID' };
-    // PGDATABASE supports a connection URI. Keep credentials OUT of arguments/logs.
-    // libpq does not recognize Prisma-only connection options.
-    for (const name of ['schema','pgbouncer','connection_limit','pool_timeout','connect_timeout']) u.searchParams.delete(name);
+    // libpq expands a URI supplied via explicit dbname, not reliably one
+    // inherited only as PGDATABASE. Parse to separate environment fields so
+    // psql cannot accidentally fall back to the runner's local Unix socket.
+    // Credentials remain OUT of argv/logs. Prisma-only URI options never reach libpq.
+    const pg = {
+      PGHOST: u.hostname, PGPORT: u.port || '5432',
+      PGDATABASE: decodeURIComponent(u.pathname.slice(1)),
+      PGUSER: decodeURIComponent(u.username), PGPASSWORD: decodeURIComponent(u.password),
+      PGSSLMODE: ['verify-ca','verify-full'].includes(u.searchParams.get('sslmode')) ? u.searchParams.get('sslmode') : 'require',
+      ...(['require','prefer','disable'].includes(u.searchParams.get('channel_binding')) ? {PGCHANNELBINDING:u.searchParams.get('channel_binding')} : {}),
+    };
+    if (!pg.PGHOST || !pg.PGDATABASE || !pg.PGUSER || !pg.PGPASSWORD) return { ok: false, code: 'DATABASE_URL_INCOMPLETE' };
     const result = run('psql', ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', SQL], {
-      env: { ...env, PGDATABASE: u.toString(), PGCONNECT_TIMEOUT: '10',
+      env: { ...env, ...pg, PGCONNECT_TIMEOUT: '10',
         PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=15000 -c lock_timeout=2000',
         PGAPPNAME: 'proshnobook-readonly-size-audit' },
       encoding: 'utf8', timeout: 30000, maxBuffer: 128 * 1024,

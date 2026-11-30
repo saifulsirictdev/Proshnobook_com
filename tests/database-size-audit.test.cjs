@@ -12,7 +12,10 @@ test('credentials stay out of subprocess arguments and returned report',()=>{
   const result=audit({DATABASE_URL:'postgresql://user:private-password@example.invalid/db?schema=public&connection_limit=1'},(cmd,args,opts)=>{
     called++;assert.equal(cmd,'psql');assert.ok(!args.join(' ').includes('private-password'));
     assert.match(opts.env.PGOPTIONS,/default_transaction_read_only=on/);
-    assert.equal(opts.timeout,30000);assert.ok(!opts.env.PGDATABASE.includes('schema='));
+    assert.equal(opts.timeout,30000);
+    assert.equal(opts.env.PGDATABASE,'db');assert.equal(opts.env.PGHOST,'example.invalid');
+    assert.equal(opts.env.PGUSER,'user');assert.equal(opts.env.PGPASSWORD,'private-password');
+    assert.equal(opts.env.PGSSLMODE,'require');assert.ok(!opts.env.PGDATABASE.includes('://'));
     return {status:0,stdout:JSON.stringify({databaseBytes:123,tables:[]})};
   });
   assert.equal(called,1);assert.equal(result.ok,true);assert.equal(result.metrics.databaseBytes,123);
@@ -53,4 +56,13 @@ test('connection diagnostics expose fixed codes only, not stderr/user/host/passw
   assert.deepEqual(result,{ok:false,code});assert.doesNotMatch(JSON.stringify(result),/private-|example\.invalid/);
  }
  assert.equal(audit({DATABASE_URL:'postgres://u:p@example.invalid/db'},()=>({status:null,error:{code:'ETIMEDOUT'}})).code,'CONNECTION_OR_QUERY_TIMEOUT');
+});
+test('libpq receives decoded independent connection fields, not URI-only PGDATABASE or shell quoting',()=>{
+ const result=audit({DATABASE_URL:'postgresql://read%40user:p%40ss%3Aword@ep-fixture.neon.tech:5433/app%2Ddb?sslmode=verify-full&channel_binding=require&schema=public'},(cmd,args,{env})=>{
+  assert.equal(env.PGHOST,'ep-fixture.neon.tech');assert.equal(env.PGPORT,'5433');assert.equal(env.PGDATABASE,'app-db');
+  assert.equal(env.PGUSER,'read@user');assert.equal(env.PGPASSWORD,'p@ss:word');assert.equal(env.PGSSLMODE,'verify-full');assert.equal(env.PGCHANNELBINDING,'require');
+  assert.doesNotMatch(args.join(' '),/p@ss|neon\.tech|postgresql:\/\//);
+  return {status:0,stdout:'{"databaseBytes":1}'};
+ });assert.equal(result.ok,true);
+ assert.deepEqual(audit({DATABASE_URL:'postgresql://example.invalid/'},()=>{throw Error('must not connect');}),{ok:false,code:'DATABASE_URL_INCOMPLETE'});
 });
