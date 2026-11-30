@@ -9,6 +9,7 @@ function load(file,source,target,env){
  vm.runInNewContext(code,{exports,Date,Map,Number,globalThis:{},process:{env},require:name=>{
   if(name==='server-only')return {};if(name==='@/lib/db')return {db:source};
   if(name==='@prisma/client')return {Prisma,PrismaClient:function(){return target;}};
+  if(name==='./verified-question-cache.cjs')return require('../lib/verified-question-cache.cjs');
   if(name==='./question-read-model-core.cjs')return require('../lib/question-read-model-core.cjs');
   if(name==='./neon-database-url.cjs')return {neonTargetURL,neonReadMode};throw Error('UNEXPECTED_RUNTIME_IMPORT');
  }});return exports;
@@ -52,24 +53,30 @@ async function main(){
   });
   if(!scopes.length)throw Error('LIVE_APPROVED_SCOPE_REQUIRED');
   const preview={...env,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'arena/25610643-proshnobook-com',NEON_QUESTION_READ_MODE:'read',NEON_CONTENT_READ_MODE:'read'};
-  let fallbacks=0;const observed={...source,$transaction:source.$transaction.bind(source),question:{findMany:async args=>{fallbacks++;return source.question.findMany(args);}}};
-  const reader=load('lib/question-read-model.ts',observed,question,preview).loadApprovedModelRows;
+  let fallbacks=0,sourceHeaderReads=0,targetReads=0;const observed={...source,$queryRaw:(...args)=>{sourceHeaderReads++;return source.$queryRaw(...args);},$transaction:source.$transaction.bind(source),question:{findMany:async args=>{fallbacks++;return source.question.findMany(args);}}};
+  const observedTarget={...question,$transaction:(...args)=>{targetReads++;return question.$transaction(...args);}};
+  const reader=load('lib/question-read-model.ts',observed,observedTarget,preview).loadApprovedModelRows;
   const samples=[];
   for(const scope of scopes){
    const started=Date.now();const rows=await reader({categories:[scope.category],subject:scope.subject,topics:[scope.topic]});const adapterMs=Date.now()-started;
-   const directStarted=Date.now();const canonical=await source.$transaction(async tx=>{
-    await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
-    return tx.question.findMany({where:{category:scope.category,subject:scope.subject,topic:scope.topic,approved:true},select:{id:true,text:true,topic:true,options:true,correct:true,explanation:true},orderBy:{id:'asc'},take:10001});
-   });
+   const directStarted=Date.now();const canonical=await source.question.findMany({where:{category:scope.category,subject:scope.subject,topic:scope.topic,approved:true},select:{id:true,text:true,topic:true,options:true,correct:true,explanation:true},orderBy:{id:'asc'},take:10001});
+   const canonicalMs=Date.now()-directStarted;
+   const warmMs=[];
+   for(let repeat=0;repeat<3;repeat++){
+    const start=Date.now();const warm=await reader({categories:[scope.category],subject:scope.subject,topics:[scope.topic]});
+    warmMs.push(Date.now()-start);
+    if(!isDeepStrictEqual(JSON.parse(JSON.stringify(warm)),JSON.parse(JSON.stringify(canonical))))throw Error('LIVE_RUNTIME_MISMATCH');
+   }
    if(!isDeepStrictEqual(JSON.parse(JSON.stringify(rows)),JSON.parse(JSON.stringify(canonical))))throw Error('LIVE_RUNTIME_MISMATCH');
-   samples.push({count:rows.length,adapterMs,canonicalMs:Date.now()-directStarted});
+   samples.push({count:rows.length,coldAdapterMs:adapterMs,canonicalMs,warmMs,warmMedianMs:[...warmMs].sort((a,b)=>a-b)[1],canonicalPayloadBytes:Buffer.byteLength(JSON.stringify(canonical))});
   }
   if(fallbacks)throw Error('LIVE_READER_FELL_BACK');
+  if(targetReads!==scopes.length||sourceHeaderReads!==scopes.length*4)throw Error('CACHE_REVALIDATION_COUNTS_FAILED');
   const publicReader=load('lib/public-content-read-model.ts',source,content,preview);
   const publicPosts=await publicReader.loadPublicPosts({take:30});
   const publicPage=await publicReader.loadPublicPage('neon-readonly-missing-page');
   if(publicPosts.some(p=>p.published!==true)||publicPage!==null)throw Error('PUBLIC_CONTENT_RUNTIME_FAILED');
-  return {ok:true,code:'NEON_LIVE_RUNTIME_VALIDATED',questionSamples:samples,canonicalFallbacks:0,publicPostCount:publicPosts.length,missingPageReturnsNull:true,contentRoundtrip:await roundtrip(content),questionCapacity:await stats(question),contentCapacity:await stats(content),sourceReadOnly:true,productionRoutingChanged:false};
+  return {ok:true,code:'NEON_LIVE_RUNTIME_VALIDATED',questionSamples:samples,canonicalFallbacks:0,sourceHeaderReads,targetReads,latencyGatePassed:samples.every(s=>s.warmMedianMs<=s.canonicalMs*1.25),productionReleaseApproved:false,publicPostCount:publicPosts.length,missingPageReturnsNull:true,contentRoundtrip:await roundtrip(content),questionCapacity:await stats(question),contentCapacity:await stats(content),sourceReadOnly:true,productionRoutingChanged:false};
  }finally{await Promise.all([source.$disconnect(),question.$disconnect(),content.$disconnect()]);}
 }
 module.exports={load,roundtrip,stats};

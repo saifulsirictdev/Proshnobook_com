@@ -15,6 +15,7 @@ async function captureSource(source,onStage=()=>{}){
   const rows=await tx.$queryRawUnsafe(`SELECT q."id",${REVISION_SQL} AS revision,${PAYLOAD_SQL} AS payload FROM public."Question" q WHERE q."approved" = true ORDER BY q."id" LIMIT 100001`);
   onStage('source_manifest');
   if(rows.length>100000)throw Error('SOURCE_SNAPSHOT_BOUND_EXCEEDED');
+  if(Buffer.byteLength(JSON.stringify(rows))>96*1024*1024)throw Error('SOURCE_BYTE_BOUND_EXCEEDED');
   return {capturedAt:clock.capturedAt,rows,manifestHash:manifest(rows)};
  },{isolationLevel:'RepeatableRead',maxWait:10000,timeout:90000});
 }
@@ -25,8 +26,19 @@ async function publishSnapshot(target,snapshot,id=randomUUID(),onStage=()=>{}){
   onStage("advisory_lock");
   await tx.$queryRawUnsafe("SELECT 1::int AS locked FROM pg_advisory_xact_lock(706214380)");
   onStage("existing_head");
-  const heads=await tx.$queryRawUnsafe('SELECT s."sourceCapturedAt" FROM public."QuestionReadHead" h JOIN public."QuestionReadSnapshot" s ON s.id=h."snapshotId" WHERE h.key=\'approved-v1\'');
+  const heads=await tx.$queryRawUnsafe('SELECT s.id,s."sourceCapturedAt",s."manifestHash",s."rowCount" FROM public."QuestionReadHead" h JOIN public."QuestionReadSnapshot" s ON s.id=h."snapshotId" WHERE h.key=\'approved-v1\'');
   if(heads[0]&&new Date(heads[0].sourceCapturedAt)>new Date(snapshot.capturedAt))throw Error('OLDER_SNAPSHOT_REJECTED');
+  const previous=heads[0];
+  if(previous&&previous.manifestHash===snapshot.manifestHash&&previous.rowCount===snapshot.rows.length){
+   onStage('verify_unchanged_snapshot');
+   const supplied=await tx.$queryRawUnsafe("SELECT r.id,r.revision,encode(sha256(convert_to(r.payload::text,'UTF8')),'hex') AS \"computedRevision\" FROM jsonb_to_recordset($1::jsonb) AS r(id text,revision text,payload jsonb)",JSON.stringify(snapshot.rows));
+   if(supplied.some(r=>r.revision!==r.computedRevision))throw Error('TARGET_CHECKSUM_MISMATCH');
+   const existing=await tx.$queryRawUnsafe(`SELECT i.id,i.revision,${ITEM_HASH_SQL} AS "computedRevision" FROM public."QuestionReadItem" i WHERE i."snapshotId"=$1`,previous.id);
+   if(existing.length===snapshot.rows.length&&existing.every(r=>r.revision===r.computedRevision)&&manifest(existing)===snapshot.manifestHash){
+    await tx.$executeRawUnsafe('UPDATE public."QuestionReadSnapshot" SET "sourceCapturedAt"=$1,"publishedAt"=CURRENT_TIMESTAMP WHERE id=$2',new Date(snapshot.capturedAt),previous.id);
+    return {snapshotId:previous.id,rowCount:existing.length,manifestHash:snapshot.manifestHash,reusedVerifiedSnapshot:true};
+   }
+  }
   onStage('insert_snapshot');
   await tx.$executeRawUnsafe('INSERT INTO public."QuestionReadSnapshot" (id,"sourceCapturedAt","rowCount","manifestHash") VALUES ($1,$2,$3,$4)',id,new Date(snapshot.capturedAt),snapshot.rows.length,snapshot.manifestHash);
   onStage("insert_items");

@@ -58,13 +58,26 @@ async function captureContent(source){return source.$transaction(async tx=>{
  }
  return {capturedAt:clock.capturedAt,tables,checks};
  },{isolationLevel:'RepeatableRead',maxWait:10000,timeout:90000});}
-async function publishContent(target,snapshot){return target.$transaction(async tx=>{
+async function publishContent(target,snapshot,{replace=false}={}){return target.$transaction(async tx=>{
  await tx.$executeRawUnsafe("SET LOCAL TIME ZONE 'UTC'");
  await tx.$executeRawUnsafe("SET LOCAL statement_timeout='30s'");
  await tx.$queryRawUnsafe('SELECT 1::int AS locked FROM pg_advisory_xact_lock(706214381)');
- for(const table of CONTENT_TABLES){
-  const [row]=await tx.$queryRawUnsafe(`SELECT count(*)::int AS n FROM public."${table}"`);
-  if(row.n!==0)throw Error('EMPTY_CONTENT_COPY_REQUIRED');
+ const states=await tx.$queryRawUnsafe('SELECT "capturedAt",manifest FROM public."ContentReadState" WHERE key=\'public-v1\'');
+ if(replace&&states.length){
+  if(new Date(states[0].capturedAt)>new Date(snapshot.capturedAt))throw Error('OLDER_CONTENT_SNAPSHOT_REJECTED');
+  // Never overwrite unexplained target edits/corruption. All app/admin writes
+  // remain canonical; require operator reconciliation if the copy was modified.
+  for(const table of TABLES){
+   const rows=await tx.$queryRawUnsafe(selectRows(table,false)),expected=states[0].manifest[table];
+   if(rows.length!==expected?.count||manifest(rows)!==expected.hash)throw Error('CONTENT_TARGET_MODIFIED_RECONCILE_REQUIRED');
+  }
+  for(const table of ['Post','Category','Page','Notice','Testimonial'])await tx.$executeRawUnsafe(`DELETE FROM public."${table}"`);
+  await tx.$executeRawUnsafe('DELETE FROM public."ContentReadState"');
+ }else{
+  for(const table of CONTENT_TABLES){
+   const [row]=await tx.$queryRawUnsafe(`SELECT count(*)::int AS n FROM public."${table}"`);
+   if(row.n!==0)throw Error('EMPTY_CONTENT_COPY_REQUIRED');
+  }
  }
  for(const table of TABLES){
   const rows=snapshot.tables[table];
@@ -104,9 +117,20 @@ async function verifyContent(source,target){
   return checks;
  },{maxWait:10000,timeout:60000});
 }
+async function retainQuestionSnapshots(target){return target.$transaction(async tx=>{
+ await tx.$queryRawUnsafe('SELECT 1::int AS locked FROM pg_advisory_xact_lock(706214380)');
+ const old=await tx.$queryRawUnsafe('SELECT id FROM public."QuestionReadSnapshot" WHERE id NOT IN (SELECT "snapshotId" FROM public."QuestionReadHead") ORDER BY "sourceCapturedAt" DESC,id DESC OFFSET 1');
+ // Keep the current head plus one most recent non-head rollback snapshot.
+ if(old.length){
+  const ids=JSON.stringify(old.map(r=>r.id));
+  await tx.$executeRawUnsafe('DELETE FROM public."QuestionReadItem" WHERE "snapshotId" IN (SELECT jsonb_array_elements_text($1::jsonb))',ids);
+  await tx.$executeRawUnsafe('DELETE FROM public."QuestionReadSnapshot" WHERE id IN (SELECT jsonb_array_elements_text($1::jsonb))',ids);
+ }
+ return {deletedOldTargetSnapshots:old.length,headPreserved:true,nonHeadSnapshotsRetainedAtMost:1};
+ },{maxWait:15000,timeout:60000});}
 async function main(){
  const env=process.env,action=env.NEON_ROLLOUT_ACTION;
- if(!operatorAllowed(env)||!['setup','copy','verify'].includes(action)||env.VERIFIED_BACKUP_DRIVE_FILE_ID!==BACKUP||env.NEON_ROLLOUT_APPROVED!=='1')throw Error('EXPLICIT_ROLLOUT_AND_BACKUP_GATE_REQUIRED');
+ if(!operatorAllowed(env)||!['setup','copy','refresh','verify'].includes(action)||env.VERIFIED_BACKUP_DRIVE_FILE_ID!==BACKUP||env.NEON_ROLLOUT_APPROVED!=='1')throw Error('EXPLICIT_ROLLOUT_AND_BACKUP_GATE_REQUIRED');
  const config=configuration(env);if(config.issues.length)throw Error('NEON_CONFIGURATION_REQUIRED');
  const {PrismaClient}=require('@prisma/client');
  const question=new PrismaClient({datasourceUrl:config.urls.question,log:[]}),content=new PrismaClient({datasourceUrl:config.urls.content,log:[]});
@@ -120,13 +144,13 @@ async function main(){
    sourceURL.hostname=require('./site-data-backup.cjs').databaseEnv(env.DATABASE_URL).PGHOST;
    sourceURL.searchParams.set('connection_limit','2');sourceURL.searchParams.set('connect_timeout','30');sourceURL.searchParams.set('pool_timeout','30');
    source=new PrismaClient({datasourceUrl:sourceURL.toString(),log:[]});
-   if(action==='copy'){
+   if(action==='copy'||action==='refresh'){
     // Capture everything before publishing either target. No cross-DB atomicity claimed.
     stage='source_question_capture';const questions=await captureSource(source,s=>{stage='source_question_'+s;});
     stage='source_content_capture';const editorial=await captureContent(source);
     stage='publish_questions';const questionReport=await publishSnapshot(question,questions,undefined,s=>{stage='publish_question_'+s;});
-    stage='publish_content';const contentReport=await publishContent(content,editorial);
-    result={questions:questionReport,content:contentReport};
+    stage='publish_content';const contentReport=await publishContent(content,editorial,{replace:action==='refresh'});
+    result={questions:questionReport,content:contentReport,...(action==='refresh'?{retention:await retainQuestionSnapshots(question)}:{})};
    }else{
     stage='verify_questions';const questions=await verifyQuestions(source,question);
     stage='verify_content';const editorial=await verifyContent(source,content);
@@ -137,11 +161,11 @@ async function main(){
   return {ok:true,code:'NEON_ROLLOUT_'+action.toUpperCase()+'_OK',result,sourceReadOnly:true,productionRoutingChanged:false};
  }finally{await Promise.all([question.$disconnect(),content.$disconnect(),source?.$disconnect()]);}
 }
-module.exports={prepare,inventory,checkInventory,captureContent,publishContent,verifyQuestions,verifyContent,selectRows,TABLES};
+module.exports={prepare,inventory,checkInventory,captureContent,publishContent,verifyQuestions,verifyContent,selectRows,TABLES,retainQuestionSnapshots};
 if(require.main===module)main().then(report=>{
  console.log(JSON.stringify(report));console.log('::notice title=Neon rollout::'+JSON.stringify(report));
 }).catch(error=>{
- const allowed=['SOURCE_SNAPSHOT_BOUND_EXCEEDED','INVALID_SNAPSHOT_MANIFEST','EMPTY_CONTENT_TARGET_REQUIRED','TARGET_SCHEMA_OR_SECURITY_MISMATCH','EMPTY_CONTENT_COPY_REQUIRED','CONTENT_CHECKSUM_MISMATCH','CONTENT_TARGET_CHECKSUM_MISMATCH','QUESTION_TARGET_CHECKSUM_MISMATCH','SOURCE_CHANGED_RESYNC_REQUIRED','EXPLICIT_ROLLOUT_AND_BACKUP_GATE_REQUIRED','NEON_CONFIGURATION_REQUIRED'];
+ const allowed=['SOURCE_BYTE_BOUND_EXCEEDED','CONTENT_TARGET_MODIFIED_RECONCILE_REQUIRED','OLDER_CONTENT_SNAPSHOT_REJECTED','SOURCE_SNAPSHOT_BOUND_EXCEEDED','INVALID_SNAPSHOT_MANIFEST','EMPTY_CONTENT_TARGET_REQUIRED','TARGET_SCHEMA_OR_SECURITY_MISMATCH','EMPTY_CONTENT_COPY_REQUIRED','CONTENT_CHECKSUM_MISMATCH','CONTENT_TARGET_CHECKSUM_MISMATCH','QUESTION_TARGET_CHECKSUM_MISMATCH','SOURCE_CHANGED_RESYNC_REQUIRED','EXPLICIT_ROLLOUT_AND_BACKUP_GATE_REQUIRED','NEON_CONFIGURATION_REQUIRED'];
  const report={ok:false,code:allowed.includes(error?.message)?error.message:'NEON_ROLLOUT_FAILED_NO_RAW_ERRORS',stage,...(/^P\d{4}$/.test(error?.code||error?.errorCode)?{driverCode:error.code||error.errorCode}:{}),...(['PrismaClientInitializationError','PrismaClientKnownRequestError','PrismaClientUnknownRequestError','PrismaClientRustPanicError'].includes(error?.name)?{errorType:error.name}:{}),...(/^[0-9A-Z]{5}$/.test(error?.meta?.code)?{sqlState:error.meta.code}:{})};
  console.log('::error title=Neon rollout::'+JSON.stringify(report));process.exitCode=1;
 });

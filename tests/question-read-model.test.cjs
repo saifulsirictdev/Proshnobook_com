@@ -43,6 +43,7 @@ function reader(source,target,env=preview){
   if(name==='server-only')return {};
   if(name==='@/lib/db')return {db:source};
   if(name==='@prisma/client')return {Prisma,PrismaClient:function(){return target;}};
+  if(name==='./verified-question-cache.cjs')return require('../lib/verified-question-cache.cjs');
   if(name==='./neon-database-url.cjs')return require('../lib/neon-database-url.cjs');
   if(name==='./question-read-model-core.cjs')return core;
   throw Error('Unexpected import '+name);
@@ -149,3 +150,17 @@ test('Actions inspect is exact-repository/branch and readonly-only; inspect alwa
  assert.match(workflow,/if: \$\{\{ inputs.question_read_model_sync == true && inputs.question_read_model_inspect != true \}\}/);
  assert.match(workflow,/QUESTION_TARGET_SETUP: inspect-read-model-v1/);
 });
+test('Neon cache revalidates canonical on every hit, isolates mutable objects, and never caches source approval',()=>databases(async({sourceDB,source,target})=>{
+ await setup(target);await publishSnapshot(target,await captureSource(source));
+ const env={...preview,NEON_QUESTION_DATABASE_URL:'postgres://u:p@ep-target.neon.tech/db',NEON_QUESTION_READ_MODE:'read'};
+ const load=reader(source,target,env);
+ const first=await load(scope);const targetReads=target.queries.length;
+ first[0].text='caller mutation';first[0].options.parts[0].text='caller nested mutation';
+ const second=await load(scope);assert.equal(target.queries.length,targetReads);assert.notEqual(second[0].text,'caller mutation');assert.notEqual(second[0].options.parts[0].text,'caller nested mutation');
+ assert.equal(source.canonicalCalls,0);
+ await sourceDB.query('UPDATE public."Question" SET text=$1 WHERE id=$2',['নতুন লেখা','stable-original-id']);
+ assert.equal((await load(scope))[0].text,'নতুন লেখা');assert.equal(source.canonicalCalls,1);
+ await sourceDB.exec('UPDATE public."Question" SET approved=false');assert.equal((await load(scope)).length,0);
+ const broken={...source,$queryRaw:async()=>{throw Error('source unavailable');},question:{findMany:async()=>{throw Error('canonical unavailable');}}};
+ await assert.rejects(reader(broken,target,env)(scope),/canonical unavailable/);
+}));
