@@ -27,7 +27,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/question-paper-guide",
     "/question-builder",
     "/ready-papers",
-    "/marketplace",
     "/about-us",
     "/contact-us",
     "/academic",

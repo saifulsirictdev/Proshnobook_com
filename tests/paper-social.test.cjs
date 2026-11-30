@@ -76,7 +76,7 @@ function setup() {
   };
   store.set(
     "market:submission:v1:" + paperId,
-    JSON.stringify({ id: paperId, status: "APPROVED" }),
+    JSON.stringify({ id: paperId, ownerId: "a", status: "APPROVED" }),
   );
   const core = load("lib/paper-social.ts", {
     "@/lib/db": { db },

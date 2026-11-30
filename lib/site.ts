@@ -1,3 +1,5 @@
+import "server-only";
+import { createPublicMetadataCache } from "./public-metadata-cache.cjs";
 import { cache } from "react";
 import { BRAND, displaySiteName, displayTagline } from "@/lib/brand";
 import { db } from "@/lib/db";
@@ -23,11 +25,13 @@ export const defaults = {
 const PREFIXES = ["social.", "contact.", "hero.", "footer.", "meta.", "site."];
 
 // অ্যাডমিন প্যানেলে সেভ করা মান জেতে। প্রথম সেভের আগে lib/social.ts ও এই ডিফল্ট ব্যবহার হয়।
+const publicSiteRows = createPublicMetadataCache();
 export const getSite = cache(async () => {
-  const rows = await db.setting
+  const rows: { key: string; value: string }[] = await publicSiteRows(() => db.setting
     .findMany({
       where: { OR: PREFIXES.map((p) => ({ key: { startsWith: p } })) },
-    })
+      select: { key: true, value: true },
+    }), { bypass: process.env.PUBLIC_METADATA_CACHE === "off" })
     .catch(() => []);
   const m = new Map(rows.map((r) => [r.key, r.value]));
   const s = (k: string, d: string) => (m.has(k) ? (m.get(k) as string) : d);

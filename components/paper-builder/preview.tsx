@@ -339,6 +339,7 @@ export default function PaperPreview({
           q={q}
           s={s}
           inline={inlineEdit}
+          onExchange={!readOnly && onQuestionAction ? () => onQuestionAction(q.id.split(":flow:")[0], "exchange") : undefined}
           questions={mode === "questions" && s.cfg.format !== "ans"}
           answers={
             mode === "answers" ||

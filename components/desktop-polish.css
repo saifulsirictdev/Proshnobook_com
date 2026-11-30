@@ -15,7 +15,6 @@
   }
   .qm-app .qm-header-brand { grid-column: 1; grid-row: 1; }
   .qm-app .qm-header-actions { grid-column: 2; grid-row: 1; gap: 12px; }
-  .qm-app .qm-header-package { display: none; } /* Package already appears in nav. */
   .qm-app .qm-header-nav {
     grid-column: 1 / -1;
     grid-row: 2;
@@ -69,4 +68,124 @@
   .dark .qm-app .qm-header-nav { border-color: #334155; }
   .dark .qm-app .qm-header-nav a[aria-current="page"] { background: #312e81; color: #ede9fe; }
   .dark .qm-app .pb-home .pb-home-intro { background: #111c33; border-color: #334155; }
+}
+
+/* Fluid desktop workspaces: use the browser's available width, not browser
+   fullscreen/forced zoom. Screen chrome only; A4 content keeps its real size. */
+@media screen and (min-width: 1024px) {
+  .qm-app .qm-site-header .qm-header-inner {
+    width: 100%;
+    max-width: none;
+    padding-inline: clamp(24px, 2.4vw, 48px);
+  }
+  .qm-app .qm-announcement {
+    padding-inline: clamp(24px, 2.4vw, 48px);
+  }
+  .qm-app .ph-home.rp-root,
+  .qm-app .rp-root.rp-studio,
+  .qm-app main:has(> .paper-builder-root) {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin-inline: 0;
+    padding: 28px clamp(24px, 2.4vw, 48px) 56px;
+  }
+  .qm-app .ph-home .ph-intro {
+    grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr);
+    gap: clamp(32px, 5vw, 96px);
+    padding: 8px 0 30px;
+  }
+  .qm-app .ph-home .ph-intro-copy > p { max-width: 660px; }
+  .qm-app .ph-home .ph-workflow {
+    background: var(--qm-surface, #fff);
+    border-color: var(--qm-line, #dce6ee);
+    box-shadow: 0 12px 36px #18324708;
+    padding: 24px 28px 14px;
+  }
+  .qm-app .ph-home .ph-create { gap: 24px; margin-bottom: 36px; }
+  .qm-app .ph-home .ph-create-card {
+    min-height: 144px;
+    border-radius: 22px;
+    padding: 28px;
+  }
+  .qm-app .ph-home .ph-create-copy strong { font-size: clamp(21px, 1.6vw, 27px); }
+  .qm-app .ph-home .ph-create-copy > span { font-size: 13px; }
+  .qm-app .ph-home .ph-section-heading { margin-bottom: 24px; }
+  /* Editors use their own sticky control rails. Do not place the two-row
+     marketing header on top of setup headings and tools while scrolling. */
+  body.qm-app:has(.paper-builder-root) .qm-site-header,
+  body.qm-app:has(.rp-studio) .qm-site-header { position: relative; top: auto; }
+  .qm-app .paper-builder-root > .grid,
+  .qm-app .rp-root.rp-studio > .rp-editor {
+    display: grid;
+    grid-template-columns: clamp(280px, 23vw, 344px) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(20px, 2vw, 32px);
+  }
+  .qm-app .paper-builder-root > .grid > aside,
+  .qm-app .rp-root.rp-studio > .rp-editor > .rp-controls {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    padding: 22px;
+    border: 1px solid var(--qm-line, #dce6ee);
+    border-radius: 20px;
+    background: var(--qm-surface, #fff);
+    box-shadow: 0 8px 28px #18324708;
+  }
+  .qm-app .paper-builder-root > .grid > .min-w-0 { min-width: 0; }
+  .qm-app .paper-builder-root .studio-toolbar {
+    border: 1px solid var(--qm-line, #dce6ee);
+    border-radius: 14px;
+    padding: 12px 16px;
+    gap: 10px;
+    background: var(--qm-surface, #fff);
+    box-shadow: 0 4px 16px #18324705;
+  }
+  .qm-app .paper-builder-root .paper-preview-scroll {
+    max-height: calc(100dvh - 100px);
+    overflow: auto;
+    /* The existing fit observer reserves 8px horizontally. */
+    padding: 24px 4px 20px;
+    border: 1px solid var(--qm-line, #dce6ee);
+    border-radius: 18px;
+    background: #e9eef5;
+    scrollbar-gutter: stable;
+  }
+  .qm-app .rp-root.rp-studio > .rp-hero {
+    padding: 24px 28px;
+    border-radius: 20px;
+    margin-bottom: 22px;
+  }
+  .qm-app .rp-root.rp-studio > .rp-hero h1 { font-size: clamp(26px, 2vw, 36px); }
+  .qm-app .rp-root.rp-studio > .rp-editor > .rp-canvas-panel {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    padding: 22px;
+    border: 1px solid var(--qm-line, #dce6ee);
+    border-radius: 20px;
+    background: #e9eef5;
+    box-shadow: inset 0 1px 0 #ffffff80;
+  }
+  .qm-app .rp-root.rp-studio .rp-canvas-panel > .rp-toolbar {
+    padding: 12px;
+    border: 1px solid var(--qm-line, #dce6ee);
+    border-radius: 12px;
+    background: var(--qm-surface, #fff);
+    margin: 0 0 12px;
+  }
+  .dark .qm-app .paper-builder-root .paper-preview-scroll,
+  .dark .qm-app .rp-root.rp-studio > .rp-editor > .rp-canvas-panel {
+    background: #0b1727;
+    box-shadow: inset 0 1px 0 #ffffff08;
+  }
 }

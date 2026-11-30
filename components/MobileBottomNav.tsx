@@ -35,7 +35,7 @@ export default function MobileBottomNav({
     },
     {
       label: "প্রোফাইল",
-      href: "/my-profile",
+      href: "/profile",
       icon: UserRound,
       active:
         pathname === "/dashboard" ||

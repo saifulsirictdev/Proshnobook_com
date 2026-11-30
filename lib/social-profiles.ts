@@ -35,7 +35,7 @@ export async function profileOwner(tid: string) {
     where: { id: row.value },
     select: { id: true, name: true, image: true, role: true },
   });
-  if (!user) throw Error("Missing account");
+  if (!user || user.role !== "ADMIN") throw Error("Public profiles are official-only");
   return user;
 }
 export async function publicProfile(tid: string, viewerId?: string) {

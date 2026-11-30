@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { db } from "@/lib/db";
+import { loadPublicPosts } from "@/lib/public-content-read-model";
 import { normalizeTag } from "@/lib/tags";
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ tag: stri
 export default async function TagPage({ params }: { params: Promise<{ tag: string }> }) {
   const tag = normalizeTag(dec((await params).tag));
   if (!tag) notFound();
-  const posts = await db.post.findMany({ where: { published: true, tags: { has: tag } }, orderBy: { createdAt: "desc" }, take: 60 }).catch(() => []);
+  const posts = await loadPublicPosts({ tag, take: 60 }).catch(() => []);
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
       <nav aria-label="Breadcrumb" className="mb-2 text-sm text-slate-500"><Link href="/" className="hover:text-royal">Home</Link> / <Link href="/blog" className="hover:text-royal">Blog</Link></nav>

@@ -1,13 +1,218 @@
 name: Encrypted database and source backup (manual)
 on:
   workflow_dispatch:
+    inputs:
+      read_only_audit:
+        description: "Only inspect aggregate database size/statistics; do NOT dump or back up data"
+        type: boolean
+        default: false
+      restore_smoke_test:
+        description: "Synthetic Docker restore test only; no live database or secrets"
+        type: boolean
+        default: false
+      question_read_model_sync:
+        description: "Copy approved stock to Prisma Postgres only; no website cutover"
+        type: boolean
+        default: false
+      question_read_model_inspect:
+        description: "Read-only Prisma target connection/catalog inspection; NO source capture or publish"
+        type: boolean
+        default: false
+      neon_targets_inspect:
+        description: "Read-only new Neon question/content targets; no copy, setup, backup or deploy"
+        type: boolean
+        default: false
+      neon_targets_rollout:
+        description: "Explicit new Neon target setup/copy/verify; canonical stays read-only"
+        type: boolean
+        default: false
+      neon_rollout_action:
+        description: "Operation for new Neon targets only"
+        type: choice
+        options: [setup, copy, refresh, verify, validate]
+        default: setup
+      verified_backup_drive_file_id:
+        description: "Required for read-model sync: independently verified Drive backup file ID"
+        type: string
+        default: ""
 permissions:
   contents: read
 concurrency:
   group: encrypted-site-data-backup
   cancel-in-progress: false
 jobs:
+  inspect-neon-targets:
+    if: ${{ (inputs.neon_targets_inspect == true || inputs.neon_targets_rollout == true) && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate separate Neon configuration without displaying secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
+          NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
+        run: |
+          node - <<'NODE'
+          const {configuration}=require('./scripts/neon-targets-inspect.cjs');
+          const {issues}=configuration(process.env);
+          console.log(JSON.stringify({ok:issues.length===0,issues}));
+          if(issues.length)process.exitCode=1;
+          NODE
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Generate existing Prisma client only (no migration)
+        run: npx prisma generate
+      - name: Verify both target connections in readonly transactions
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
+          NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
+        run: node scripts/neon-targets-inspect.cjs
+      - name: Explicit protected Neon target operation (no website cutover)
+        if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action != 'validate' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
+          NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
+          VERIFIED_BACKUP_DRIVE_FILE_ID: ${{ inputs.verified_backup_drive_file_id }}
+          NEON_ROLLOUT_APPROVED: "1"
+          NEON_ROLLOUT_ACTION: ${{ inputs.neon_rollout_action }}
+        run: node scripts/neon-rollout.cjs
+      - name: Validate actual read adapters against live Neon targets (synthetic target fixture rolled back)
+        if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action == 'validate' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEON_QUESTION_DATABASE_URL: ${{ secrets.NEON_QUESTION_DATABASE_URL }}
+          NEON_CONTENT_DATABASE_URL: ${{ secrets.NEON_CONTENT_DATABASE_URL }}
+          VERIFIED_BACKUP_DRIVE_FILE_ID: ${{ inputs.verified_backup_drive_file_id }}
+          NEON_ROLLOUT_APPROVED: "1"
+        run: node scripts/neon-runtime-validate.cjs
+      - name: Run focused regression tests and full application build (no live database credentials)
+        if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action == 'validate' }}
+        env:
+          DATABASE_URL: postgresql://build:build@127.0.0.1:9/build?connect_timeout=1
+          AUTH_SECRET: ci-build-fixture-not-a-production-secret-123456789
+          AUTH_TRUST_HOST: "true"
+        run: |
+          node --test tests/neon-rollout.test.cjs tests/neon-targets-inspect.test.cjs tests/question-read-model.test.cjs tests/public-content-read-model.test.cjs tests/verified-question-cache.test.cjs tests/public-metadata-cache.test.cjs tests/database-size-audit.test.cjs
+          npm run build
+          echo '::notice title=Application build::NPM_RUN_BUILD_PASSED_NO_LIVE_CREDENTIALS'
+          node scripts/neon-app-smoke.cjs
+  transaction-regression:
+    if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action == 'validate' && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      auth-rate-postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: auth_rate
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: auth_rate_test
+        ports:
+          - 5439:5432
+        options: >-
+          --health-cmd "pg_isready -U auth_rate -d auth_rate_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Actual authentication and financial regressions in disposable PostgreSQL only
+        env:
+          AUTH_RATE_TEST_DATABASE_URL: postgresql://auth_rate:disposable_ci_only@127.0.0.1:5439/auth_rate_test
+          WALLET_TEST_DATABASE_URL: postgresql://auth_rate:disposable_ci_only@127.0.0.1:5439/auth_rate_test
+        run: |
+          node scripts/auth-attempts-postgres-check.cjs
+          node scripts/wallet-postgres-check.cjs
+          node scripts/wallet-transfer-postgres-check.cjs
+          echo '::notice title=Transactional release regression::DISPOSABLE_POSTGRES_AUTH_WALLET_LEDGER_CONCURRENCY_PASSED_NO_LIVE_WRITES'
+  question-read-model-sync:
+    if: ${{ inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && (inputs.question_read_model_sync == true || inputs.question_read_model_inspect == true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check explicit backup receipt and separate database configuration
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          QUESTION_DATABASE_URL: ${{ secrets.QUESTION_DATABASE_URL }}
+          VERIFIED_BACKUP_DRIVE_FILE_ID: ${{ inputs.verified_backup_drive_file_id }}
+        run: node scripts/question-read-model-sync-preflight.cjs
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Generate canonical client (no schema migration)
+        run: npx prisma generate
+      - name: Inspect target connection and catalog only (no source connection)
+        if: ${{ inputs.question_read_model_inspect == true }}
+        env:
+          QUESTION_DATABASE_URL: ${{ secrets.QUESTION_DATABASE_URL }}
+          QUESTION_TARGET_SETUP: inspect-read-model-v1
+        run: node scripts/question-read-model-target-setup.cjs
+      - name: Publish checksum-verified target snapshot (Neon read-only)
+        if: ${{ inputs.question_read_model_sync == true && inputs.question_read_model_inspect != true }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          QUESTION_DATABASE_URL: ${{ secrets.QUESTION_DATABASE_URL }}
+          QUESTION_READ_MODEL_SYNC_APPROVED: "1"
+        run: node scripts/question-read-model-sync.cjs --apply
+  restore-smoke:
+    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore synthetic valid dump and reject invalid dump in isolated containers
+        run: node scripts/site-data-restore-smoke.cjs
+  audit:
+    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test != true && inputs.read_only_audit == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read aggregate database metadata only
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_AUDIT_OUTPUT: ${{ runner.temp }}/database-audit/report.json
+        run: node scripts/database-size-audit.cjs
+      - name: Retain aggregate metrics (no application records or credentials)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-size-audit-${{ github.run_id }}
+          path: ${{ runner.temp }}/database-audit/report.json
+          if-no-files-found: error
+          retention-days: 3
   backup:
+    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test != true && inputs.read_only_audit != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -22,7 +227,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BLOB_BACKUP_PASSPHRASE: ${{ secrets.BLOB_BACKUP_PASSPHRASE }}
         run: node scripts/site-data-backup-preflight.cjs
-      - name: Create read-only Neon dump and encrypted source snapshot
+      - name: Back up Neon read-only, verify encryption, and restore in isolated disposable database
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BLOB_BACKUP_PASSPHRASE: ${{ secrets.BLOB_BACKUP_PASSPHRASE }}

@@ -1,0 +1,52 @@
+/* Keep account access next to Packages, not hidden inside the mobile drawer. */
+.qm-site-header .qm-header-account {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 40px;
+}
+.qm-site-header .qm-header-actions > a svg {
+  flex-shrink: 0;
+}
+@media (max-width: 639px) {
+  .qm-site-header .qm-header-inner {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .qm-site-header .qm-header-brand {
+    gap: 4px;
+  }
+  .qm-site-header .qm-header-brand > button {
+    padding: 6px;
+  }
+  .qm-site-header .qm-header-brand > a {
+    gap: 5px;
+  }
+  .qm-site-header .qm-header-mark {
+    width: 28px;
+    height: 28px;
+  }
+  .qm-site-header .qm-header-wordmark > span:first-child {
+    font-size: 18px;
+  }
+  .qm-site-header .qm-header-wordmark > span:last-child {
+    display: none;
+  }
+  .qm-site-header .qm-header-actions {
+    gap: 5px;
+  }
+  .qm-site-header .qm-header-account,
+  .qm-site-header .qm-header-package {
+    gap: 4px;
+    padding: 6px;
+    font-size: 12px;
+    min-height: 40px;
+  }
+  .qm-site-header .qm-header-actions > button {
+    padding: 6px;
+  }
+}
+@media (max-width: 379px) {
+  .qm-site-header .qm-header-wordmark {
+    display: none;
+  }
+}

@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { landingMetadata } from "@/lib/seo";
 import { db } from "@/lib/db";
 import QbStart from "@/components/qb-start";
+import "@/components/qb-start.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = landingMetadata(
@@ -68,7 +69,6 @@ export default async function QuestionBuilderStart() {
           {[
             { href: "/question-paper-guide", label: "বিস্তারিত নির্দেশিকা", color: "border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100" },
             { href: "/ready-papers", label: "PDF থেকে প্রশ্ন তৈরি", color: "border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100" },
-            { href: "/marketplace", label: "ফ্রি ও পেইড প্রশ্নপত্র", color: "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100" },
           ].map(({ href, label, color }) => (
             <Link
               key={href}

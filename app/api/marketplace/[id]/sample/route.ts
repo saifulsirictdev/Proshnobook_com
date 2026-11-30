@@ -22,6 +22,9 @@ export async function GET(
     const row = await db.setting.findUnique({
       where: { key: MARKET_PREFIX + id },
     });
+    const ownerId = row ? JSON.parse(row.value).ownerId : null;
+    const owner = typeof ownerId === "string" ? await db.user.findUnique({where:{id:ownerId},select:{role:true}}) : null;
+    if (owner?.role !== "ADMIN") return new Response(null,{status:404,headers});
     const sample =
       row && row.value.length <= 1_200_000
         ? publicMarketSample(row.value, id)

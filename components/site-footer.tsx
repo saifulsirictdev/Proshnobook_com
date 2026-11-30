@@ -7,7 +7,7 @@ import {
   Home, Sparkles, ShieldCheck, HelpCircle, Library
 } from "lucide-react";
 
-import { db } from "@/lib/db";
+import { publicFooterPages } from "@/lib/public-shell-data";
 import { getSite } from "@/lib/site";
 
 type Item = [label: string, href: string, icon: any];
@@ -48,7 +48,7 @@ const groups: { title: string; items: Item[] }[] = [
 export default async function SiteFooter() {
   const [site, pages] = await Promise.all([
     getSite(),
-    db.page.findMany({ select: { slug: true, title: true }, orderBy: { title: "asc" } }).catch(() => [])
+    publicFooterPages()
   ]);
 
   const { contact, footerText } = site;

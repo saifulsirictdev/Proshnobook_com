@@ -30,7 +30,7 @@ test("starter displays shared question type options and forwards the selected ty
       useSearchParams: () => new URLSearchParams(),
     },
     "@/lib/academic-subject-groups": load("lib/academic-subject-groups.ts"),
-    "@/lib/auto-model": load("lib/auto-model.ts", {"./nctb-data":load("lib/nctb-data.ts"),"./subject-model-policy":load("lib/subject-model-policy.ts",{"./nctb-data":load("lib/nctb-data.ts")}),"./question-tables":load("lib/question-tables.ts", {"./ssc-biology-assets":load("lib/ssc-biology-assets.ts")})}),
+    "@/lib/auto-model": { isAcademicCategory: () => false, autoModelBlueprint: () => null, AUTO_MODEL_NOTICE: "" },
     "@/lib/auto-model-syllabus": {autoModelSetupSummary:()=>({available:false})},
     "@/lib/nctb-data": { NCTB_CLASSES: [] },
     "@/lib/question-type-options": types,
@@ -40,6 +40,10 @@ test("starter displays shared question type options and forwards the selected ty
     "@/lib/job-syllabuses.json": require("../lib/job-syllabuses.json"),
   }).default;
   const html = renderToStaticMarkup(React.createElement(Start, { pairs: [] }));
+  assert.match(html, /প্রশ্নপত্রের সেটআপ/);
+  assert.match(html, /qbs-category-grid/);
+  assert.equal((html.match(/aria-pressed="false"/g) || []).length, 4);
+  assert.match(html, /for="qbs-subject"/);
   assert.match(html, /প্রশ্নের ধরন/);
   assert.match(html, /name="questionType"/);
   for (const o of types.QUESTION_TYPE_OPTIONS)

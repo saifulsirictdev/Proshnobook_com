@@ -18,3 +18,7 @@ test('backup preflight reports fixed prerequisite codes, never credentials or ra
  assert.deepEqual(prerequisites({DATABASE_URL:'postgresql://u:p@ep-fixture.neon.tech/neondb',BLOB_BACKUP_PASSPHRASE:secret}),{ok:true,issues:[]});
  assert.ok(prerequisites({BLOB_BACKUP_PASSPHRASE:'short'}).issues.includes('BLOB_BACKUP_PASSPHRASE_TOO_SHORT'));
 });
+test('backup uses direct Neon endpoint when operator supplied the same endpoints pooled URL',()=>{
+ const raw='postgresql://u:p@ep-fixture-pooler.us-east-2.aws.neon.tech/app?sslmode=require';
+ const pg=databaseEnv(raw);assert.equal(pg.PGHOST,'ep-fixture.us-east-2.aws.neon.tech');assert.equal(pg.PGDATABASE,'app');assert.match(pg.PGOPTIONS,/default_transaction_read_only=on/);
+});

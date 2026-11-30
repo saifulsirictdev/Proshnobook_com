@@ -374,16 +374,13 @@ test("ADMIN submission publishes immediately with server validation and an audit
     );
   }
 });
-test("role removed before transaction cannot auto-publish", async () => {
+test("role removed before transaction cannot publish or queue a retired teacher submission", async () => {
   const x = setup();
   x.role("u", "ADMIN");
   x.beforeTransaction(() => x.role("u", "TEACHER"));
-  assert.equal((await x.actions.submitMarketPaper({}, x.form())).ok, true);
+  assert.equal((await x.actions.submitMarketPaper({}, x.form())).ok, false);
   const id = lib.marketSubmissionId("u", "qbpaper:u:a");
-  assert.equal(
-    JSON.parse(x.store.get(lib.MARKET_PREFIX + id)).status,
-    "PENDING",
-  );
+  assert.equal(x.store.has(lib.MARKET_PREFIX + id), false);
 });
 test("ADMIN can publish an existing own pending paper but teacher cannot self-approve", async () => {
   const x = setup();

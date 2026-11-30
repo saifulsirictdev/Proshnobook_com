@@ -104,112 +104,90 @@ function form(tid, follow = "yes") {
   f.set("follow", follow);
   return f;
 }
-test("profile public allowlist includes photo and real count but not email, owner ID or private wallet", async () => {
+test("teacher/student public profiles are denied; official allowlist never exposes private account data", async () => {
   const x = setup();
-  const p = await x.profiles.publicProfile(x.tid, "v");
-  assert.equal(p.name, "Teacher");
-  assert.equal(p.followers, 0);
-  assert.equal(p.verified, false);
-  assert.equal(p.image, "https://lh3.googleusercontent.com/pic");
-  assert.equal("email" in p, false);
-  assert.equal("id" in p, false);
-  assert.equal("wallet" in p, false);
-  const official = await x.profiles.publicProfile("proshnobook");
-  assert.equal(official.name, "প্রশ্নবুক.কম");
-  assert.equal(official.official, true);
-  assert.equal(official.verified, true);
+  await assert.rejects(
+    () => x.profiles.publicProfile(x.tid, "v"),
+    /official-only/,
+  );
+  x.users.u.role = "STUDENT";
+  await assert.rejects(() => x.profiles.profileOwner(x.tid), /official-only/);
+  const p = await x.profiles.publicProfile("proshnobook", "v");
+  assert.equal(p.official, true);
+  assert.equal(p.verified, true);
+  assert.equal(p.isSelf, false);
+  for (const key of ["email", "id", "wallet"]) assert.equal(key in p, false);
   assert.equal(x.profiles.publicAvatar("javascript:alert(1)"), null);
   assert.equal(x.profiles.publicAvatar("https://evil.example/track.png"), null);
 });
-test("follow is idempotent under retries, unfollow does not go negative, rejects self and anonymous", async () => {
+test("only official following remains idempotent; teacher target and admin self-follow rejected", async () => {
   const x = setup();
-  const results = await Promise.all(
-    Array.from({ length: 8 }, () => x.actions.followProfile({}, form(x.tid))),
-  );
-  assert.ok(results.every((r) => r.ok));
-  assert.equal((await x.profiles.publicProfile(x.tid, "v")).followers, 1);
-  assert.equal((await x.profiles.publicProfile(x.tid, "v")).following, true);
-  assert.equal(
-    (await x.actions.followProfile({}, form(x.tid, "no"))).followers,
-    0,
-  );
-  assert.equal(
-    (await x.actions.followProfile({}, form(x.tid, "no"))).followers,
-    0,
-  );
-  x.setSession("u");
   assert.equal((await x.actions.followProfile({}, form(x.tid))).ok, false);
-  x.setSession(null);
-  assert.equal((await x.actions.followProfile({}, form(x.tid))).ok, false);
-});
-test("official profile follows are independent and verification requires fresh ADMIN with audit", async () => {
-  const x = setup();
+  assert.ok(
+    (
+      await Promise.all(
+        Array.from({ length: 8 }, () =>
+          x.actions.followProfile({}, form("proshnobook")),
+        ),
+      )
+    ).every((r) => r.ok),
+  );
+  assert.equal(
+    (await x.profiles.publicProfile("proshnobook", "v")).followers,
+    1,
+  );
+  for (let i = 0; i < 2; i++)
+    assert.equal(
+      (await x.actions.followProfile({}, form("proshnobook", "no"))).followers,
+      0,
+    );
+  x.setSession("a");
   assert.equal(
     (await x.actions.followProfile({}, form("proshnobook"))).ok,
-    true,
+    false,
   );
-  assert.equal((await x.profiles.publicProfile(x.tid)).followers, 0);
-  const f = new FormData();
+  x.setSession(null);
+  assert.equal(
+    (await x.actions.followProfile({}, form("proshnobook"))).ok,
+    false,
+  );
+});
+test("retired teacher verification cannot recreate a public profile or write an audit", async () => {
+  const x = setup(),
+    f = new FormData();
   f.set("tid", x.tid);
   f.set("verified", "yes");
   f.set("note", "Identity documents checked");
   f.set("reviewed", "on");
-  x.setSession("u");
-  assert.equal((await x.actions.verifyTeacher({}, f)).ok, false);
   x.setSession("a");
-  assert.equal((await x.actions.verifyTeacher({}, f)).ok, true);
-  assert.equal((await x.profiles.publicProfile(x.tid)).verified, true);
-  assert.equal(
-    [...x.store.keys()].filter((k) => k.startsWith("social:verifyaudit:"))
-      .length,
-    1,
-  );
-  f.set("verified", "no");
-  assert.equal((await x.actions.verifyTeacher({}, f)).ok, true);
-  assert.equal((await x.profiles.publicProfile(x.tid)).verified, false);
-  x.users.a.role = "TEACHER";
-  f.set("verified", "yes");
   assert.equal((await x.actions.verifyTeacher({}, f)).ok, false);
+  assert.equal(
+    [...x.store.keys()].some((k) => k.startsWith("social:verifyaudit:")),
+    false,
+  );
 });
-test("homepage preserves old subject list and adds creation shortcuts before feed; profile photos are owner-authenticated", () => {
-  const home = fs.readFileSync("app/page.tsx", "utf8");
-  assert.ok(home.indexOf('className="sf-create"') < home.indexOf("<nav"));
-  assert.match(home, /href="\/question-builder"/);
-  assert.match(home, /href="\/ready-papers"/);
-  assert.match(home, /sections.map/);
-  const action = fs.readFileSync("app/actions/marketplace.ts", "utf8");
-  assert.match(action, /autoPublish \? \{ official: true \}/);
-  const profile = fs.readFileSync("app/actions/social-profiles.ts", "utf8");
-  assert.match(profile, /limitInputPixels/);
-  assert.match(profile, /social:photoquota/);
-  assert.doesNotMatch(profile, /form.get\("userId"\)/);
-});
-
-test("public photo is owner-only, normalized and persists independently from future OAuth image updates", async () => {
+test("teacher public photo/details denied before storage/quota writes; private name stays unchanged", async () => {
   const x = setup();
   x.setSession("u");
-  const bytes = await require("sharp")({
-    create: { width: 800, height: 600, channels: 3, background: "blue" },
+  const f = new FormData();
+  f.set("name", "Edited teacher");
+  f.set("designation", "Math teacher");
+  f.set("tid", "proshnobook");
+  const image = await require("sharp")({
+    create: { width: 100, height: 100, channels: 3, background: "red" },
   })
-    .jpeg()
+    .png()
     .toBuffer();
-  const form = new FormData();
-  form.set("photo", new Blob([bytes], { type: "image/jpeg" }), "photo.jpg");
-  assert.equal((await x.actions.savePublicPhoto({}, form)).ok, true);
-  assert.equal(x.uploads.length, 1);
-  const image = await require("sharp")(x.uploads[0]).metadata();
-  assert.equal(image.format, "webp");
-  assert.equal(image.width, 512);
-  assert.equal(image.height, 512);
-  assert.equal(image.exif, undefined);
-  const uploaded = (await x.profiles.publicProfile(x.tid)).image;
-  x.users.u.image = "https://lh3.googleusercontent.com/changed";
-  assert.equal((await x.profiles.publicProfile(x.tid)).image, uploaded);
-  x.setSession(null);
-  assert.equal((await x.actions.savePublicPhoto({}, form)).ok, false);
-  assert.equal(x.uploads.length, 1);
+  f.set("photo", new File([image], "photo.png", { type: "image/png" }));
+  assert.equal((await x.actions.savePublicDetails({}, f)).ok, false);
+  assert.equal((await x.actions.savePublicPhoto({}, f)).ok, false);
+  assert.equal(x.uploads.length, 0);
+  assert.equal(x.users.u.name, "Teacher");
+  assert.equal(
+    [...x.store.keys()].some((k) => k.startsWith("social:")),
+    false,
+  );
 });
-
 test("ADMIN personal identity resolves to one official profile with official branding and owner controls", async () => {
   const x = setup();
   x.users.u.role = "ADMIN";
@@ -224,57 +202,36 @@ test("ADMIN personal identity resolves to one official profile with official bra
     false,
   );
 });
-test("public names/designations are owner scoped; ADMIN edits official identity without changing financial account", async () => {
+test("ADMIN edits official name/cover without changing private financial identity", async () => {
   const x = setup();
-  const f = new FormData();
-  f.set("name", "Edited teacher");
-  f.set("designation", "Math teacher");
-  f.set("userId", "a");
-  f.set("tid", "proshnobook");
-  x.setSession("u");
-  assert.equal((await x.actions.savePublicDetails({}, f)).ok, true);
-  const p = await x.profiles.publicProfile(x.tid);
-  assert.equal(p.name, "Edited teacher");
-  assert.equal(p.designation, "Math teacher");
-  assert.equal(x.store.has("social:profile:v1:proshnobook"), false);
   x.setSession("a");
+  const f = new FormData();
   f.set("name", "Official name");
+  f.set("designation", "Official papers");
   assert.equal((await x.actions.savePublicDetails({}, f)).ok, true);
   assert.equal(
     (await x.profiles.publicProfile("proshnobook")).name,
     "Official name",
   );
   assert.equal(x.users.a.name, "Admin");
-  x.setSession(null);
-  assert.equal((await x.actions.savePublicDetails({}, f)).ok, false);
-  x.setSession("u");
-  f.set("name", "a");
-  assert.equal((await x.actions.savePublicDetails({}, f)).ok, false);
-});
-test("cover upload is normalized separately, cannot overwrite another identity, and official self-follow is rejected", async () => {
-  const x = setup();
-  x.setSession("u");
-  const sharp = require("sharp");
-  const image = await sharp({
+  const image = await require("sharp")({
     create: { width: 100, height: 100, channels: 3, background: "red" },
   })
     .png()
     .toBuffer();
-  const f = new FormData();
   f.set("kind", "cover");
-  f.set("tid", "proshnobook");
   f.set("photo", new File([image], "cover.png", { type: "image/png" }));
   assert.equal((await x.actions.savePublicPhoto({}, f)).ok, true);
-  assert.ok(x.store.get("social:cover:v1:u"));
-  assert.equal(x.store.has("social:cover:v1:proshnobook"), false);
-  const meta = await sharp(x.uploads[0]).metadata();
+  assert.ok(x.store.get("social:cover:v1:proshnobook"));
+  const meta = await require("sharp")(x.uploads[0]).metadata();
   assert.equal(meta.width, 1600);
   assert.equal(meta.height, 600);
-  x.setSession("a");
-  assert.equal(
-    (await x.actions.followProfile({}, form("proshnobook"))).ok,
-    false,
-  );
+  assert.equal(meta.format, "webp");
+  assert.equal(meta.exif, undefined);
+  x.users.a.role = "TEACHER";
+  assert.equal((await x.actions.savePublicDetails({}, f)).ok, false);
+  assert.equal((await x.actions.savePublicPhoto({}, f)).ok, false);
+  assert.equal(x.uploads.length, 1);
 });
 
 test("official feed includes legacy ADMIN publications without changing their financial owner", async () => {
@@ -295,7 +252,17 @@ test("official feed includes legacy ADMIN publications without changing their fi
             queried = true;
             assert.ok(JSON.stringify(where).includes("admin-owner"));
             assert.ok(JSON.stringify(where).includes("APPROVED"));
-            return [{ key: "market:" + id, value: JSON.stringify(record) }];
+            return [
+              { key: "market:" + id, value: JSON.stringify(record) },
+              {
+                key: "market:" + "b".repeat(64),
+                value: JSON.stringify({
+                  ...record,
+                  ownerId: "teacher",
+                  official: true,
+                }),
+              },
+            ];
           },
         },
       },

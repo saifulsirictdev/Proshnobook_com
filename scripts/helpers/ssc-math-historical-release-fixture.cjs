@@ -1,14 +1,30 @@
-// TEST ONLY: replay the historical publication's count-only MCQ gate for
-// transaction/idempotency checks. Never use this adapter for model generation
-// or production publication. The current assembler requires <=5 figure questions
-// and correctly rejects this historical geometry stock until it is expanded.
+// TEST ONLY: replay the historical count/section blueprint for publication
+// transaction tests. Current policy additionally requires <=5 MCQ figures and
+// figure-free geometry construction/theorem CQ; this old stock must still FAIL
+// release.prepare() with the REAL API. Never import this fixture into production.
 function historicalReleaseFixture(release, api = release.load()) {
+  const kind = q => {
+    const current = api.autoModelRowKind(q);
+    if (current) return current;
+    // Historical geometry CQ had figures and no construction/theorem classifier.
+    const o = q.options && typeof q.options === 'object' ? q.options : {};
+    const parts = o.subQuestions || o;
+    return api.mathDivision(q.topic)?.id === 'geometry' &&
+      ['k','kh','g'].every(k => typeof parts[k] === 'string' && parts[k].trim()) ? 'CQ' : null;
+  };
   const historicalGateApi = {
     ...api,
-    assembleAutoModel(rows, variant, random) {
-      if (variant !== 'MCQ') return api.assembleAutoModel(rows, variant, random);
-      const ids = [...new Set(rows.filter(q => api.autoModelRowKind(q) === 'MCQ').map(q => q.id))].slice(0, 30);
-      return ids.length === 30 ? { ok: true, ids, divisions: {} } : { ok: false, gaps: [] };
+    autoModelRowKind: kind,
+    assembleAutoModel(rows, variant) {
+      const ids = variant === 'MCQ'
+        ? rows.filter(q => kind(q) === 'MCQ').slice(0,30).map(q => q.id)
+        : [
+            ...rows.filter(q => kind(q) === 'SHORT').slice(0,15),
+            ...api.MATH_DIVISIONS.flatMap(d => rows.filter(q => kind(q) === 'CQ' && api.mathDivision(q.topic)?.id === d.id).slice(0,2)),
+          ].map(q => q.id);
+      const unique = [...new Set(ids)];
+      return unique.length === (variant === 'MCQ' ? 30 : 23)
+        ? {ok:true,ids:unique,divisions:{}} : {ok:false,gaps:[]};
     },
   };
   return release.prepare(historicalGateApi);

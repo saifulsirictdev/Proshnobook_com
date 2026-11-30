@@ -181,7 +181,18 @@ withDisposableWalletDatabase(async (db) => {
   const holds = await Promise.all(
     Array.from({ length: 8 }, () => withdrawals.requestWithdrawal({}, wf)),
   );
-  assert.ok(holds.every((r) => r.ok));
+  // New withdrawal requests are intentionally retired. Concurrency must NOT
+  // debit funds or create requests. Historical admin settlement is tested below.
+  assert.ok(holds.every((r) => !r.ok));
+  assert.equal((await wallet.ensureWallet("u")).balance,beforeHold);
+  assert.equal(await db.setting.count({where:{key:{startsWith:"wallet:withdrawal:v1:"}}}),0);
+  // Seed one historical hold ONLY in this helper's random disposable localhost DB.
+  const historicalKey="wallet:withdrawal:v1:u:11111111-1111-1111-1111-111111111111";
+  await wallet.walletTransaction(async tx=>{
+    await wallet.changeWalletFunds(tx,"u",{operationId:"fixture:historical-withdrawal",amount:10000,direction:"DEBIT",earningsOnly:true,description:"Disposable historical hold only"});
+    await tx.setting.create({data:{key:historicalKey,value:JSON.stringify({version:1,id:"11111111-1111-1111-1111-111111111111",userId:"u",amount:10000,number:"01712345678",status:"HELD",createdAt:new Date().toISOString()})}});
+    await tx.setting.create({data:{key:"wallet:withdrawal-active:v1:u",value:historicalKey}});
+  });
   assert.equal((await wallet.ensureWallet("u")).funds.earnings, 20000);
   const review = new FormData();
   review.set(
@@ -220,7 +231,7 @@ withDisposableWalletDatabase(async (db) => {
   assert.equal((await wallet.ensureWallet("u")).balance, beforeHold);
   assert.equal((await wallet.ensureWallet("u")).funds.earnings, 30000);
   console.log(
-    "PASS PostgreSQL withdrawal: 8 claims across two admins yield one exclusive owner; other admin review blocked; forced request failure rolls back hold, 8 concurrent requests hold once, rejection restores earnings once.",
+    "PASS PostgreSQL withdrawal: 8 claims across two admins yield one exclusive owner; other admin review blocked; 8 retired requests cannot debit/create records; seeded historical hold rejection restores earnings once.",
   );
   const purchases = load("app/actions/marketplace-purchase.ts"),
     commerce = load("lib/marketplace-purchase.ts"),
@@ -274,6 +285,14 @@ withDisposableWalletDatabase(async (db) => {
   purchaseForm.set("confirmed", "on");
   const buyerBefore = await wallet.ensureWallet("u"),
     sellerBefore = await wallet.ensureWallet("v");
+  // Teacher marketplace checkout is retired: assert no charge, then exercise
+  // supported admin-owned PLATFORM checkout, without re-enabling teacher sales.
+  assert.equal((await purchases.buyMarketPaper({},purchaseForm)).ok,false);
+  assert.deepEqual(await wallet.ensureWallet("u"),buyerBefore);
+  assert.deepEqual(await wallet.ensureWallet("v"),sellerBefore);
+  sale.ownerId="a";
+  await db.setting.update({where:{key:market.MARKET_PREFIX+paperId},data:{value:JSON.stringify(sale)}});
+  purchaseForm.set("terms",commerce.purchaseTerms(sale,"PLATFORM"));
   await db.$executeRawUnsafe(
     "CREATE OR REPLACE FUNCTION fail_market_platform() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.key LIKE 'market:platform:v1:%' THEN RAISE EXCEPTION 'forced platform receipt failure'; END IF; RETURN NEW; END; $$",
   );
@@ -302,7 +321,7 @@ withDisposableWalletDatabase(async (db) => {
   );
   assert.equal(
     (await wallet.ensureWallet("v")).funds.earnings,
-    sellerBefore.funds.earnings + 600,
+    sellerBefore.funds.earnings,
   );
   const copy = commerce.validatePurchase(
     (
@@ -313,7 +332,9 @@ withDisposableWalletDatabase(async (db) => {
     "u",
     paperId,
   );
-  assert.equal(copy.platformAmount, 401);
+  assert.equal(copy.platformAmount, 1001);
+  assert.equal(copy.sellerAmount, 0);
+  assert.equal(copy.revenueMode, "PLATFORM");
   const institutionForm = new FormData();
   institutionForm.set("paperId", paperId);
   institutionForm.set("institution", "Disposable school");
@@ -331,7 +352,7 @@ withDisposableWalletDatabase(async (db) => {
   assert.deepEqual(saved.snapshot, snapshot);
   assert.equal(saved.institution, "Disposable school");
   console.log(
-    "PASS PostgreSQL marketplace: platform receipt failure rolls back both wallets/copy, 8 retries purchase once, exact 600/401 paisa split, institution edit preserves snapshot.",
+    "PASS PostgreSQL marketplace: platform receipt failure rolls back both wallets/copy, 8 retries purchase once, retired teacher sale rejected, admin platform receives all 1001 paisa, institution edit preserves snapshot.",
   );
   const disputes = load("app/actions/marketplace-refund.ts"),
     refunds = load("lib/marketplace-refund.ts");
@@ -401,7 +422,7 @@ withDisposableWalletDatabase(async (db) => {
     );
   assert.equal(
     (await wallet.ensureWallet("v")).funds.earnings,
-    sellerPreRefund.funds.earnings - 600,
+    sellerPreRefund.funds.earnings,
   );
   const refunded = (
     await db.setting.findUnique({
@@ -475,6 +496,9 @@ withDisposableWalletDatabase(async (db) => {
     "PASS actual disposable PostgreSQL: advisory-lock bonus once, audited recharge, recipient-history failure rolls back both wallets/ledger, 8 concurrent retries credit once, received funds never become earnings.",
   );
 }).catch((error) => {
+  const location=String(error?.stack||'').match(/wallet-transfer-postgres-check\.cjs:(\d+):/);
+  const scalar=x=>typeof x==='number'||typeof x==='boolean'?x:undefined;
+  console.error('::error title=Disposable finance assertion::'+JSON.stringify({fixture:'localhost-only',line:location?Number(location[1]):null,kind:error?.name==='AssertionError'?'assertion':'runtime',actual:scalar(error?.actual),expected:scalar(error?.expected)}));
   console.error(
     `::error::Wallet transfer/finance rehearsal failed (${error?.name === "AssertionError" ? "assertion" : "runtime"}). No production resources or secret error details logged.`,
   );

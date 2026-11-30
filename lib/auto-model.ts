@@ -1,5 +1,6 @@
 import { subjectModelPolicy, subjectModelChapter, type SubjectModelPolicy } from "./subject-model-policy";
 import { questionBlocks } from "./question-tables";
+import { questionProvenance } from "./question-provenance";
 import { NCTB_CLASSES } from "./nctb-data";
 
 function scenarioSignature(item: AutoModelRow): string {
@@ -107,9 +108,9 @@ export function autoModelBlueprint(
         title: "SSC গণিত — সৃজনশীল ও সংক্ষিপ্ত মডেল",
         totalMarks: 70,
         minutes: "২ ঘণ্টা ৩০ মিনিট",
-        offered: "৮টি CQ থেকে ৫টি (৫০) + ১৫টি সংক্ষিপ্ত থেকে ১০টি (২০)",
+        offered: "আগে ১৫টি সংক্ষিপ্ত থেকে ১০টি (২০), তারপর ৮টি CQ থেকে ৫টি (৫০)। জ্যামিতিতে চিত্রবিহীন ১টি সম্পাদ্য ও ১টি উপপাদ্য।",
         instructions:
-          "সৃজনশীল: প্রতিটি বিভাগ থেকে ন্যূনতম ১টি করে মোট ৫টি প্রশ্নের উত্তর দাও। প্রতিটি প্রশ্নের মান ১০ (ক–খ–গ: ২–৪–৪)। সংক্ষিপ্ত: যেকোনো ১০টির উত্তর দাও; প্রতিটি ২ নম্বর।",
+          "সংক্ষিপ্ত: যেকোনো ১০টির উত্তর দাও; প্রতিটি ২ নম্বর। সৃজনশীল: প্রতিটি বিভাগ থেকে ন্যূনতম ১টি করে মোট ৫টি প্রশ্নের উত্তর দাও। প্রতিটি প্রশ্নের মান ১০ (ক–খ–গ: ২–৪–৪)।",
         variant: "CQ" as const,
       };
 }
@@ -154,6 +155,30 @@ function object(raw: unknown): Record<string, unknown> {
 export function autoModelHasDiagram(q: { text: string; stimulus?: string; options?: unknown }): boolean {
   const o = object(q.options);
   return [q.text, q.stimulus, o.stimulus].some(value => typeof value === "string" && value.includes("!["));
+}
+type MathQuestionSide = { text: string; topic: string; stimulus?: string; subQuestions?: unknown; options?: unknown };
+/** Question-side dependencies only. A learner being asked to draw a construction is
+ * allowed; an existing figure or a reference to a supplied/missing figure is not. */
+export function mathWrittenHasFigure(q: MathQuestionSide): boolean {
+  const o = object(q.options);
+  if (["image", "diagram", "imageUrl", "attachments"].some(k => o[k])) return true;
+  const sub = object(q.subQuestions ?? o.subQuestions ?? o);
+  return [q.text, q.stimulus, o.stimulus, ...Object.entries(sub).filter(([k]) => ["k","kh","g","gh","ক","খ","গ","ঘ"].includes(k)).map(([,v]) => v)]
+    .some(value => typeof value === "string" && /!\[|<\s*(?:img|svg|picture)\b|https?:\/\/\S+\.(?:png|jpe?g|webp|svg|gif)\b|চিত্রে|চিত্রের|(?:প্রদত্ত|নিচের|উপরের|নিম্নের)\s*চিত্র|চিত্র\s*(?:অনুযা[য়য়]ী|অনুসারে|দেখে)|(?:given|following|above|below)\s+(?:figure|diagram)|as shown/i.test(value));
+}
+/** Do not infer theorem/construction from solution text, filenames or chapter alone.
+ * A construction normally includes a proof of correctness; it fills only its own slot. */
+export function mathGeometryKind(q: MathQuestionSide): "construction" | "theorem" | null {
+  if (mathDivision(q.topic)?.id !== "geometry") return null;
+  const o = object(q.options), sub = object(q.subQuestions ?? o.subQuestions ?? o);
+  const text = [q.text, q.stimulus, o.stimulus, ...["k","kh","g","ক","খ","গ"].map(k => sub[k])].filter(v => typeof v === "string").join(" ");
+  if (/সম্পাদ্য|নির্মাণ\s*কর|নির্মাণের\s*(?:ধাপ|পদ্ধতি)|অঙ্কন\s*কর|আঁক(?:ো|ুন)|রুলার[–-]?কম্পাস|construct(?:ion)?\b/i.test(text)) return "construction";
+  if (/প্রমাণ\s*(?:কর|দাও|দেখাও)|প্রমাণসহ|prove\b|show that/i.test(text)) return "theorem";
+  return null;
+}
+export function mathQuestionPriority(q: AutoModelRow, recent: ReadonlySet<string>) {
+  // Only structured, validated provenance counts. "বোর্ড-ধাঁচের" is not board evidence.
+  return (questionProvenance(q).some(p => p.kind === "board") ? 0 : 2) + Number(recent.has(q.id));
 }
 export function autoModelRowKind(
   q: AutoModelRow,
@@ -221,7 +246,10 @@ export function autoModelRowKind(
   const parts = [sub.k ?? sub.ক, sub.kh ?? sub.খ, sub.g ?? sub.গ];
   const cq =
     o.stimulus || o.subQuestions || sub.k || sub.ক || q.text.includes("(ক)");
-  if (!cq) return policy && Object.keys(o).some(k=>k!=="_provenance"&&k!=="_authoring") ? null : "SHORT";
+  if (!cq) {
+    if (!policy && mathWrittenHasFigure(q)) return null;
+    return policy && Object.keys(o).some(k=>k!=="_provenance"&&k!=="_authoring") ? null : "SHORT";
+  }
   if (policy && (typeof o.stimulus!=="string" || !o.stimulus.trim())) return null;
   if (policy) parts.push(sub.gh ?? sub.ঘ);
   if (!parts.every((v) => typeof v === "string" && v.trim()) || (!policy && (sub.gh || sub.ঘ)))
@@ -232,6 +260,7 @@ export function autoModelRowKind(
     (policy ? ["k", "kh", "g", "gh"] : ["k", "kh", "g"]).some((k, i) => marks[k] !== (policy?.cqPartMarks ?? [2, 4, 4])[i])
   )
     return null;
+  if (!policy && mathDivision(q.topic)?.id === "geometry" && (mathWrittenHasFigure(q) || !mathGeometryKind(q))) return null;
   return "CQ";
 }
 const fingerprint = (text: string) =>
@@ -246,12 +275,16 @@ export function assembleAutoModel(
   rows: AutoModelRow[],
   variant: AutoModelVariant,
   random: () => number = Math.random,
+  recent: ReadonlySet<string> = new Set(),
 ) {
   const mixed = [...rows];
   for (let i = mixed.length - 1; i > 0; i--) {
     const j = Math.min(i, Math.max(0, Math.floor(random() * (i + 1))));
     [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
   }
+  const priority = new Map(mixed.map(q => [q, mathQuestionPriority(q, recent)]));
+  const comparePriority = (a: AutoModelRow, b: AutoModelRow) => priority.get(a)! - priority.get(b)!;
+  mixed.sort(comparePriority);
   const seenIds = new Set<string>(),
     seenStems = new Set<string>();
   const eligible = mixed.filter((q) => {
@@ -280,6 +313,7 @@ export function assembleAutoModel(
     const ordered: AutoModelRow[] = [];
     while ([...buckets.values()].some((b) => b.length))
       for (const b of buckets.values()) if (b.length) ordered.push(b.shift()!);
+    ordered.sort(comparePriority);
     let diagrams = 0;
     const selected = ordered.filter(q => {
       if (!autoModelHasDiagram(q)) return true;
@@ -341,20 +375,14 @@ export function assembleAutoModel(
       remaining -= pools[i].filter(q => selectedIds.has(q.id) && autoModelHasDiagram(q)).length;
     }
   } else {
-    for (const d of MATH_DIVISIONS)
-      take(
-        eligible.filter(
-          (q) =>
-            autoModelRowKind(q) === "CQ" && mathDivision(q.topic)?.id === d.id,
-        ),
-        2,
-        d.title,
-      );
-    take(
-      eligible.filter((q) => autoModelRowKind(q) === "SHORT"),
-      15,
-      "সংক্ষিপ্ত উত্তর প্রশ্ন",
-    );
+    take(eligible.filter(q => autoModelRowKind(q) === "SHORT"), 15, "সংক্ষিপ্ত উত্তর প্রশ্ন");
+    for (const d of MATH_DIVISIONS) {
+      const pool = eligible.filter(q => autoModelRowKind(q) === "CQ" && mathDivision(q.topic)?.id === d.id);
+      if (d.id === "geometry") {
+        take(pool.filter(q => mathGeometryKind(q) === "construction"), 1, "জ্যামিতি: চিত্রবিহীন সম্পাদ্য");
+        take(pool.filter(q => mathGeometryKind(q) === "theorem"), 1, "জ্যামিতি: চিত্রবিহীন উপপাদ্য");
+      } else take(pool, 2, d.title);
+    }
   }
   return gaps.length
     ? { ok: false as const, gaps }
@@ -367,10 +395,11 @@ export function assembleAutoModel(
 export function assembleSubjectAutoModel(
   rows: AutoModelRow[], category: string, subject: string, variant: AutoModelVariant,
   random: () => number = Math.random,
+  recent: ReadonlySet<string> = new Set(),
 ) {
   if (!autoModelBlueprint(category, subject, variant)) return {ok:false as const,gaps:[{section:"বিষয়ভিত্তিক সিলেবাস/মানবণ্টন প্রস্তুত নয়",required:1,available:0}]};
   const policy = subjectModelPolicy(category, subject);
-  if (!policy) return assembleAutoModel(rows, variant, random);
+  if (!policy) return assembleAutoModel(rows, variant, random, recent);
   const mixed = [...rows];
   for (let i=mixed.length-1;i>0;i--) {
     const j=Math.min(i,Math.max(0,Math.floor(random()*(i+1))));

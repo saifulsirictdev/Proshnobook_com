@@ -1,0 +1,28 @@
+name: Refresh approved Neon read copies
+on:
+  schedule:
+    # Twice daily leaves headroom before the reader's hard 24-hour expiry.
+    - cron: '17 2,14 * * *'
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: dispatch-neon-read-refresh
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    if: github.repository == 'saifulsirictdev/Proshnobook_com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Dispatch existing exact-branch protected operator
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: saifulsirictdev/Proshnobook_com
+        run: |
+          gh workflow run site-data-backup.yml --ref arena/25610643-proshnobook-com \
+            -f neon_targets_rollout=true -f neon_rollout_action=refresh \
+            -f verified_backup_drive_file_id=18Xax7VqO3mxLJnhXex2hTY9L-kDoJFIi
+          echo 'Protected refresh dispatched; inspect the child workflow for completion.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Canonical stays read-only. No backup/auth/financial mutation jobs are requested.' >> "$GITHUB_STEP_SUMMARY"

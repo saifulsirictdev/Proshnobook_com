@@ -50,7 +50,11 @@ const row = (id, chapter = 1, kind = "CQ") => ({
         : {},
 });
 const written = () => [
-  ...[1, 6, 9, 17].flatMap((ch, i) => [row(`cq${i}a`, ch), row(`cq${i}b`, ch)]),
+  ...[1, 6, 9, 17].flatMap((ch, i) => ["a", "b"].map(part => {
+    const q = row(`cq${i}${part}`, ch);
+    if (ch === 6) q.options.subQuestions.g = part === "a" ? "নির্মাণ কর।" : "প্রমাণ কর।";
+    return q;
+  })),
   ...Array.from({ length: 15 }, (_, i) => row(`sq${i}`, (i % 17) + 1, "SHORT")),
 ];
 const paper = (q) => ({
@@ -142,7 +146,7 @@ test("four-part generic CQ, bad marks/options, missing answers, unknown dependen
   assert.equal(a.autoModelRowKind(mcq), null);
 });
 test("inline diagram stays in same selected record; repeated CQ stimuli do not duplicate", () => {
-  const q = row("diagram", 6);
+  const q = row("diagram", 9);
   q.options.stimulus += " ![চিত্র](https://example.com/diagram.svg)";
   assert.equal(a.autoModelRowKind(q), "CQ");
   const unsafe=row("unsafe");unsafe.options.stimulus+=" ![x](javascript:alert)";
@@ -168,22 +172,22 @@ test("new model settings survive validation and normal saved paper restoration",
   assert.equal(fresh.autoModel, undefined);
   assert.equal(b.defaults().autoModel, undefined);
 });
-test("written preview has 4 divisions + SHORT, CQ numbering 1–8, one global choice instruction", () => {
+test("written preview has SHORT first + 4 divisions, CQ numbering 1–8, one global choice instruction", () => {
   const items = written().map(paper),
     settings = p.autoModelSettings("SSC", "গণিত", "CQ"),
     sections = p.autoModelSections(items, settings);
   assert.equal(sections.length, 5);
   assert.deepEqual(
     sections.map((s) => s.questions.length),
-    [2, 2, 2, 2, 15],
+    [15, 2, 2, 2, 2],
   );
   assert.deepEqual(
     sections.map((s) => s.startNumber),
-    [0, 2, 4, 6, 0],
+    [0, 0, 2, 4, 6],
   );
-  assert.match(sections[0].instruction, /মোট ৫টি/);
-  assert.equal(sections[1].instruction, "");
-  assert.match(sections[4].instruction, /প্রতিটি প্রশ্নের মান ২/);
+  assert.match(sections[1].instruction, /মোট ৫টি/);
+  assert.equal(sections[2].instruction, "");
+  assert.match(sections[0].instruction, /প্রতিটি প্রশ্নের মান ২/);
   assert.deepEqual(p.autoModelIssues(items, settings), []);
   const changed = items.slice(1);
   assert.ok(p.autoModelIssues(changed, settings).length);
@@ -207,6 +211,8 @@ function action(user, rows, fail = false) {
   m.require = (id) =>
     id === "@/auth"
       ? { auth: async () => ({ user }) }
+      : id === "@/lib/question-read-model"
+        ? require("./helpers/canonical-question-reader.cjs")(m.require("@/lib/db").db)
       : id === "@/lib/db"
         ? {
             db: {
@@ -264,7 +270,7 @@ test("server action selects approved or own pending alias-matched stock and retu
   assert.equal(x.query().take, 10001);
   const missing = await action({ id: "t", role: "TEACHER" }, []).run(choice);
   assert.equal(missing.ok, false);
-  assert.equal(missing.gaps.length, 5);
+  assert.equal(missing.gaps.length, 6);
   assert.equal(
     (await action({ id: "t", role: "TEACHER" }, [], true).run(choice)).ok,
     false,
@@ -358,7 +364,7 @@ test('editor warns on six diagram questions; five questions with multiple figure
  assert.equal(a.autoModelHasDiagram({...rows[0],explanation:'![answer](https://example.com/a.svg)'}),false);
  assert.equal(a.autoModelHasDiagram({...rows[0],stimulus:'![figure](https://example.com/a.svg)'}),true);
  assert.equal(a.autoModelHasDiagram({...rows[0],options:{stimulus:'![figure](https://example.com/a.svg)'}}),true);
- assert.equal(a.assembleAutoModel(written().map(q=>q.options.stimulus?{...q,options:{...q.options,stimulus:diagram(q).text}}:diagram(q)),'CQ').ok,true);
+ assert.equal(a.assembleAutoModel(written().map(q=>q.options.stimulus?{...q,options:{...q.options,stimulus:diagram(q).text}}:diagram(q)),'CQ').ok,false);
 });
 
 test('MCQ chapter classification splits only 9/10 from 16, retaining all written divisions',()=>{

@@ -26,7 +26,7 @@ async function actor() {
     where: { id: session.user.id },
     select: { id: true, role: true },
   });
-  if (!user) throw new Error("অ্যাকাউন্ট পাওয়া যায়নি।");
+  if (user?.role !== "ADMIN") throw new Error("শিক্ষকদের মার্কেটপ্লেস প্রকাশনা বন্ধ রয়েছে।");
   return user;
 }
 export async function submitMarketPaper(
@@ -107,7 +107,7 @@ export async function submitMarketPaper(
         where: { id: user.id },
         select: { role: true },
       });
-      if (!fresh) throw new Error("missing account");
+      if (fresh?.role !== "ADMIN") throw new Error("Official publication only");
       const autoPublish = fresh.role === "ADMIN";
       const current = await tx.setting.findUnique({
         where: { key: sourceKey },
@@ -237,6 +237,10 @@ export async function reviewMarketPaper(
       if (!row) throw new Error("missing");
       const record: MarketSubmission = JSON.parse(row.value);
       assertReviewable(record, revision);
+      if (decision === "APPROVED") {
+        const owner = await tx.user.findUnique({where:{id:record.ownerId},select:{role:true}});
+        if (owner?.role !== "ADMIN") throw Error("Teacher marketplace is retired");
+      }
       if (decision === "APPROVED")
         assertRenderableMarketSnapshot(record.snapshot);
       if (record.ownerId === user.id && decision !== "APPROVED")

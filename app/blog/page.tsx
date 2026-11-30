@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
-import { db } from "@/lib/db";
+import { loadPublicPosts } from "@/lib/public-content-read-model";
 import { popularTags } from "@/lib/popular-tags";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default async function Blog() {
   const [posts, tags] = await Promise.all([
-    db.post.findMany({ where: { published: true }, orderBy: { createdAt: "desc" }, take: 60 }).catch(() => []),
+    loadPublicPosts({ take: 60 }).catch(() => []),
     popularTags(20),
   ]);
 

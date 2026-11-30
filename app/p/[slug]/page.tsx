@@ -1,11 +1,11 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { db } from "@/lib/db";
+import { loadPublicPage } from "@/lib/public-content-read-model";
 import PostBody from "@/components/post-body";
 export const dynamic = "force-dynamic";
 
-const get = cache((slug: string) => db.page.findUnique({ where: { slug } }));
+const get = cache((slug: string) => loadPublicPage(slug));
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const p = await get((await params).slug).catch(() => null);

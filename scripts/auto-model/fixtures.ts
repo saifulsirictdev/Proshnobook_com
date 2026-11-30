@@ -30,11 +30,11 @@ function row(
           }
         : kind === "CQ"
           ? {
-              stimulus: `লেআউট নমুনা ${i}: একটি রাশির মান $x=${i}$।${ch === 6 ? `\n![নমুনা চিত্র](${location.origin}/diagrams/trigonometry.png)` : ""}`,
+              stimulus: `লেআউট নমুনা ${i}: একটি রাশির মান $x=${i}$।${ch === 9 ? `\n![নমুনা চিত্র](${location.origin}/diagrams/trigonometry.png)` : ""}`,
               subQuestions: {
                 k: "$x$ এর মান লেখো।",
                 kh: "$x+2$ এর মান নির্ণয় করো।",
-                g: "$x^2$ ও $x+2$ তুলনা করো।",
+                g: ch === 6 ? (i % 2 ? "নির্মাণ কর এবং নির্মাণ সঠিক প্রমাণ কর।" : "সম্পর্কটি প্রমাণ কর।") : "$x^2$ ও $x+2$ তুলনা করো।",
               },
               marks: { k: 2, kh: 4, g: 4 },
             }

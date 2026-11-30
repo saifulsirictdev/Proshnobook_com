@@ -1,6 +1,6 @@
 import { NCTB_CLASSES } from "./nctb-data";
 import { autoModelSelectionSchema, type SyllabusSelection } from "./auto-model-syllabus-schema";
-import { autoModelBlueprint, autoModelRowKind, assembleSubjectAutoModel, mathDivision, type AutoModelRow } from "./auto-model";
+import { autoModelBlueprint, autoModelRowKind, assembleSubjectAutoModel, mathDivision, mathQuestionPriority, type AutoModelRow } from "./auto-model";
 import { subjectModelPolicy } from "./subject-model-policy";
 import { questionBlocks } from "./question-tables";
 export const syllabusFingerprint=(s:string)=>s.normalize("NFKC").replace(/[০-৯]/g,c=>String("০১২৩৪৫৬৭৮৯".indexOf(c))).replace(/\s+/g," ").trim().toLowerCase();
@@ -33,7 +33,7 @@ export function resolveSyllabusSelection(raw:unknown){
     if(required?.some(t=>!topics.includes(t)))throw Error("নির্ধারিত মানবণ্টনের বাধ্যতামূলক অধ্যায়গুলোও নির্বাচন করুন।");
     if(!policy&&["algebra","geometry","trigonometry","statistics"].some(d=>!topics.some(t=>mathDivision(t)?.id===d)))throw Error("গণিতের নির্ধারিত মানবণ্টনের সব বিভাগ থেকে অধ্যায় নির্বাচন করুন।");
   }
-  const sections=p?.sections??policy?.variants[request.variant].sections??(request.variant==="MCQ"?[{kind:"MCQ" as const,offered:30,answer:30,marksEach:1}]:[{kind:"CQ" as const,offered:8,answer:5,marksEach:10},{kind:"SHORT" as const,offered:15,answer:10,marksEach:2}]);
+  const sections=p?.sections??policy?.variants[request.variant].sections??(request.variant==="MCQ"?[{kind:"MCQ" as const,offered:30,answer:30,marksEach:1}]:[{kind:"SHORT" as const,offered:15,answer:10,marksEach:2},{kind:"CQ" as const,offered:8,answer:5,marksEach:10}]);
   return {request:{...request,topics},topics,registered,policy,sections,partMarks:p?.cqPartMarks??policy?.cqPartMarks??[2,4,4],totalMarks:p?.totalMarks??registered!.totalMarks,minutes:p?`${p.minutes} মিনিট`:registered!.minutes};
 }
 export type ResolvedSyllabus=ReturnType<typeof resolveSyllabusSelection>;
@@ -63,7 +63,10 @@ export function syllabusRowKind(q:AutoModelRow,p:ResolvedSyllabus):"MCQ"|"CQ"|"S
 }
 export function syllabusStock(rows:AutoModelRow[],p:ResolvedSyllabus){
   const ids=new Set<string>(),stems=new Set<string>();
-  return rows.filter(q=>{
+  const recent = new Set(p.request.avoidQuestionIds ?? []);
+  const priority = p.registered && !p.policy ? new Map(rows.map(q=>[q,mathQuestionPriority(q,recent)])) : null;
+  const ordered = priority ? [...rows].sort((a,b)=>priority.get(a)!-priority.get(b)!) : rows;
+  return ordered.filter(q=>{
     const kind=syllabusRowKind(q,p),key=syllabusFingerprint(String(rawOptions(q).stimulus||q.text));
     if(!kind||!p.sections.some(s=>s.kind===kind)||ids.has(q.id)||stems.has(key))return false;
     ids.add(q.id);stems.add(key);return true;
@@ -96,6 +99,9 @@ export type SyllabusModelPlan =
 export function planSyllabusModel(rows:AutoModelRow[],p:ResolvedSyllabus,random:()=>number=Math.random):SyllabusModelPlan{
   const stock=syllabusStock(rows,p);
   const recent=new Set(p.request.avoidQuestionIds??[]);
+  // SSC Math prioritises evidenced board stock, then rotates away from recent
+  // questions within each provenance tier without relaxing any safety/quota.
+  if (p.registered && !p.policy) return planSyllabusStock(stock,p,random,recent);
   if(recent.size){
     const fresh=stock.filter(q=>!recent.has(q.id));
     // Freshness is best effort, NEVER an excuse to generate extra AI questions.
@@ -108,11 +114,15 @@ function planSyllabusStock(stock:AutoModelRow[],p:ResolvedSyllabus,random:()=>nu
   for(let i=stock.length-1;i>0;i--){const j=Math.min(i,Math.max(0,Math.floor(random()*(i+1))));[stock[i],stock[j]]=[stock[j],stock[i]];}
   if(recent.size)stock.sort((a,b)=>Number(recent.has(a.id))-Number(recent.has(b.id)));
   if(!p.registered)return planCustomSyllabus(stock,p);
-  const complete=assembleSubjectAutoModel(stock,p.request.category,p.request.subject,p.request.variant,random);
+  const complete=assembleSubjectAutoModel(stock,p.request.category,p.request.subject,p.request.variant,random,recent);
   if(complete.ok)return {ok:true as const,ids:complete.ids,missing:[] as AutoModelRow[]};
   const virtual:AutoModelRow[]=[];
   for(const section of p.sections)for(const topic of p.topics)for(let i=0;i<section.offered;i++){
     const id=`__auto_slot:${virtual.length}`,sub=Object.fromEntries(["k","kh","g","gh"].slice(0,p.partMarks.length).map(k=>[k,`স্বয়ংসম্পূর্ণ ${k} উপপ্রশ্ন`]));
+    const geometryKind = !p.policy && p.registered && section.kind === "CQ" && mathDivision(topic)?.id === "geometry"
+      ? (i % 2 === 0 ? "construction" : "theorem") : null;
+    // Virtual slots describe the required task; they are never returned as questions.
+    if (geometryKind) sub.g = geometryKind === "construction" ? "চিত্রবিহীন স্বয়ংসম্পূর্ণ উপাত্ত থেকে নির্মাণ কর।" : "চিত্রবিহীন স্বয়ংসম্পূর্ণ উপাত্ত থেকে প্রমাণ কর।";
     virtual.push({id,topic,text:`অস্থায়ী পরিকল্পনা ${id}`,explanation:"পরিকল্পনামাত্র; প্রশ্ন নয়",correct:section.kind==="MCQ"?"A":"",options:section.kind==="MCQ"?{A:"এক",B:"দুই",C:"তিন",D:"চার"}:section.kind==="CQ"?{stimulus:`অস্থায়ী পরিকল্পনা ${id}`,subQuestions:sub,marks:Object.fromEntries(Object.keys(sub).map((k,j)=>[k,p.partMarks[j]]))}:{}});
   }
   let pool=[...stock,...virtual],result=assemble(pool,p);

@@ -23,6 +23,14 @@ const nextConfig = {
   },
   outputFileTracingIncludes: {
     "/api/qb/extract-pdf": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+    "/api/ready-papers/*/cover": [
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+      "./node_modules/pdfjs-dist/standard_fonts/**/*",
+      "./node_modules/pdfjs-dist/cmaps/**/*",
+      "./node_modules/@napi-rs/canvas/**/*",
+      "./node_modules/@napi-rs/canvas-linux-x64-gnu/**/*",
+      "./node_modules/@napi-rs/canvas-linux-arm64-gnu/**/*",
+    ],
     "/api/marketplace/*/sample": ["./public/fonts/HindSiliguri-Regular.ttf"],
   },
   experimental: {

@@ -23,14 +23,17 @@ export default function HeaderManager({
   settings: s,
   update,
   repository,
+  compact = false,
 }: {
   settings: PaperSettings;
+  compact?: boolean;
   update: (s: PaperSettings) => void;
   repository?: { list: typeof listPaperHeaders; save: typeof savePaperHeader };
 }) {
   const [templates, setTemplates] = useState<SavedHeader[]>([]),
     [loaded, setLoaded] = useState(false),
     [loadError, setLoadError] = useState("");
+  const [expanded, setExpanded] = useState(!compact);
   const [tab, setTab] = useState<"smart" | "dynamic">(s.header.mode);
   const [modal, setModal] = useState<"layout" | "editor" | null>(null),
     [draft, setDraft] = useState<PaperHeaderConfig>(newHeader),
@@ -172,15 +175,15 @@ export default function HeaderManager({
   return (
     <section
       data-noprint
-      className="mb-5 rounded-2xl border border-dashed border-slate-300 bg-white p-3 sm:p-4"
+      className={compact ? "qb-header-cards mb-3" : "mb-5 rounded-2xl border border-dashed border-slate-300 bg-white p-3 sm:p-4"}
     >
-      <h2 className="rounded-t-lg bg-[#eef1ee] py-2 text-center text-base font-bold text-slate-900">
+      {!compact && <h2 className="rounded-t-lg bg-[#eef1ee] py-2 text-center text-base font-bold text-slate-900">
         প্রশ্নের হেডার
-      </h2>
+      </h2>}
       <div
         role="tablist"
         aria-label="হেডারের ধরন"
-        className="mb-3 grid grid-cols-2 gap-1 rounded-b-lg bg-slate-100 p-1"
+        className={compact ? "grid grid-cols-2 items-stretch gap-2" : "mb-3 grid grid-cols-2 gap-1 rounded-b-lg bg-slate-100 p-1"}
       >
         {(["smart", "dynamic"] as const).map((mode) => (
           <button
@@ -199,14 +202,20 @@ export default function HeaderManager({
                         ? "dynamic"
                         : "smart";
                 setTab(next);
+                setExpanded(true);
                 document.getElementById(`header-tab-${next}`)?.focus();
               }
             }}
             id={`header-tab-${mode}`}
             aria-controls="header-template-panel"
             aria-selected={tab === mode}
-            onClick={() => setTab(mode)}
-            className={`rounded-md px-3 py-2 text-sm font-bold ${tab === mode ? "bg-[#3fbd59] text-white" : "text-slate-600"}`}
+            onClick={() => {
+              setExpanded(compact && tab === mode ? !expanded : true);
+              setTab(mode);
+            }}
+            className={compact
+              ? `flex min-h-[48px] min-w-0 items-center justify-center rounded-xl border px-2 py-2 text-center text-sm font-bold ${tab === mode ? "border-emerald-500 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-white text-slate-700"}`
+              : `rounded-md px-3 py-2 text-sm font-bold ${tab === mode ? "bg-[#3fbd59] text-white" : "text-slate-600"}`}
           >
             {mode === "smart" ? "Smart Header" : "Dynamic Header"}
           </button>
@@ -214,6 +223,8 @@ export default function HeaderManager({
       </div>
       <div
         role="tabpanel"
+        hidden={compact && !expanded}
+        className={compact ? "mt-2 rounded-xl border border-slate-200 bg-white p-3" : undefined}
         id="header-template-panel"
         aria-labelledby={`header-tab-${tab}`}
       >

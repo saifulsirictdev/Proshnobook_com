@@ -1,5 +1,6 @@
 import { loadEnglishPaper } from "@/app/actions/english-paper";
-import EnglishEditor from "@/components/english-editor";
+import EnglishLegacyBuilder from "@/components/english-legacy-builder";
+import { englishLegacyPaper } from "@/lib/english/legacy-builder";
 import { notFound } from "next/navigation";
 export const dynamic = "force-dynamic";
 export default async function EnglishEditPage({
@@ -11,5 +12,5 @@ export default async function EnglishEditPage({
   if (!key || key.length > 250) notFound();
   const draft = await loadEnglishPaper(key);
   if (!draft) notFound();
-  return <EnglishEditor draftKey={key} initial={draft} />;
+  return <EnglishLegacyBuilder draftKey={key} initial={draft} paper={englishLegacyPaper(draft)} />;
 }

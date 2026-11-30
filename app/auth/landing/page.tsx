@@ -23,6 +23,15 @@ export default async function LoginLanding({
   if (!id) redirect(`/login?${new URLSearchParams({ next: fallback })}`);
   const user = await accountChoiceState(id);
   if (!user) redirect("/login");
+  const examReturn = /^\/online-exams(?:\/(?:new|[A-HJ-NP-Z2-9]{8}))?$/.test(
+    new URL(fallback, "https://local.invalid").pathname,
+  );
+  if (
+    examReturn &&
+    !user.needsChoice &&
+    ["TEACHER", "ADMIN"].includes(user.role)
+  )
+    redirect(fallback);
   if (user.role === "ADMIN") redirect("/teachers/proshnobook");
   if (user.needsChoice) redirect("/auth/onboarding");
   const type = accountType(user.identity);

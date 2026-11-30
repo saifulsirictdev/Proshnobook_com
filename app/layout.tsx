@@ -14,7 +14,7 @@ import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import { MessageCircle } from "lucide-react";
 import { auth, signOut } from "@/auth";
-import { db } from "@/lib/db";
+import { publicNotice } from "@/lib/public-shell-data";
 import { getSite } from "@/lib/site";
 import { uiBangla, uiLatin } from "@/lib/ui-fonts";
 import { qkHead, qkBody } from "@/lib/qk-fonts";
@@ -89,9 +89,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const [n, u, site] = await Promise.all([
-    db.notice
-      .findFirst({ where: { active: true }, orderBy: { createdAt: "desc" } })
-      .catch(() => null),
+    publicNotice(),
     auth().then((s) => s?.user),
     getSite(),
   ]);

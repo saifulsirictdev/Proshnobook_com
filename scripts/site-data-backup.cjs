@@ -3,10 +3,14 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
 const {encrypt,verify}=require('./blob-backup.cjs');
+const {restoreDump}=require('./site-data-restore-check.cjs');
 function databaseEnv(raw){
  const u=new URL(raw||'invalid:');
  if(!['postgres:','postgresql:'].includes(u.protocol)||!u.hostname.endsWith('.neon.tech')||!u.username||!u.password||u.pathname.length<2||u.hash)throw Error('Expected Neon connection URL');
- return {PGHOST:u.hostname,PGPORT:u.port||'5432',PGDATABASE:decodeURIComponent(u.pathname.slice(1)),PGUSER:decodeURIComponent(u.username),PGPASSWORD:decodeURIComponent(u.password),PGSSLMODE:'require',PGCONNECT_TIMEOUT:'30',PGOPTIONS:'-c default_transaction_read_only=on',...(u.searchParams.get('channel_binding')==='require'?{PGCHANNELBINDING:'require'}:{})};
+ // pg_dump and operator audits use the direct endpoint, never PgBouncer.
+ // Neon identifies the same endpoint's pooler by this exact first-label suffix.
+ const host=u.hostname.replace(/^([a-z0-9-]+)-pooler\./,'$1.');
+ return {PGHOST:host,PGPORT:u.port||'5432',PGDATABASE:decodeURIComponent(u.pathname.slice(1)),PGUSER:decodeURIComponent(u.username),PGPASSWORD:decodeURIComponent(u.password),PGSSLMODE:'require',PGCONNECT_TIMEOUT:'30',PGOPTIONS:'-c default_transaction_read_only=on',...(u.searchParams.get('channel_binding')==='require'?{PGCHANNELBINDING:'require'}:{})};
 }
 function run(command,args,env=process.env){
  const r=spawnSync(command,args,{env,stdio:['ignore','pipe','pipe'],timeout:900000,maxBuffer:4*1024*1024});
@@ -33,12 +37,16 @@ async function main(){
   run('git',['archive','--format=tar',`--output=${path.join(content,'source.tar')}`,'HEAD']);
   const commit=run('git',['rev-parse','HEAD']).toString().trim();
   const files=[];for(const name of ['database.dump','database-toc.txt','source.tar'])files.push({name,bytes:fs.statSync(path.join(content,name)).size,sha256:await sha256(path.join(content,name))});
-  const scope={included:['Neon database logical dump','tracked Git source at selected commit'],excluded:['Blob bytes (separate existing backup)','vault encryption keys','environment variable values','DNS and OAuth provider settings','cluster roles and grants','untracked or ignored source files'],validation:'pg_restore --list and encrypted archive roundtrip only; no application restore performed'};
+  const scope={included:['Neon database logical dump','tracked Git source at selected commit'],excluded:['Blob bytes (separate existing backup)','vault encryption keys','environment variable values','DNS and OAuth provider settings','cluster roles and grants','untracked or ignored source files'],validation:'pg_restore --list and authenticated encrypted archive roundtrip; external receipt additionally requires isolated database restore; no application recovery test'};
   fs.writeFileSync(path.join(content,'manifest.json'),JSON.stringify({version:1,createdAt:new Date().toISOString(),commit,postgresClient:18,files,scope},null,2),{mode:0o600});
   const tar=path.join(work,'snapshot.tar');run('tar',['-cf',tar,'-C',content,'.']);const digest=await sha256(tar);
   await encrypt(tar,output,password);await verify(output,digest,password);
-  fs.writeFileSync(`${output}.json`,JSON.stringify({version:1,verified:true,archive:path.basename(output),plaintextArchiveSha256:digest,commit,scope,driveUploaded:false},null,2),{mode:0o600});
-  console.log('Database/source encrypted backup verified. Full-site recovery, keys/config and Drive transfer remain separate.');
+  // verify() authenticated the encrypted archive and checked its complete
+  // plaintext digest. Restore its byte-identical source dump in an isolated
+  // disposable container; never give restore code a live connection URL.
+  const recovery=await restoreDump(path.join(content,'database.dump'));
+  fs.writeFileSync(`${output}.json`,JSON.stringify({version:2,verified:true,archive:path.basename(output),plaintextArchiveSha256:digest,commit,scope,recovery,driveUploaded:false},null,2),{mode:0o600});
+  console.log('Encrypted backup roundtrip and isolated database restore passed. Full application recovery and Drive transfer remain separate.');
  }catch(e){fs.rmSync(output,{force:true});throw e;}finally{fs.rmSync(work,{recursive:true,force:true});}
 }
 module.exports={databaseEnv};

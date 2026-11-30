@@ -5,7 +5,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { formatMoney, teacherTid } from "@/lib/wallet";
+import { formatMoney } from "@/lib/wallet";
+import AccountBalanceCard from "@/components/account-balance-card";
 import { workspaceSummary } from "@/lib/workspace-summary";
 import TeacherOnboarding from "@/components/teacher-onboarding";
 import TeacherWorkspace, {
@@ -15,12 +16,10 @@ import {
   Plus,
   ShoppingBag,
   ArrowUpRight,
-  Banknote,
   Database,
   FileText,
-  ShieldCheck,
-  Library,
-  Store,
+  Monitor,
+  CheckCircle2,
 } from "lucide-react";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -54,7 +53,9 @@ export default async function Dashboard({
   const user = await db.user.findUnique({ where: { id: s.user.id } });
   if (!user) redirect("/login?next=/dashboard");
   if (user.role === "STUDENT") redirect("/model-test");
-  const accountIdentity = await db.setting.findUnique({ where: { key: "account-type:v1:" + user.id } });
+  const accountIdentity = await db.setting.findUnique({
+    where: { key: "account-type:v1:" + user.id },
+  });
   const sp = await searchParams;
   const profile = await db.teacherProfile
     .findUnique({ where: { userId: user.id } })
@@ -92,57 +93,46 @@ export default async function Dashboard({
       admin={!!w?.admin}
     >
       <main className="tw-main tw-dashboard">
-        <PublicPhotoEditor
-          tid={user.role === "ADMIN" ? "proshnobook" : teacherTid(user.id)}
-        />
-        <Link className="tw-link qm-action-link" href="/dashboard/feed-saved">
-          ফিডের বুকমার্ক দেখুন →
-        </Link>
-        {user.role === "ADMIN" && (
-          <Link className="tw-link qm-action-link" href="/admin/social">
-            মন্তব্য যাচাই ও রিপোর্ট →
-          </Link>
-        )}
-        <section className="tw-hero">
-          <span className="tw-eyebrow">{accountIdentity?.value === "CONTRIBUTOR" ? "Contributor · আপনার প্রশ্ন তৈরির কর্মক্ষেত্র" : "আপনার প্রশ্ন তৈরির কর্মক্ষেত্র"}</span>
-          <p>{greeting()},</p>
-          <h1>{user.name || "স্বাগতম"}</h1>
-          <Link
-            className="tw-link qm-action-link"
-            href={`/teachers/${user.role === "ADMIN" ? "proshnobook" : teacherTid(user.id)}`}
-          >
-            আমার প্রকাশ্য শিক্ষক প্রোফাইল →
-          </Link>
-          <p className="tw-muted">
-            আপনার TID: <strong>{teacherTid(user.id)}</strong>
-          </p>
-          <p>{profile?.institution || "শিক্ষাদান ও প্রস্তুতি—সবকিছু এক জায়গায়।"}</p>
-          <div className="tw-actions">
-            <Link href="/question-builder" className="tw-primary">
-              <Plus size={20} />
-              প্রশ্ন তৈরি করুন
-            </Link>
-            <Link
-              href="/ready-papers/saved"
-              className="tw-secondary"
-              title="আমার Ready প্রশ্নপত্র ও উত্তরপত্র · প্যাকেজ"
-            >
-              <ShoppingBag size={19} />
-              প্যাকেজ দেখুন
-            </Link>
-            <Link href="/wallet/withdraw" className="tw-withdraw">
-              <Banknote size={19} />
-              উইথড্র
-            </Link>
-          </div>
-          <div className="tw-stats">
-            <div className="tw-stat">
-              <small>বর্তমান balance</small>
-              <strong>{balance}</strong>
-              <span>
-                {w?.admin ? "ADMIN সুবিধা" : "প্রশ্ন কেনার জন্য ব্যবহারযোগ্য"}
-              </span>
+        {user.role === "ADMIN" && <PublicPhotoEditor tid="proshnobook" />}
+        <section className="tw-hero tw-account-hero">
+          <div className="tw-account-heading">
+            <span className="tw-eyebrow">
+              {accountIdentity?.value === "CONTRIBUTOR"
+                ? "Contributor · আপনার প্রশ্ন তৈরির কর্মক্ষেত্র"
+                : "আপনার প্রশ্ন তৈরির কর্মক্ষেত্র"}
+            </span>
+            <p>{greeting()},</p>
+            <h1>{user.name || "স্বাগতম"}</h1>
+            {user.role === "ADMIN" && (
+              <Link className="tw-official-link" href="/teachers/proshnobook">
+                অফিসিয়াল পাবলিক প্রোফাইল →
+              </Link>
+            )}
+            <p>
+              {profile?.institution ||
+                "শিক্ষাদান ও প্রস্তুতি—সবকিছু এক জায়গায়।"}
+            </p>
+            <div className="tw-actions">
+              <Link href="/question-builder" className="tw-primary">
+                <Plus size={20} />
+                প্রশ্ন তৈরি করুন
+              </Link>
+              <Link
+                href="/packages"
+                className="tw-secondary"
+                title="প্রশ্ন তৈরির প্যাকেজ"
+              >
+                <ShoppingBag size={19} />
+                প্যাকেজ দেখুন
+              </Link>
             </div>
+          </div>
+          <AccountBalanceCard
+            balance={balance}
+            admin={user.role === "ADMIN"}
+            available={!!w}
+          />
+          <div className="tw-stats">
             <div className="tw-stat">
               <small>সংরক্ষিত প্রশ্নপত্র</small>
               <strong>
@@ -165,12 +155,21 @@ export default async function Dashboard({
                   : "Balance দিয়েও প্রশ্ন কেনা যায়"}
               </span>
             </div>
+            <div className="tw-stat">
+              <small>প্রশ্নের ব্যবহারাধিকার</small>
+              <strong>
+                {data.purchased === null
+                  ? "—"
+                  : data.purchased.toLocaleString("bn-BD")}
+              </strong>
+              <span>আগের কেনা একই প্রশ্নে পুনরায় চার্জ নেই</span>
+            </div>
           </div>
         </section>
         {!w && (
           <p role="alert" className="tw-warning">
-            Balance লোড করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন; শূন্য balance ধরে
-            নেওয়া হয়নি।
+            Balance লোড করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন; শূন্য balance
+            ধরে নেওয়া হয়নি।
           </p>
         )}
         <div className="tw-section-title">
@@ -217,51 +216,19 @@ export default async function Dashboard({
             </span>
           </Link>
         </section>
-        <Link
-          href="/dashboard/sell"
-          className="block rounded-xl border border-indigo-200 bg-indigo-50 p-4 font-bold text-indigo-900 mb-4"
-        >
-          নিজের তৈরি প্রশ্নপত্র বিক্রির জন্য জমা দিন · প্রস্তুতি পর্যায় →
+        <Link href="/online-exams" className="tw-exam-card" aria-labelledby="dashboard-exam-title">
+          <span className="tw-exam-icon" aria-hidden="true"><Monitor size={32} /></span>
+          <div className="tw-exam-content">
+            <span className="tw-exam-eyebrow">আপনার অনলাইন এক্সাম রুম</span>
+            <h3 id="dashboard-exam-title">অনলাইনে ছাত্রছাত্রীদের পরীক্ষা নিন</h3>
+            <p>MCQ পরীক্ষা তৈরি করুন, লিংক বা কোড শেয়ার করুন, ফলাফল দেখুন।</p>
+            <span className="tw-exam-benefits">
+              <span><CheckCircle2 size={15} /> লিংক / কোডে অংশগ্রহণ</span>
+              <span><CheckCircle2 size={15} /> ফলাফল এক জায়গায়</span>
+            </span>
+          </div>
+          <span className="tw-exam-cta">পরীক্ষা তৈরি করুন <ArrowUpRight size={19} /></span>
         </Link>
-        <nav className="tw-market-actions" aria-label="মার্কেটপ্লেসের কাজ">
-          {user.role === "ADMIN" && (
-            <Link
-              href="/admin/marketplace"
-              className="tw-market-button tw-market-review"
-            >
-              <span className="tw-market-icon">
-                <ShieldCheck size={22} />
-              </span>
-              <span>বিক্রির আবেদন যাচাই করুন</span>
-              <ArrowUpRight size={19} className="tw-market-arrow" />
-            </Link>
-          )}
-          <Link
-            href="/marketplace"
-            className="tw-market-button tw-market-catalog"
-          >
-            <span className="tw-market-icon">
-              <Store size={22} />
-            </span>
-            <span>শিক্ষকদের প্রশ্নপত্র ক্যাটালগ দেখুন</span>
-            <ArrowUpRight size={19} className="tw-market-arrow" />
-          </Link>
-          <Link
-            href="/dashboard/library"
-            className="tw-market-button tw-market-library"
-          >
-            <span className="tw-market-icon">
-              <Library size={22} />
-            </span>
-            <span>মার্কেটপ্লেসে কেনা প্রশ্নপত্রের লাইব্রেরি</span>
-            <ArrowUpRight size={19} className="tw-market-arrow" />
-          </Link>
-        </nav>
-        {!w?.admin && (
-          <Link href="/wallet/send" className="block mb-4 qm-action-link">
-            TID দিয়ে শিক্ষককে Send Money করুন →
-          </Link>
-        )}
         <WorkspaceCards />
         <section className="tw-panel">
           <h2>আপনার অ্যাকাউন্ট, এক নজরে</h2>
@@ -276,11 +243,15 @@ export default async function Dashboard({
           </p>
           <p className="tw-muted">
             MCQ ২০ পয়সা · সংক্ষিপ্ত ৩০ পয়সা · সৃজনশীল ৫০ পয়সা। সক্রিয় প্যাকেজে
-            অন্তর্ভুক্ত প্রশ্নে balance কাটে না। প্রথম লগইনের ৳২০ credit নগদ উত্তোলনযোগ্য
-            নয়।
+            অন্তর্ভুক্ত প্রশ্নে balance কাটে না। প্রথম লগইনের ৳২০ ক্রেডিট প্রশ্ন
+            তৈরিতে ব্যবহার করা যায়।
           </p>
           <Link className="tw-link qm-action-link" href="/wallet">
             ওয়ালেট ও লেনদেন দেখুন →
+          </Link>
+          {" · "}
+          <Link className="tw-link qm-action-link" href="/dashboard/library">
+            আগের সংগ্রহ করা কপি
           </Link>
           {(user.role === "TEACHER" || user.role === "ADMIN") && (
             <>

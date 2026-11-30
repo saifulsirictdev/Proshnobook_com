@@ -10,7 +10,7 @@ import { publicProfile, OFFICIAL_PROFILE } from "@/lib/social-profiles";
 export async function questionFeed({
   grade,
   ownerId,
-  official = false,
+  official = true,
   after,
   viewerId,
 }: {
@@ -20,6 +20,7 @@ export async function questionFeed({
   after?: string;
   viewerId?: string;
 } = {}) {
+  official = true;
   const adminOwners = official
     ? await db.user.findMany({ where: { role: "ADMIN" }, select: { id: true } })
     : [];
@@ -77,12 +78,10 @@ export async function questionFeed({
       if (
         !paper ||
         (ownerId && (record.ownerId !== ownerId || record.official === true)) ||
-        (official &&
-          !record.official &&
-          !adminOwners.some((u) => u.id === record.ownerId))
+        !adminOwners.some((u) => u.id === record.ownerId)
       )
         continue;
-      const tid = record.official ? OFFICIAL_PROFILE : paper.sellerTid;
+      const tid = OFFICIAL_PROFILE;
       if (!identities.has(tid))
         identities.set(tid, publicProfile(tid, viewerId));
       const profile = await identities.get(tid)!;

@@ -45,7 +45,7 @@ export default function QuestionPaperGuide() {
       <nav className="flex flex-wrap gap-3" aria-label="প্রশ্নপত্রের টুল">
         <Link className="qm-action-link" href="/question-builder">ডাটাবেজ থেকে তৈরি</Link>
         <Link className="qm-action-link" href="/ready-papers">PDF লাইব্রেরি</Link>
-        <Link className="qm-action-link" href="/marketplace">ফ্রি ও পেইড প্রশ্নপত্র</Link>
+        <Link className="qm-action-link" href="/teachers/proshnobook">অফিসিয়াল প্রকাশনা</Link>
       </nav>
       {questions.map(([q, a]) => (
         <section key={q} className="rounded-xl border p-5">

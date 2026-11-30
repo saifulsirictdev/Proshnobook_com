@@ -89,12 +89,14 @@ export default function EnglishGroup({
   questions = true,
   s,
   inline,
+  onExchange,
 }: {
   q: PaperItem;
   answers: boolean;
   questions?: boolean;
   s: PaperSettings;
   inline?: InlineEditApi;
+  onExchange?: () => void;
 }) {
   const [extras, setExtras] = useState(false);
   const group = q.englishGroup!;
@@ -137,6 +139,11 @@ export default function EnglishGroup({
           >
             ছবি / ★
           </button>
+          {onExchange && (!q.id.includes(":flow:") || q.id.endsWith(":flow:0")) ? (
+            <button type="button" onClick={onExchange} className="rounded border bg-white px-2 py-1">
+              Exchange
+            </button>
+          ) : null}
           {extras && (
             <>
               <label className="flex items-center gap-1">

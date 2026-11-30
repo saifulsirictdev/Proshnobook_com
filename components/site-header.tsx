@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import ThemeToggle from "@/components/theme-toggle";
+import "./site-header.css";
 
 type U = { name?: string | null; role?: string } | null;
 
@@ -118,6 +119,19 @@ export default function SiteHeader({
   const btnOutline = `qm-header-outline ${btnBase} border border-violet-200 bg-white/50 text-[#16112e] hover:bg-violet-50 hover:border-violet-300 backdrop-blur-sm dark:bg-white/5 dark:border-white/10 dark:text-white dark:hover:bg-white/10`;
   const btnSolid = `qm-header-primary ${btnBase} bg-gradient-to-r from-[#7c3aed] to-[#4f46e5] text-white shadow-lg shadow-violet-500/30 hover:shadow-violet-500/50`;
 
+  const accountLink = (
+    <Link
+      href={user ? "/dashboard" : "/login"}
+      className={`qm-header-account ${btnOutline}`}
+    >
+      {user ? (
+        <LayoutDashboard size={16} aria-hidden="true" />
+      ) : (
+        <LogIn size={16} aria-hidden="true" />
+      )}
+      <span>{user ? "ড্যাশবোর্ড" : "লগইন"}</span>
+    </Link>
+  );
   const actions = (
     <>
       {isAdmin && (
@@ -126,18 +140,13 @@ export default function SiteHeader({
           অ্যাডমিন
         </Link>
       )}
-      {user ? (
+      {user && (
         <form action={logout}>
           <button className={`${btnOutline} w-full`}>
             <LogOut size={16} />
             লগআউট
           </button>
         </form>
-      ) : (
-        <Link href="/login" className={btnOutline}>
-          <LogIn size={16} />
-          লগইন
-        </Link>
       )}
       <Link href="/question-builder" className={btnSolid}>
         <Sparkles size={16} />
@@ -168,7 +177,7 @@ export default function SiteHeader({
               className="group flex min-w-0 items-center gap-2.5"
             >
               {/* Owner-supplied P brand mark; personal/institution images remain separate. */}
-              <div className="flex shrink-0 h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-white shadow-md shadow-pink-500/15 group-hover:scale-105 transition-transform">
+              <div className="qm-header-mark flex shrink-0 h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-white shadow-md shadow-pink-500/15 group-hover:scale-105 transition-transform">
                 <img
                   loading="lazy"
                   decoding="async"
@@ -179,7 +188,7 @@ export default function SiteHeader({
                   className="rounded-xl"
                 />
               </div>
-              <div className="flex min-w-0 flex-col justify-center">
+              <div className="qm-header-wordmark flex min-w-0 flex-col justify-center">
                 <span className="block truncate bg-gradient-to-r from-[#152b49] via-[#343375] to-[#6d28d9] bg-clip-text text-[22px] font-extrabold leading-[1.35] tracking-tight text-transparent sm:text-2xl dark:from-white dark:via-violet-100 dark:to-violet-300">
                   {BRAND.nameBn}
                 </span>
@@ -235,11 +244,12 @@ export default function SiteHeader({
           <div className="qm-header-actions flex items-center gap-2 sm:gap-3 shrink-0">
             <Link
               href="/packages"
-              className="qm-header-package hidden sm:inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-700 px-3 py-1.5 text-xs font-bold hover:bg-amber-200 transition-colors border border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700/50"
+              className="qm-header-package inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-700 px-3 py-1.5 text-xs font-bold hover:bg-amber-200 transition-colors border border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700/50"
             >
               <Package size={14} />
               <span>প্যাকেজ</span>
             </Link>
+            {accountLink}
             <ThemeToggle />
             <div className="hidden items-center gap-2 xl:flex">{actions}</div>
           </div>
@@ -325,6 +335,7 @@ export default function SiteHeader({
             </div>
 
             <div className="mt-6 grid gap-3 border-t border-slate-100 pt-5 dark:border-white/10">
+              {accountLink}
               {actions}
             </div>
           </div>

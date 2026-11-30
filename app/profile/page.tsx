@@ -1,5 +1,4 @@
 import { PublicPhotoEditor } from "@/components/social-profile-controls";
-import { teacherTid } from "@/lib/wallet";
 import "@/components/question-feed.css";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -186,11 +185,7 @@ export default async function ProfilePage() {
           </div>
         )}
         <div className="min-w-0 flex-1">
-          {user && (
-            <PublicPhotoEditor
-              tid={user.role === "ADMIN" ? "proshnobook" : teacherTid(user.id)}
-            />
-          )}
+          {user.role === "ADMIN" && <PublicPhotoEditor tid="proshnobook" />}
           <Link
             href="/dashboard/feed-saved"
             className="text-indigo-700 underline"

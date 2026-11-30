@@ -36,6 +36,17 @@ const {build,response}=require('./server.cjs');
    assert.equal(saved.ids.length,variant==='MCQ'?30:23);assert.equal(new Set(saved.ids).size,saved.ids.length);
    assert.equal(saved.calls,'1');assert.deepEqual(saved.settings.edits,{});
    assert.equal(saved.settings.autoModel,variant==='MCQ'?'ssc-math-mcq-v1':'ssc-math-written-v1');
+   if(variant==='CQ'){
+    await page.waitForFunction(()=>document.querySelectorAll('#paper .paper-sheet .paper-question').length>0);
+    await page.evaluate(()=>document.fonts.ready);
+    const headings=await page.locator('#paper .paper-sheet h3').allTextContents();
+    assert.match(headings[0],/সংক্ষিপ্ত উত্তর প্রশ্ন/);
+    assert.ok(headings.some(t=>t.includes('সৃজনশীল')));
+    await page.locator('#paper').screenshot({path:path.join(proof,`short-first-${width}.png`)});
+    await page.emulateMedia({media:'print'});
+    await page.pdf({path:path.join(proof,`short-first-${width}.pdf`),preferCSSPageSize:true,printBackground:true});
+    await page.emulateMedia({media:'screen'});
+   }
    assert.equal(await page.getByRole('button',{name:'মূল্য যাচাই ও সেটআপ →'}).count(),0);
    // replace prevents browser Back from preparing a second model.
    await page.goBack();await page.getByRole('combobox',{name:'বিষয়',exact:true}).waitFor();
