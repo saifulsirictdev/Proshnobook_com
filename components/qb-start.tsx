@@ -7,7 +7,7 @@ import { ACADEMIC_SUBJECT_GROUPS, sscGroupSubjects, hscGroupSubjects } from "@/l
 import { QUESTION_TYPE_OPTIONS } from "@/lib/question-type-options";
 import { englishQuestionItemGroups, englishLessonOptions } from "@/lib/english/topic-options";
 import { englishBuilderContext, englishBuilderHref } from "@/lib/english/builder-mode";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, BookOpen, GraduationCap, School, BriefcaseBusiness, Layers3, Check } from "lucide-react";
 import { NCTB_CLASSES, type NctbClass } from "@/lib/nctb-data";
 
 import { examOutlines, PREPARATION_TOPICS, EXAM_OUTLINE_NOTICE, EXAM_BANK_NOTICE } from "@/lib/exam-preparation";
@@ -143,11 +143,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
   }, [groupedTopics, topicCategory]);
 
   const chip = (active: boolean) =>
-    `rounded-full border px-4 py-2 text-sm font-semibold ${
-      active
-        ? "border-blue-600 bg-blue-600 text-white"
-        : "border-slate-300 bg-white text-slate-700"
-    }`;
+    `qbs-category${active ? " is-selected" : ""}`;
 
   function go() {
     if (hasSubjectGroups && (!subjectGroup || !subjects.includes(subject))) return;
@@ -178,11 +174,19 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
   }
 
   return (
-    <div className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap gap-2">
-        <select
+    <div className="qbs-panel mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="qbs-heading">
+        <span className="qbs-heading-icon" aria-hidden="true"><Layers3 size={24} /></span>
+        <div><span className="qbs-eyebrow">আপনার প্রশ্নপত্র, আপনার পছন্দে</span><h2>প্রশ্নপত্রের সেটআপ</h2></div>
+      </div>
+      <fieldset className="qbs-categories">
+        <legend><span className="qbs-step">১</span> শ্রেণি / পরীক্ষার বিভাগ বাছুন</legend>
+        <div className="qbs-category-grid">
+        <div className={chip(LOW.includes(category)) + " qbs-school"}>
+          <BookOpen className="qbs-category-icon" size={21} aria-hidden="true" />
+          <select
           aria-label="Class 1-8"
-          className={chip(LOW.includes(category)) + " pr-8"}
+          className="qbs-class-select"
           value={LOW.includes(category) ? category : ""}
           onChange={(e) => {
             setCategory(e.target.value);
@@ -201,11 +205,13 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
             </option>
           ))}
         </select>
+        </div>
         {CHIPS.map((c) => (
           <button
             key={c}
             type="button"
             className={chip(category === c)}
+            aria-pressed={category === c}
             onClick={() => {
               setCategory(category === c ? "" : c);
               setSubjectGroup("");
@@ -217,14 +223,15 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
               setTopic("");
             }}
           >
-            {c === "SSC"
-              ? "SSC (নবম-দশম)"
-              : c === "HSC"
-                ? "HSC (একাদশ-দ্বাদশ)"
-                : c}
+            <span className="qbs-category-icon" aria-hidden="true">
+              {c === "Job" ? <BriefcaseBusiness size={21} /> : c === "Admission" ? <School size={21} /> : <GraduationCap size={21} />}
+            </span>
+            <span className="qbs-category-copy"><strong>{c}</strong><small>{c === "SSC" ? "নবম–দশম শ্রেণি" : c === "HSC" ? "একাদশ–দ্বাদশ শ্রেণি" : c === "Admission" ? "ভর্তি প্রস্তুতি" : "চাকরির প্রস্তুতি"}</small></span>
+            {category === c && <Check className="qbs-selected-check" size={15} aria-hidden="true" />}
           </button>
         ))}
-      </div>
+        </div>
+      </fieldset>
 
       {outlines.length > 0 && (
         <section aria-label="প্রস্তাবিত পরীক্ষার প্রস্তুতি" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">
@@ -280,7 +287,9 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
         <span className="block text-xs font-normal text-slate-500">{isSsc ? "বাংলা, ইংরেজি, গণিত ও অন্যান্য সাধারণ/ঐচ্ছিক বিষয় পেতে সাধারণ নির্বাচন করুন।" : "বাংলা, ইংরেজি, ICT ও অন্যান্য সাধারণ/ঐচ্ছিক বিষয় পেতে সাধারণ নির্বাচন করুন।"}</span>
       </label>}
 
+      <label className="qbs-subject-label" htmlFor="qbs-subject"><span className="qbs-step">{hasSubjectGroups ? "৩" : "২"}</span> বিষয় নির্বাচন করুন</label>
       <select
+        id="qbs-subject"
         aria-label="বিষয়"
         disabled={hasSubjectGroups && !subjectGroup}
         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm"
@@ -433,7 +442,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
         type="button"
         disabled={!subject || (hasSubjectGroups && (!subjectGroup || !subjects.includes(subject))) || (academic && (!selectionMode || (selectionMode === "auto" && !modelPlan))) || (!!english && !append && (!englishMode || (englishMode === "topic" && ((english.paper === 1 && !englishTopicKind) || !englishTopic))))}
         onClick={go}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white disabled:opacity-50"
+        className="qbs-continue flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white disabled:opacity-50"
       >
         {academic && selectionMode === "auto" ? "মডেল প্রস্তুত ও কাঠামো যাচাই করুন" : english && !append && englishMode === "full" ? "পূর্ণ মডেল টেস্ট তৈরি করুন" : "প্রশ্ন তৈরী করুন"} <ArrowRight size={18} />
       </button>

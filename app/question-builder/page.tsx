@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { landingMetadata } from "@/lib/seo";
 import { db } from "@/lib/db";
 import QbStart from "@/components/qb-start";
+import "@/components/qb-start.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = landingMetadata(
