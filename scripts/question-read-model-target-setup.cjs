@@ -48,8 +48,13 @@ async function inspect(target){
  },{maxWait:10000,timeout:30000});
 }
 let lastStage='operator_gate';
+function operatorAllowed(env){
+ const preview=env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF===BRANCH;
+ const actionsInspect=env.GITHUB_ACTIONS==='true'&&env.GITHUB_REF===`refs/heads/${BRANCH}`&&env.GITHUB_REPOSITORY==='saifulsirictdev/Proshnobook_com'&&env.QUESTION_TARGET_SETUP==='inspect-read-model-v1';
+ return (preview&&['approved-read-model-v1','inspect-read-model-v1'].includes(env.QUESTION_TARGET_SETUP))||actionsInspect;
+}
 async function main(){
- if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!==BRANCH||!['approved-read-model-v1','inspect-read-model-v1'].includes(process.env.QUESTION_TARGET_SETUP))throw Error('EXACT_PREVIEW_OPERATOR_GATE_REQUIRED');
+ if(!operatorAllowed(process.env))throw Error('EXACT_PREVIEW_OPERATOR_GATE_REQUIRED');
  const {PrismaClient}=require('@prisma/client');const target=new PrismaClient({datasourceUrl:targetURL(process.env.QUESTION_DATABASE_URL),log:[]});
  try{
   const inspectOnly=process.env.QUESTION_TARGET_SETUP==='inspect-read-model-v1';
@@ -63,5 +68,5 @@ function safeFailure(error,stage){
   ...(typeof error?.code==='string'&&/^P\d{4}$/.test(error.code)?{driverCode:error.code}:{}),
   ...(typeof error?.meta?.code==='string'&&/^[0-9A-Z]{5}$/.test(error.meta.code)?{sqlState:error.meta.code}:{})};
 }
-module.exports={setup,inspect,safeFailure};
+module.exports={setup,inspect,safeFailure,operatorAllowed};
 if(require.main===module)main().catch(error=>{console.log('QUESTION_TARGET_SETUP '+JSON.stringify(safeFailure(error,lastStage)));process.exitCode=1;});

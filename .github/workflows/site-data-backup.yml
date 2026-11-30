@@ -14,6 +14,10 @@ on:
         description: "Copy approved stock to Prisma Postgres only; no website cutover"
         type: boolean
         default: false
+      question_read_model_inspect:
+        description: "Read-only Prisma target connection/catalog inspection; NO source capture or publish"
+        type: boolean
+        default: false
       verified_backup_drive_file_id:
         description: "Required for read-model sync: independently verified Drive backup file ID"
         type: string
@@ -25,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   question-read-model-sync:
-    if: ${{ inputs.question_read_model_sync == true }}
+    if: ${{ inputs.question_read_model_sync == true || inputs.question_read_model_inspect == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -45,14 +49,21 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Generate canonical client (no schema migration)
         run: npx prisma generate
+      - name: Inspect target connection and catalog only (no source connection)
+        if: ${{ inputs.question_read_model_inspect == true }}
+        env:
+          QUESTION_DATABASE_URL: ${{ secrets.QUESTION_DATABASE_URL }}
+          QUESTION_TARGET_SETUP: inspect-read-model-v1
+        run: node scripts/question-read-model-target-setup.cjs
       - name: Publish checksum-verified target snapshot (Neon read-only)
+        if: ${{ inputs.question_read_model_sync == true && inputs.question_read_model_inspect != true }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           QUESTION_DATABASE_URL: ${{ secrets.QUESTION_DATABASE_URL }}
           QUESTION_READ_MODEL_SYNC_APPROVED: "1"
         run: node scripts/question-read-model-sync.cjs --apply
   restore-smoke:
-    if: ${{ inputs.question_read_model_sync != true && inputs.restore_smoke_test == true }}
+    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.restore_smoke_test == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -65,7 +76,7 @@ jobs:
       - name: Restore synthetic valid dump and reject invalid dump in isolated containers
         run: node scripts/site-data-restore-smoke.cjs
   audit:
-    if: ${{ inputs.question_read_model_sync != true && inputs.restore_smoke_test != true && inputs.read_only_audit == true }}
+    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.restore_smoke_test != true && inputs.read_only_audit == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -89,7 +100,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   backup:
-    if: ${{ inputs.question_read_model_sync != true && inputs.restore_smoke_test != true && inputs.read_only_audit != true }}
+    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.restore_smoke_test != true && inputs.read_only_audit != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

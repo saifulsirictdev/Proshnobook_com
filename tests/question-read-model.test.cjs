@@ -138,3 +138,13 @@ test('permission denied at PUBLIC revoke rolls back all DDL; readonly catalog co
  assert.match(target.queries.join('\n'),/SET TRANSACTION READ ONLY/);
  assert.equal((await targetDB.query("SELECT count(*)::int n FROM pg_tables WHERE schemaname='public'")).rows[0].n,0);
 }));
+test('Actions inspect is exact-repository/branch and readonly-only; inspect always suppresses sync and backup jobs',()=>{
+ const {operatorAllowed}=require('../scripts/question-read-model-target-setup.cjs');
+ const env={GITHUB_ACTIONS:'true',GITHUB_REF:'refs/heads/arena/25610643-proshnobook-com',GITHUB_REPOSITORY:'saifulsirictdev/Proshnobook_com',QUESTION_TARGET_SETUP:'inspect-read-model-v1'};
+ assert.equal(operatorAllowed(env),true);
+ for(const patch of [{QUESTION_TARGET_SETUP:'approved-read-model-v1'},{GITHUB_REF:'refs/heads/main'},{GITHUB_REPOSITORY:'other/repo'},{GITHUB_ACTIONS:'false'}])assert.equal(operatorAllowed({...env,...patch}),false);
+ const workflow=fs.readFileSync('.github/workflows/site-data-backup.yml','utf8');
+ assert.equal((workflow.match(/inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true &&/g)||[]).length,3);
+ assert.match(workflow,/if: \$\{\{ inputs.question_read_model_sync == true && inputs.question_read_model_inspect != true \}\}/);
+ assert.match(workflow,/QUESTION_TARGET_SETUP: inspect-read-model-v1/);
+});

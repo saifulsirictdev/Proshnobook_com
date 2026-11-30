@@ -138,3 +138,14 @@ with their original DB mocks. Production financial concurrency is not claimed.
 - No source capture, target snapshot publication or Production cutover has run.
   Provider-approved target privileges, successful protected schema setup, secure
   workflow connectivity and all validation gates above are still required.
+
+### Actions secret verification without sync
+
+Dispatch `site-data-backup.yml` on the exact working branch with
+`question_read_model_inspect=true`, all other booleans false, and the verified
+Drive backup reference above. This runs configuration preflight and the target's
+read-only aggregate catalog inspection. It never connects to the source DB,
+creates schema, captures question rows, publishes snapshots, or starts a backup.
+Even if both inspect and sync are selected, inspect wins and publication is
+skipped. Actions may only invoke the operator's inspect mode on this repository
+and branch; schema setup remains exact-branch Preview-only.
