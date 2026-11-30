@@ -23,6 +23,26 @@ SELECT json_build_object(
     FROM pg_stat_database WHERE datname = current_database())
 );
 ROLLBACK;`;
+// Never return stderr, matches, hostnames or credentials: fixed operator codes only.
+function failureCode(result) {
+  if (result.error?.code === 'ENOENT') return 'PSQL_UNAVAILABLE';
+  if (result.error?.code === 'ETIMEDOUT') return 'CONNECTION_OR_QUERY_TIMEOUT';
+  const text = String(result.stderr || '');
+  const patterns = [
+    [/password authentication failed|authentication failed|no password supplied/i, 'DATABASE_AUTHENTICATION_FAILED'],
+    [/could not translate host name|name or service not known|temporary failure in name resolution/i, 'DATABASE_HOSTNAME_RESOLUTION_FAILED'],
+    [/invalid URI query parameter|invalid connection option|invalid percent-encoded token|missing .* in URI|invalid integer value/i, 'DATABASE_CONNECTION_OPTIONS_INVALID'],
+    [/endpoint.*(not found|disabled)|compute.*(not found|disabled)/i, 'DATABASE_ENDPOINT_UNAVAILABLE'],
+    [/database .* does not exist/i, 'DATABASE_NAME_NOT_FOUND'],
+    [/role .* does not exist/i, 'DATABASE_ROLE_NOT_FOUND'],
+    [/permission denied/i, 'DATABASE_READ_PERMISSION_DENIED'],
+    [/timeout expired|connection timed out|canceling statement due to statement timeout/i, 'CONNECTION_OR_QUERY_TIMEOUT'],
+    [/SSL|TLS|certificate/i, 'DATABASE_TLS_CONNECTION_FAILED'],
+    [/connection refused|network is unreachable|no route to host/i, 'DATABASE_NETWORK_CONNECTION_FAILED'],
+    [/unsupported startup parameter|options.*not supported/i, 'DATABASE_STARTUP_OPTIONS_UNSUPPORTED'],
+  ];
+  return patterns.find(([pattern]) => pattern.test(text))?.[1] || 'READ_ONLY_QUERY_FAILED';
+}
 function audit(env = process.env, run = spawnSync) {
   if (!env.DATABASE_URL) return { ok: false, code: 'DATABASE_URL_MISSING' };
   try {
@@ -37,8 +57,7 @@ function audit(env = process.env, run = spawnSync) {
         PGAPPNAME: 'proshnobook-readonly-size-audit' },
       encoding: 'utf8', timeout: 30000, maxBuffer: 128 * 1024,
     });
-    if (result.error?.code === 'ENOENT') return { ok: false, code: 'PSQL_UNAVAILABLE' };
-    if (result.status !== 0) return { ok: false, code: 'READ_ONLY_QUERY_FAILED' };
+    if (result.error || result.status !== 0) return { ok: false, code: failureCode(result) };
     const metrics = JSON.parse(result.stdout.trim());
     return { ok: true, measuredAt: new Date().toISOString(), metrics,
       notes: ['Table row counts are estimates, not exact counts.',

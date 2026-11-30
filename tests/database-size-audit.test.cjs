@@ -31,3 +31,23 @@ test('workflow audit path skips database dump and default backup remains opt-in 
   assert.match(y,/backup:\n    if: \$\{\{ inputs.restore_smoke_test != true && inputs.read_only_audit != true \}\}/);
   assert.match(y,/default: false/);assert.doesNotMatch(y,/schedule:|push:/);
 });
+test('connection diagnostics expose fixed codes only, not stderr/user/host/password fragments',()=>{
+ const cases=[
+  ['password authentication failed for user private-user','DATABASE_AUTHENTICATION_FAILED'],
+  ['could not translate host name private-host: Name or service not known','DATABASE_HOSTNAME_RESOLUTION_FAILED'],
+  ['invalid URI query parameter: private-option','DATABASE_CONNECTION_OPTIONS_INVALID'],
+  ['endpoint private-endpoint not found','DATABASE_ENDPOINT_UNAVAILABLE'],
+  ['database private-db does not exist','DATABASE_NAME_NOT_FOUND'],
+  ['role private-user does not exist','DATABASE_ROLE_NOT_FOUND'],
+  ['permission denied for relation private-table','DATABASE_READ_PERMISSION_DENIED'],
+  ['connection timed out at private-host','CONNECTION_OR_QUERY_TIMEOUT'],
+  ['SSL error: private-certificate','DATABASE_TLS_CONNECTION_FAILED'],
+  ['connection refused by private-host','DATABASE_NETWORK_CONNECTION_FAILED'],
+  ['unsupported startup parameter: private-option','DATABASE_STARTUP_OPTIONS_UNSUPPORTED'],
+ ];
+ for(const [stderr,code] of cases){
+  const result=audit({DATABASE_URL:'postgresql://private-user:private-password@example.invalid/db'},()=>({status:2,stderr}));
+  assert.deepEqual(result,{ok:false,code});assert.doesNotMatch(JSON.stringify(result),/private-|example\.invalid/);
+ }
+ assert.equal(audit({DATABASE_URL:'postgres://u:p@example.invalid/db'},()=>({status:null,error:{code:'ETIMEDOUT'}})).code,'CONNECTION_OR_QUERY_TIMEOUT');
+});
