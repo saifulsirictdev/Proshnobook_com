@@ -1,0 +1,33 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const {SQL,audit}=require('../scripts/database-size-audit.cjs');
+test('audit is metadata-only in an explicitly read-only timed transaction',()=>{
+  assert.match(SQL,/BEGIN READ ONLY/);assert.match(SQL,/ROLLBACK/);
+  assert.match(SQL,/statement_timeout = '15s'/);assert.match(SQL,/lock_timeout = '2s'/);
+  assert.match(SQL,/pg_database_size/);assert.match(SQL,/LIMIT 20/);
+  assert.doesNotMatch(SQL,/\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|COPY|VACUUM|ANALYZE)\b/i);
+  assert.doesNotMatch(SQL,/FROM "?(Question|User|Setting|Wallet)/);
+});
+test('credentials stay out of subprocess arguments and returned report',()=>{
+  let called=0;
+  const result=audit({DATABASE_URL:'postgresql://user:private-password@example.invalid/db?schema=public&connection_limit=1'},(cmd,args,opts)=>{
+    called++;assert.equal(cmd,'psql');assert.ok(!args.join(' ').includes('private-password'));
+    assert.match(opts.env.PGOPTIONS,/default_transaction_read_only=on/);
+    assert.equal(opts.timeout,30000);assert.ok(!opts.env.PGDATABASE.includes('schema='));
+    return {status:0,stdout:JSON.stringify({databaseBytes:123,tables:[]})};
+  });
+  assert.equal(called,1);assert.equal(result.ok,true);assert.equal(result.metrics.databaseBytes,123);
+  assert.ok(!JSON.stringify(result).includes('private-password'));
+});
+test('missing connection fails before invoking any process',()=>{
+  assert.deepEqual(audit({},()=>{throw Error('must not run')}),{ok:false,code:'DATABASE_URL_MISSING'});
+});
+test('connection failures never leak stderr or credentials',()=>{
+  const result=audit({DATABASE_URL:'postgresql://user:secret@example.invalid/db'},()=>({status:2,stderr:'secret'}));
+  assert.deepEqual(result,{ok:false,code:'READ_ONLY_QUERY_FAILED'});
+});
+test('workflow audit path skips database dump and default backup remains opt-in manual',()=>{
+  const y=fs.readFileSync('.github/workflows/site-data-backup.yml','utf8');
+  assert.match(y,/audit:\n    if: \$\{\{ inputs.read_only_audit == true \}\}/);
+  assert.match(y,/backup:\n    if: \$\{\{ inputs.read_only_audit != true \}\}/);
+  assert.match(y,/default: false/);assert.doesNotMatch(y,/schedule:|push:/);
+});

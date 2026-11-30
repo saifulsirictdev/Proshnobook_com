@@ -1,13 +1,43 @@
 name: Encrypted database and source backup (manual)
 on:
   workflow_dispatch:
+    inputs:
+      read_only_audit:
+        description: "Only inspect aggregate database size/statistics; do NOT dump or back up data"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: encrypted-site-data-backup
   cancel-in-progress: false
 jobs:
+  audit:
+    if: ${{ inputs.read_only_audit == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read aggregate database metadata only
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_AUDIT_OUTPUT: ${{ runner.temp }}/database-audit/report.json
+        run: node scripts/database-size-audit.cjs
+      - name: Retain aggregate metrics (no application records or credentials)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-size-audit-${{ github.run_id }}
+          path: ${{ runner.temp }}/database-audit/report.json
+          if-no-files-found: error
+          retention-days: 3
   backup:
+    if: ${{ inputs.read_only_audit != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

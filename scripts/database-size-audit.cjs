@@ -1,0 +1,57 @@
+// Aggregate metadata only. No dumps, application rows, migrations or data writes.
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const SQL = `BEGIN READ ONLY;
+SET LOCAL statement_timeout = '15s';
+SET LOCAL lock_timeout = '2s';
+SELECT json_build_object(
+  'databaseBytes', pg_database_size(current_database()),
+  'tables', (SELECT COALESCE(json_agg(t), '[]'::json) FROM (
+    SELECT relname AS name, n_live_tup AS estimated_rows,
+      pg_total_relation_size(relid) AS total_bytes,
+      pg_relation_size(relid) AS heap_bytes,
+      pg_indexes_size(relid) AS index_bytes
+    FROM pg_stat_user_tables WHERE schemaname = 'public'
+    ORDER BY pg_total_relation_size(relid) DESC LIMIT 20
+  ) t),
+  'publicTableCount', (SELECT count(*) FROM pg_stat_user_tables WHERE schemaname = 'public'),
+  'cumulativeStats', (SELECT json_build_object('since', stats_reset,
+    'transactionsCommitted', xact_commit, 'transactionsRolledBack', xact_rollback,
+    'tuplesReturned', tup_returned, 'tuplesFetched', tup_fetched,
+    'cacheBlocksHit', blks_hit, 'diskBlocksRead', blks_read)
+    FROM pg_stat_database WHERE datname = current_database())
+);
+ROLLBACK;`;
+function audit(env = process.env, run = spawnSync) {
+  if (!env.DATABASE_URL) return { ok: false, code: 'DATABASE_URL_MISSING' };
+  try {
+    const u = new URL(env.DATABASE_URL);
+    if (!['postgres:', 'postgresql:'].includes(u.protocol)) return { ok: false, code: 'DATABASE_URL_INVALID' };
+    // PGDATABASE supports a connection URI. Keep credentials OUT of arguments/logs.
+    // libpq does not recognize Prisma-only connection options.
+    for (const name of ['schema','pgbouncer','connection_limit','pool_timeout','connect_timeout']) u.searchParams.delete(name);
+    const result = run('psql', ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', SQL], {
+      env: { ...env, PGDATABASE: u.toString(), PGCONNECT_TIMEOUT: '10',
+        PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=15000 -c lock_timeout=2000',
+        PGAPPNAME: 'proshnobook-readonly-size-audit' },
+      encoding: 'utf8', timeout: 30000, maxBuffer: 128 * 1024,
+    });
+    if (result.error?.code === 'ENOENT') return { ok: false, code: 'PSQL_UNAVAILABLE' };
+    if (result.status !== 0) return { ok: false, code: 'READ_ONLY_QUERY_FAILED' };
+    const metrics = JSON.parse(result.stdout.trim());
+    return { ok: true, measuredAt: new Date().toISOString(), metrics,
+      notes: ['Table row counts are estimates, not exact counts.',
+        'Counters are cumulative since stats reset, NOT monthly network usage.',
+        'Provider billing/egress usage and current limits require the provider dashboard.',
+        'No application rows or database connection details were exported.'] };
+  } catch { return { ok: false, code: 'AUDIT_FAILED' }; }
+}
+module.exports = { SQL, audit };
+if (require.main === module) {
+  const report = audit();
+  const output = process.env.DATABASE_AUDIT_OUTPUT;
+  if (output) { fs.mkdirSync(path.dirname(output), { recursive: true }); fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n'); }
+  console.log(JSON.stringify(report));
+  if (!report.ok) process.exitCode = 1;
+}
