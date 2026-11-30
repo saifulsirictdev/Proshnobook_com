@@ -18,20 +18,26 @@ async function captureSource(source,onStage=()=>{}){
   return {capturedAt:clock.capturedAt,rows,manifestHash:manifest(rows)};
  },{isolationLevel:'RepeatableRead',maxWait:10000,timeout:90000});
 }
-async function publishSnapshot(target,snapshot,id=randomUUID()){
+async function publishSnapshot(target,snapshot,id=randomUUID(),onStage=()=>{}){
  if(!Number.isFinite(new Date(snapshot.capturedAt).getTime())||manifest(snapshot.rows)!==snapshot.manifestHash)throw Error('INVALID_SOURCE_SNAPSHOT');
  return target.$transaction(async tx=>{
   // Serialize publishers only on the target, never lock the source database.
-  await tx.$queryRawUnsafe("SELECT pg_advisory_xact_lock(706214380)");
+  onStage("advisory_lock");
+  await tx.$queryRawUnsafe("SELECT 1::int AS locked FROM pg_advisory_xact_lock(706214380)");
+  onStage("existing_head");
   const heads=await tx.$queryRawUnsafe('SELECT s."sourceCapturedAt" FROM public."QuestionReadHead" h JOIN public."QuestionReadSnapshot" s ON s.id=h."snapshotId" WHERE h.key=\'approved-v1\'');
   if(heads[0]&&new Date(heads[0].sourceCapturedAt)>new Date(snapshot.capturedAt))throw Error('OLDER_SNAPSHOT_REJECTED');
+  onStage('insert_snapshot');
   await tx.$executeRawUnsafe('INSERT INTO public."QuestionReadSnapshot" (id,"sourceCapturedAt","rowCount","manifestHash") VALUES ($1,$2,$3,$4)',id,new Date(snapshot.capturedAt),snapshot.rows.length,snapshot.manifestHash);
+  onStage("insert_items");
   for(let offset=0;offset<snapshot.rows.length;offset+=200){
    const chunk=snapshot.rows.slice(offset,offset+200);
    await tx.$executeRawUnsafe(`INSERT INTO public."QuestionReadItem" ("snapshotId",id,revision,payload) SELECT $1,r.id,r.revision,r.payload FROM jsonb_to_recordset($2::jsonb) AS r(id text,revision text,payload jsonb)`,id,JSON.stringify(chunk));
   }
+  onStage("target_checksum");
   const checked=await tx.$queryRawUnsafe(`SELECT i.id,i.revision,${ITEM_HASH_SQL} AS "computedRevision" FROM public."QuestionReadItem" i WHERE i."snapshotId"=$1`,id);
   if(checked.length!==snapshot.rows.length||checked.some(r=>r.revision!==r.computedRevision)||manifest(checked)!==snapshot.manifestHash)throw Error('TARGET_CHECKSUM_MISMATCH');
+  onStage('publish_head');
   await tx.$executeRawUnsafe('UPDATE public."QuestionReadSnapshot" SET "publishedAt"=CURRENT_TIMESTAMP WHERE id=$1',id);
   await tx.$executeRawUnsafe(`INSERT INTO public."QuestionReadHead" (key,"snapshotId") VALUES ('approved-v1',$1) ON CONFLICT (key) DO UPDATE SET "snapshotId"=EXCLUDED."snapshotId"`,id);
   return {snapshotId:id,rowCount:checked.length,manifestHash:snapshot.manifestHash};

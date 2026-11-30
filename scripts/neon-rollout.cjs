@@ -61,7 +61,7 @@ async function captureContent(source){return source.$transaction(async tx=>{
 async function publishContent(target,snapshot){return target.$transaction(async tx=>{
  await tx.$executeRawUnsafe("SET LOCAL TIME ZONE 'UTC'");
  await tx.$executeRawUnsafe("SET LOCAL statement_timeout='30s'");
- await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(706214381)');
+ await tx.$queryRawUnsafe('SELECT 1::int AS locked FROM pg_advisory_xact_lock(706214381)');
  for(const table of CONTENT_TABLES){
   const [row]=await tx.$queryRawUnsafe(`SELECT count(*)::int AS n FROM public."${table}"`);
   if(row.n!==0)throw Error('EMPTY_CONTENT_COPY_REQUIRED');
@@ -124,7 +124,7 @@ async function main(){
     // Capture everything before publishing either target. No cross-DB atomicity claimed.
     stage='source_question_capture';const questions=await captureSource(source,s=>{stage='source_question_'+s;});
     stage='source_content_capture';const editorial=await captureContent(source);
-    stage='publish_questions';const questionReport=await publishSnapshot(question,questions);
+    stage='publish_questions';const questionReport=await publishSnapshot(question,questions,undefined,s=>{stage='publish_question_'+s;});
     stage='publish_content';const contentReport=await publishContent(content,editorial);
     result={questions:questionReport,content:contentReport};
    }else{
