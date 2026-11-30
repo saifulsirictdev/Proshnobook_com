@@ -6,14 +6,31 @@ on:
         description: "Only inspect aggregate database size/statistics; do NOT dump or back up data"
         type: boolean
         default: false
+      restore_smoke_test:
+        description: "Synthetic Docker restore test only; no live database or secrets"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: encrypted-site-data-backup
   cancel-in-progress: false
 jobs:
+  restore-smoke:
+    if: ${{ inputs.restore_smoke_test == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore synthetic valid dump and reject invalid dump in isolated containers
+        run: node scripts/site-data-restore-smoke.cjs
   audit:
-    if: ${{ inputs.read_only_audit == true }}
+    if: ${{ inputs.restore_smoke_test != true && inputs.read_only_audit == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -37,7 +54,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   backup:
-    if: ${{ inputs.read_only_audit != true }}
+    if: ${{ inputs.restore_smoke_test != true && inputs.read_only_audit != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -52,7 +69,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BLOB_BACKUP_PASSPHRASE: ${{ secrets.BLOB_BACKUP_PASSPHRASE }}
         run: node scripts/site-data-backup-preflight.cjs
-      - name: Create read-only Neon dump and encrypted source snapshot
+      - name: Back up Neon read-only, verify encryption, and restore in isolated disposable database
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BLOB_BACKUP_PASSPHRASE: ${{ secrets.BLOB_BACKUP_PASSPHRASE }}

@@ -27,7 +27,7 @@ test('connection failures never leak stderr or credentials',()=>{
 });
 test('workflow audit path skips database dump and default backup remains opt-in manual',()=>{
   const y=fs.readFileSync('.github/workflows/site-data-backup.yml','utf8');
-  assert.match(y,/audit:\n    if: \$\{\{ inputs.read_only_audit == true \}\}/);
-  assert.match(y,/backup:\n    if: \$\{\{ inputs.read_only_audit != true \}\}/);
+  assert.match(y,/audit:\n    if: \$\{\{ inputs.restore_smoke_test != true && inputs.read_only_audit == true \}\}/);
+  assert.match(y,/backup:\n    if: \$\{\{ inputs.restore_smoke_test != true && inputs.read_only_audit != true \}\}/);
   assert.match(y,/default: false/);assert.doesNotMatch(y,/schedule:|push:/);
 });

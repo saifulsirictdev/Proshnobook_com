@@ -8,11 +8,11 @@ Set repository Actions secrets `DATABASE_URL` (actual Neon production database; 
 
 ## Run and save
 
-Once merged into main, run **Encrypted database and source backup (manual)** in Actions, selecting main. The workflow reads the database with pg_dump; no production migration or restore commands run. It saves a custom-format logical dump, its pg_restore table of contents and a git archive of the selected commit. It excludes cluster ownership/grants, external databases, secrets, ignored files and Blob contents. Database logical snapshot and source archive are not a coordinated snapshot with the earlier Blob archive: record the timestamps, and avoid site writes during migration planning.
+Run **Encrypted database and source backup (manual)** in Actions on the reviewed branch containing this version (currently `arena/25610643-proshnobook-com`). Do not merge or deploy Production merely to run a backup. Leave both `read_only_audit` and `restore_smoke_test` unchecked for a real backup. The workflow reads the database with pg_dump; no production migration or restore commands run. It saves a custom-format logical dump, its pg_restore table of contents and a git archive of the selected commit. It excludes cluster ownership/grants, external databases, secrets, ignored files and Blob contents. Database logical snapshot and source archive are not a coordinated snapshot with the earlier Blob archive: record the timestamps, and avoid site writes during migration planning.
 
-The archive and internal checksums are encrypted with the existing authenticated Blob backup format and decrypted/digest-checked locally before uploading an artifact. `pg_restore --list` validates the dump structure only, NOT complete restorability. No connection URL, pg_dump error details, customer rows or raw files are intentionally printed. Temporary files are removed; artifacts contain only encrypted archive and non-secret report and expire in seven days.
+The archive and internal checksums are encrypted with the existing authenticated Blob backup format and decrypted/digest-checked locally before uploading an artifact. `pg_restore --list` validates structure only. After encrypted-byte verification, the byte-identical original dump must also restore successfully with `--exit-on-error --single-transaction` into a fresh local PostgreSQL 18 Docker container. That container uses `--network none`, publishes no ports, receives no Production credentials, and mounts only the dump read-only. It is removed with its volumes in a finally block. Failure (including cleanup failure) prevents a success receipt/artifact. The version-2 receipt records `recovery.isolatedRestorePassed`, public-table and row totals; `applicationRecoveryTested` remains false. No connection URL, pg_dump error details, customer rows or raw files are intentionally printed. Temporary files are removed; artifacts contain only encrypted archive and non-secret report and expire in seven days.
 
-Use Termux `gh run download RUN_ID --repo smict9897/QuestionMaker.com --dir ~/storage/downloads/proshnobook-site-data-backup`. Upload BOTH `.tar.enc` and `.tar.enc.json` to private Drive before artifact expiry. Do not share your backup passphrase with the backup files. Mobile copies and Drive object existence do not replace a restore test.
+Use Termux `gh run download RUN_ID --repo saifulsirictdev/Proshnobook_com --dir ~/storage/downloads/proshnobook-site-data-backup`. Upload BOTH `.tar.enc` and `.tar.enc.json` to private Drive before artifact expiry. Do not share your backup passphrase with the backup files. Mobile copies and Drive object existence do not replace a restore test.
 
 ## Recovery verification and remaining work
 
@@ -25,3 +25,30 @@ Still needed before calling this a full website recovery package:
 - A separate trusted restore rehearsal and app/file decryption checks.
 
 Do not delete Vercel, Neon, Blob, domain settings, environment values or original keys based on this workflow alone. No configuration export, paid service or DNS change is authorized by this tooling.
+
+## Secret-free restore smoke test
+
+Select only `restore_smoke_test` on the same manual workflow. This job receives
+no application secrets and cannot audit/dump Neon: other jobs are explicitly
+excluded. It creates a tiny synthetic database with Unicode, JSON, a primary key
+and FK, dumps it, runs the isolated restore helper, checks two tables/two rows,
+and verifies rejection of a corrupt dump. This tests Docker orchestration, NOT
+live database recovery. Local tests also execute aggregate SQL in PGlite; most
+failure-path orchestration tests use injected subprocess mocks.
+
+## Current operator unblock
+
+The workspace has none of DATABASE_URL, BLOB_BACKUP_PASSPHRASE,
+QUESTION_DATABASE_URL or CONTENT_DATABASE_URL. Vercel lists DATABASE_URL as
+Production-only/sensitive, QUESTION_DATABASE_URL as Preview-only/sensitive, and
+no CONTENT_DATABASE_URL. GitHub secret-name enumeration is denied (403); the
+last actual audit run reported DATABASE_URL_MISSING. These checks do not prove
+that all GitHub secrets are absent, and no secret was decrypted or copied.
+
+Owner action: in this repository's Settings → Secrets and variables → Actions,
+securely set the two Owner prerequisites above, retaining the passphrase outside
+GitHub. Confirm the intended Neon branch and quota headroom. Do not paste values
+in chat or broaden Production variables to Preview. Once confirmed, run the
+manual backup from the reviewed branch with both diagnostic toggles false.
+Only after successful backup/restore and private Drive retention should data
+copy, synchronization, Preview connection setup and cutover proceed.

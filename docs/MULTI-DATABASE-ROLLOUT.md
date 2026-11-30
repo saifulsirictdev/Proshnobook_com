@@ -83,3 +83,60 @@ Supabase auth and binary object storage are separate decisions.
 
 No migration, schema push, account/financial writes or production promotion is
 part of the Stage 1 diagnostic.
+
+## Supabase empty-target preparation: applied, not cut over
+
+Project `kcbhtngcqdlwhnkfyyom` now has migration
+`20261130114634_content_store_v1_server_only` (provider migration version).
+The reviewed SQL lives in `scripts/supabase-content-schema.sql`; the isolated
+model reference is `prisma/content-store.prisma`. Neither is run by application
+builds. Do not run the canonical `prisma/schema.prisma` against this target.
+
+Before application, read-only catalog inspection found no public tables. The
+preparation bundle was backed up in Drive as file
+`1qW3PW5gbrRoCaPjCIqiisnLtTCGf9I-W` (44,518 bytes; MD5
+`4156f550a873b71947e79bb3b7111ff8`). This supplements the earlier tracked-source
+backup; neither is a production Neon data backup.
+
+Applied scope is only Category/Post/Page/Notice/Testimonial, with stable
+caller-supplied IDs, source-compatible scalar columns, unique/FK constraints,
+Category hierarchy and Post views index. Prisma supplies CUIDs and Page
+updatedAt when used later; SQL does not invent replacement IDs. Source Post
+published=true default is retained, but NO browser role has table privileges.
+RLS is enabled on all five tables with zero permissive policies. No auth,
+storage, finance, Setting or original Question schema was changed.
+
+Independent post-apply read-only checks verified all five tables have zero rows,
+RLS=true, policy count=0, and no effective SELECT/INSERT/UPDATE/DELETE/TRUNCATE/
+REFERENCES/TRIGGER privileges for anon or authenticated. No content was copied,
+no website environment variable or application client was changed, and no
+Production deployment was performed.
+
+Validation: five isolated PGlite PostgreSQL tests execute the DDL, compare fields
+to the current generated Prisma metadata, check constraints/Unicode/defaults,
+verify deny-by-default permissions (including provider-like default grants), and
+reject nonempty targets. Together with probe/audit/backup tests: 18/18 passed;
+TypeScript noEmit and git diff --check passed. Prisma migrate diff generation
+could not run because the sandbox cannot reach binaries.prisma.sh; the SQL was
+hand-reviewed and actually executed in local PostgreSQL/PGlite and Supabase,
+not claimed as Prisma-engine drift verification.
+
+### Next gate (still blocked)
+
+Obtain an encrypted live Neon backup plus actual restore validation and quota
+headroom before any source-data transfer or routing change. Prior Actions
+preflight reported DATABASE_URL_MISSING; do not repeat the dump workflow until
+secure operator configuration is ready. No secrets belong in chat. Supabase's
+empty schema and the earlier successful Prisma read-only probe are preparation,
+not completed three-provider integration. Approved-question synchronization,
+revocation, private/paid authorization, target app connection, and authenticated
+Preview validation remain outstanding.
+
+### Safe abandonment / rollback at this stage
+
+Leaving these empty, inaccessible tables in the unused target has no website
+routing effect. No rollback SQL is run automatically. Do not drop/reset the
+project, touch auth, or rerun the fail-on-nonempty SQL. If removing preparation is
+later necessary, first re-inventory rows and dependent objects and back up any
+new content; obtain explicit review. After cutover, preserving new writes and
+reverse synchronization remains mandatory before returning authority to Neon.
