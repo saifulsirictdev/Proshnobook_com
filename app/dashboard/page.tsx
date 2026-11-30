@@ -18,6 +18,8 @@ import {
   ArrowUpRight,
   Database,
   FileText,
+  Monitor,
+  CheckCircle2,
 } from "lucide-react";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -214,11 +216,19 @@ export default async function Dashboard({
             </span>
           </Link>
         </section>
-        {!w?.admin && (
-          <Link href="/wallet/send" className="block mb-4 qm-action-link">
-            TID দিয়ে শিক্ষককে Send Money করুন →
-          </Link>
-        )}
+        <Link href="/online-exams" className="tw-exam-card" aria-labelledby="dashboard-exam-title">
+          <span className="tw-exam-icon" aria-hidden="true"><Monitor size={32} /></span>
+          <div className="tw-exam-content">
+            <span className="tw-exam-eyebrow">আপনার অনলাইন এক্সাম রুম</span>
+            <h3 id="dashboard-exam-title">অনলাইনে ছাত্রছাত্রীদের পরীক্ষা নিন</h3>
+            <p>MCQ পরীক্ষা তৈরি করুন, লিংক বা কোড শেয়ার করুন, ফলাফল দেখুন।</p>
+            <span className="tw-exam-benefits">
+              <span><CheckCircle2 size={15} /> লিংক / কোডে অংশগ্রহণ</span>
+              <span><CheckCircle2 size={15} /> ফলাফল এক জায়গায়</span>
+            </span>
+          </div>
+          <span className="tw-exam-cta">পরীক্ষা তৈরি করুন <ArrowUpRight size={19} /></span>
+        </Link>
         <WorkspaceCards />
         <section className="tw-panel">
           <h2>আপনার অ্যাকাউন্ট, এক নজরে</h2>

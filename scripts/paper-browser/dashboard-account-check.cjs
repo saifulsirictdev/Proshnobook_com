@@ -161,6 +161,25 @@ const p=new URLSearchParams(location.search);window.testRole=p.get('role')||'TEA
             false,
             `overflow ${width} ${role} ${pageName}`,
           );
+          if (pageName === "dashboard") {
+            const exam = page.locator('a.tw-exam-card[href="/online-exams"]');
+            assert.equal(await exam.count(), 1);
+            assert.ok((await exam.innerText()).includes('অনলাইনে ছাত্রছাত্রীদের পরীক্ষা নিন'));
+            assert.equal(await page.locator('main a[href="/wallet/send"]').count(), 0);
+            assert.ok(await exam.evaluate(el => el.previousElementSibling.classList.contains('tw-creation-options') && el.nextElementSibling.classList.contains('tw-cards')));
+            await exam.focus();
+            assert.equal(await exam.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
+            if (width === 1440 && role === 'TEACHER') {
+              await exam.hover();
+              await page.waitForTimeout(250);
+              assert.notEqual(await exam.evaluate(el => getComputedStyle(el).transform), 'none');
+              await page.emulateMedia({ reducedMotion: 'reduce' });
+              assert.equal(await exam.evaluate(el => getComputedStyle(el).transform), 'none');
+              await page.emulateMedia({ reducedMotion: 'no-preference' });
+            }
+            await page.mouse.move(0, 0);
+            await exam.evaluate(el => el.blur());
+          }
           if (pageName === "wallet" && role === "TEACHER") {
             const recharge = page.locator("#recharge");
             assert.ok(await recharge.count());
