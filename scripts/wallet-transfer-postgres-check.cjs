@@ -475,6 +475,9 @@ withDisposableWalletDatabase(async (db) => {
     "PASS actual disposable PostgreSQL: advisory-lock bonus once, audited recharge, recipient-history failure rolls back both wallets/ledger, 8 concurrent retries credit once, received funds never become earnings.",
   );
 }).catch((error) => {
+  const location=String(error?.stack||'').match(/wallet-transfer-postgres-check\.cjs:(\d+):/);
+  const scalar=x=>typeof x==='number'||typeof x==='boolean'?x:undefined;
+  console.error('::error title=Disposable finance assertion::'+JSON.stringify({fixture:'localhost-only',line:location?Number(location[1]):null,kind:error?.name==='AssertionError'?'assertion':'runtime',actual:scalar(error?.actual),expected:scalar(error?.expected)}));
   console.error(
     `::error::Wallet transfer/finance rehearsal failed (${error?.name === "AssertionError" ? "assertion" : "runtime"}). No production resources or secret error details logged.`,
   );
