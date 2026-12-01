@@ -4,8 +4,8 @@
   .qm-app {
     --qm-ui-font: var(--qm-bangla), var(--qm-latin), "SolaimanLipi", sans-serif;
     font-family: var(--qm-ui-font) !important;
-    /* Phones/tablets retain their metrics. Desktop uses a 20px body and
-       a 16px floor for small interface labels via the PostCSS type pass. */
+    /* Phones/tablets retain their metrics. Desktop uses reference-sized UI
+       type without asking users to reduce their browser's zoom. */
     --qm-desktop-min-type: 0px;
     --qm-desktop-type-scale: 1;
     font-size: calc(1rem * var(--qm-desktop-type-scale, 1));
@@ -88,8 +88,8 @@
    Screen-only: mobile/tablet typography and printed PDFs stay unchanged. */
 @media screen and (min-width: 1024px) {
   .qm-app {
-    --qm-desktop-type-scale: 1.25;
-    --qm-desktop-min-type: 16px;
+    --qm-desktop-type-scale: 0.9;
+    --qm-desktop-min-type: 12px;
   }
   .qm-app :is(.qbs-panel, .tw-feature, .tw-panel, .hm-creation-heading) p {
     line-height: 1.7;

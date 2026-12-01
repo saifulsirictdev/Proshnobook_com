@@ -45,15 +45,18 @@ async function main() {
     const {chromium} = require('playwright-core');
     const browser = await chromium.launch({executablePath: process.env.CHROMIUM_EXECUTABLE_PATH, headless: true, args: ['--no-sandbox']});
     try {
-      for (const width of [390, 1366]) {
+      for (const width of [390, 1366, 1568]) {
         const page = await browser.newPage({viewport: {width, height: 1000}}), errors = [], pdfRequests = [];
         page.on('pageerror', error => errors.push(error.message));
         page.on('request', request => { if (/\.pdf(?:\?|$)|pdf\.worker|pdf\.min\.mjs/i.test(request.url())) pdfRequests.push(request.url()); });
         await page.goto(ORIGIN, {waitUntil: 'domcontentloaded'});
         await page.locator('.rp-book-library').scrollIntoViewIfNeeded();
         await page.waitForFunction(() => [...document.querySelectorAll('.rp-book-cover img')].slice(0, 2).every(i => i.complete && i.naturalWidth > 0), null, {timeout: 55000});
-        const metrics = await page.evaluate(() => ({columns: getComputedStyle(document.querySelector('.rp-book-library')).gridTemplateColumns.split(' ').length, overflow: document.documentElement.scrollWidth > innerWidth, loaded: [...document.querySelectorAll('.rp-book-cover img')].filter(i => i.complete && i.naturalWidth > 0).length}));
-        assert.equal(metrics.columns, width === 390 ? 2 : 4); assert.equal(metrics.overflow, false); assert.deepEqual(errors, []); assert.deepEqual(pdfRequests, []);
+        const metrics = await page.evaluate(() => ({columns: getComputedStyle(document.querySelector('.rp-book-library')).gridTemplateColumns.split(' ').length, overflow: document.documentElement.scrollWidth > innerWidth, loaded: [...document.querySelectorAll('.rp-book-cover img')].filter(i => i.complete && i.naturalWidth > 0).length, typeScale: getComputedStyle(document.body).getPropertyValue('--qm-desktop-type-scale').trim(), minimumType: getComputedStyle(document.body).getPropertyValue('--qm-desktop-min-type').trim()}));
+        assert.equal(metrics.columns, width === 390 ? 2 : width >= 1440 ? 5 : 4);
+        assert.equal(metrics.typeScale, width >= 1024 ? '0.9' : '1', 'deployed reference typography');
+        assert.equal(metrics.minimumType, width >= 1024 ? '12px' : '0px', 'mobile/desktop type floors');
+        assert.equal(metrics.overflow, false); assert.deepEqual(errors, []); assert.deepEqual(pdfRequests, []);
         await page.screenshot({path: `.cache/pdf-cover-production/live-${width}.png`});
         browserChecks.push({width, ...metrics, errors, pdfRequests}); await page.close();
       }

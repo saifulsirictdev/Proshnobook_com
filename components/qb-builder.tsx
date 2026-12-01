@@ -4,6 +4,7 @@ import {
   resolveEnglishField,
 } from "@/lib/english/editable-text";
 import { autoModelSections } from "@/lib/auto-model-paper";
+import { screenPreviewScale } from "@/lib/screen-preview-scale.cjs";
 import { loadEnglishPaper } from "@/app/actions/english-paper";
 import {
   PAPER_SECTION_ORDER,
@@ -615,13 +616,18 @@ export default function QbBuilder({
   useEffect(() => {
     const el = previewRef.current;
     if (!el) return;
-    const observer = new ResizeObserver(() =>
-      setPreviewScale(
-        Math.min(1, Math.max(0.1, (el.clientWidth - 8) / ((pw * 96) / 25.4))),
-      ),
+    const calculate = () => setPreviewScale(
+      screenPreviewScale(el.clientWidth - 8, pw, window.innerWidth),
     );
+    const observer = new ResizeObserver(calculate);
+    const desktop = window.matchMedia("(min-width: 1024px)");
     observer.observe(el);
-    return () => observer.disconnect();
+    desktop.addEventListener("change", calculate);
+    calculate();
+    return () => {
+      observer.disconnect();
+      desktop.removeEventListener("change", calculate);
+    };
   }, [pw, loading, items.length]);
   function sections(setName: string) {
     const base = s.seed + (setName === "খ" ? 7919 : 0);

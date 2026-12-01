@@ -9,6 +9,7 @@ import "@/components/desktop-polish.css";
 import "@/components/desktop-features.css";
 import "@/components/home/mobile-home.css";
 import "@/components/ready-papers/studio-responsive.css";
+import "@/components/desktop-reference.css";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
