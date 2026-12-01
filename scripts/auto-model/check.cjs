@@ -60,7 +60,7 @@ const { build, response } = require("./server.cjs");
         .getByRole("button", { name: "CQ সৃজনশীল / লিখিত", exact: true })
         .click();
       await page.evaluate(() => document.fonts.ready);
-      assert.match(await page.locator("fieldset").innerText(), /৭০|70/);
+      assert.match(await page.getByRole("group",{name:/কীভাবে প্রশ্ন বাছবেন/}).innerText(), /৭০|70/);
       await page.screenshot({
         path: path.join(proof, `starter-${width}.png`),
         fullPage: true,

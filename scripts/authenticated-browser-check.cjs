@@ -250,13 +250,13 @@ withDisposableWalletDatabase(async (db, { databaseUrl }) => {
       await page.goto(origin + "/question-builder", { waitUntil: "networkidle" });
       for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
-        await page.getByRole("button", { name: "Admission", exact: true }).click();
+        await page.getByRole("button", { name: /^Admission/ }).click();
         await page.getByLabel("পরীক্ষার প্রস্তুতির ধরন", { exact: true }).selectOption("medical-dental");
         await page.getByLabel("বিষয়", { exact: true }).selectOption("জীববিজ্ঞান");
         await page.getByLabel("প্রস্তুতির টপিক", { exact: true }).selectOption({ index: 1 });
         assert.ok((await page.locator("body").innerText()).includes("অফিশিয়াল বা বছরভিত্তিক যাচাইকৃত সিলেবাস নয়"));
         assert.ok(await page.getByRole("button", { name: "প্রশ্ন তৈরী করুন", exact: true }).isEnabled());
-        await page.getByRole("button", { name: "Job", exact: true }).click();
+        await page.getByRole("button", { name: /^Job/ }).click();
         assert.equal(await page.getByLabel("বিষয়", { exact: true }).inputValue(), "");
         await page.getByLabel("পরীক্ষার প্রস্তুতির ধরন", { exact: true }).selectOption("ntrca");
         await page.getByLabel("NTRCA শাখা", { exact: true }).selectOption("school");
