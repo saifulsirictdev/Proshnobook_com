@@ -74,15 +74,17 @@ async function runEnglishWorkflow({db,page,context,origin,setPhase,testPassword}
   const editor=page.locator('.inline-edit-box');
   await editor.getByRole('textbox',{name:instructionLabel,exact:true}).fill(marker);
   await click(editor.getByRole('button',{name:'সেভ',exact:true}));
-  await click(page.locator('summary').filter({hasText:'Page Setup ও অতিরিক্ত সেটিংস'}));
-  const metadata=page.locator('details').filter({has:page.getByText('Page Setup ও অতিরিক্ত সেটিংস',{exact:true})});
-  await metadata.getByRole('textbox',{name:'সময় (মিনিট বা পূর্ণ বিবরণ)',exact:true}).fill('2 hours');
-  await metadata.getByRole('textbox',{name:'পূর্ণমান',exact:true}).fill(String(blueprint.total));
-  await click(page.locator('summary').filter({hasText:'Page Setup ও অতিরিক্ত সেটিংস'}));
+  // Page setup now lives in the persistent settings rail, not a disclosure.
+  await openSettings();
+  await panel().getByRole('textbox',{name:'সময়',exact:true}).fill('2 hours');
+  await panel().getByRole('textbox',{name:'পূর্ণমান',exact:true}).fill(String(blueprint.total));
+  await closeSettings();
   await waitPaper(count);
   assert.ok((await page.locator('#paper .paper-sheet').allTextContents()).join(' ').includes(marker));
   await savePaper();
   let stored=await saved(key);assert.notEqual(stored.updatedAt,initial.updatedAt);assert.equal(stored.builderSettings.edits[last.id].englishText["t.0.instruction"],marker);assert.equal(stored.builderSettings.cfg.fontSize,12);
+  assert.equal(stored.builderSettings.info.minutes,'2 hours');
+  assert.equal(stored.builderSettings.info.marks,String(blueprint.total));
   assert.equal(JSON.stringify(stored.output),originalTasks,'Layout edits must not mutate source tasks/keys');
   setPhase(label+'_repeat_save_header');
   const headerEditor=page.getByRole('region',{name:'ডিফল্ট হেডার সম্পাদনা',exact:true});
@@ -107,6 +109,7 @@ async function runEnglishWorkflow({db,page,context,origin,setPhase,testPassword}
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Mobile controls must not widen the viewport');
   setPhase(label+'_print_and_pdf');
   await click(page.getByRole('button',{name:'ডাউনলোড',exact:true}));
+  await click(page.getByRole('dialog',{name:'কোন ফরম্যাটে ডাউনলোড করবেন?',exact:true}).getByRole('button',{name:/^PDF/}));
   await page.waitForFunction(()=>window.__englishPrintCalls===1);
   // Real Chromium print CSS/PDF, not a claim about a physical printer or native mobile dialog.
   const file=path.join(out,label+'.pdf');await page.pdf({path:file,format:'A4',printBackground:true,preferCSSPageSize:true});
