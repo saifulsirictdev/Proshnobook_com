@@ -109,9 +109,16 @@ truncated JSON. Do not infer connection metrics from the truncated first notice.
 
 ## Latest controlled activation
 
-Production no longer uses only the earlier deployment: controlled read release
-**dpl_4b5uN45v67WzCJWrqsyZrDYnXnU2** / e8864fa2aba6cc4b8d9a1026d63302b1c1dc8ae9
-is READY/PROMOTED with both read modes enabled and the public metadata cache.
-See NEON-THREE-PROJECT-ROLLOUT.md for exact evidence and rollback. No CU-hour
-saving is claimed. PR 38 is unmerged, recurring refresh is NOT active, and broad
-suite failures remain unresolved; stale copies safely revert to canonical at 24h.
+Last verified Production is **dpl_FYpWJ3ZwKaiiMMRKiAzhuhvbXEXe** /
+**c734fb53c36a94fae83dbba6f82c55e5a76c861d**, READY/PROMOTED with both read modes
+and the public metadata cache enabled. PR 38 was merged; workflow 435995287 is
+active on main. Manual dispatcher 46477406706 and child refresh 46477425034 both
+succeeded. A cron-fired execution has not been observed. Retain operator branch
+`arena/25610643-proshnobook-com`, which the dispatcher references.
+
+See NEON-THREE-PROJECT-ROLLOUT.md for evidence, schedule and rollback, and
+REMAINING-RELEASE-WORK.md for regression status. This cleanup is not a new
+production deployment. Broad suite failures, authenticated production target-hit,
+private access, fallback/outage/load, current quota/locality and measured CU-hour
+savings remain unverified. No compute saving is claimed. Stale copies safely
+revert to canonical at 24 hours; all auth/finance/writes remain canonical.

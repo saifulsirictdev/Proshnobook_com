@@ -35,10 +35,10 @@ test("school catalog covers 6–12, reuses shared books and resolves subject cha
   assert.ok(school.marketChapters("6", subject).length > 0);
   assert.deepEqual(school.marketChapters("6", "unknown"), []);
 });
-test("PDF-first homepage keeps the teacher marketplace discoverable", () => {
+test("PDF-first homepage exposes supported creation paths without retired teacher marketplace", () => {
   const home = fs.readFileSync("components/home/pdf-library-home.tsx", "utf8");
-  assert.match(home, /href="\/marketplace"/);
-  assert.match(home, /শিক্ষকদের প্রশ্নপত্র দেখুন/);
+  assert.doesNotMatch(home, /href="\/marketplace"|শিক্ষকদের প্রশ্নপত্র দেখুন/);
+  for (const path of ["/question-builder", "/ready-papers", "/online-exams"]) assert.ok(home.includes(`href="${path}"`));
 });
 test("A4 ratio, mobile two-column cards and safe metadata-only display are explicit", () => {
   const css = fs.readFileSync("components/marketplace-home.css", "utf8");

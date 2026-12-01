@@ -58,13 +58,14 @@ test("animation respects reduced motion, pauses outside viewport and cleans up t
   assert.match(source, /observer.disconnect/);
   assert.doesNotMatch(source, /\bfetch\s*\(|localStorage|savePaper/);
 });
-test("marketplace homepage no longer mounts the legacy demo", () => {
+test("PDF-library homepage no longer mounts the legacy marketplace or demo", () => {
   const page = fs.readFileSync("app/page.tsx", "utf8");
   assert.doesNotMatch(
     page,
     /PaperAnimation|CreationPaths|HomeStats|HomeStarter/,
   );
-  assert.match(page, /MarketplacePaperCards/);
+  assert.doesNotMatch(page, /MarketplacePaperCards/);
+  assert.match(page, /PdfLibraryHome/);
 });
 
 test("demo sheet and headings use Kalpurush without altering actual paper font choices", () => {

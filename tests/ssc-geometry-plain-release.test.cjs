@@ -7,6 +7,16 @@ function database(initial=[],fail){
 }
 const actor='vercel-owner-release:'+'b'.repeat(40);
 const original=require('../scripts/helpers/ssc-math-historical-release-fixture.cjs').historicalReleaseFixture(require('../scripts/question-bank/release-ssc-math.cjs')).records.map(q=>({...q,approved:true}));
+// Synthetic current-policy fixture. Never a prepared/published content record.
+const api = release.load();
+const geometryTopic = original.find(q=>api.mathDivision(q.topic)?.id==='geometry').topic;
+const compliantWritten = ['construction','theorem'].map((kind,i)=>({
+ id:`test-only-geometry-${kind}`,category:'Class 9',subject:'গণিত',topic:geometryTopic,lang:'Bangla',correct:'',difficulty:'MEDIUM',approved:true,source:'TEST_ONLY_NOT_FOR_PUBLICATION',
+ text:i===0?'একটি নির্দিষ্ট বাহুর দৈর্ঘ্য ব্যবহার করে সমবাহু ত্রিভুজ অঙ্কন করো।':'ত্রিভুজের দুই বাহু সমান হলে তাদের বিপরীত কোণ দুইটি সমান—প্রমাণ করো।',
+ options:{stimulus:`স্বতন্ত্র পরীক্ষার নমুনা ${kind}`,subQuestions:{k:'প্রয়োজনীয় সংজ্ঞা লেখো।',kh:i===0?'নির্মাণের ধাপ লেখো।':'প্রমাণের যুক্তি লেখো।',g:'সম্পূর্ণ সমাধান ব্যাখ্যা করো।'},marks:{k:2,kh:4,g:4}},
+ explanation:'এটি লেনদেন যাচাইয়ের স্বতন্ত্র পরীক্ষামূলক নমুনা, প্রকাশযোগ্য প্রশ্ন নয়।'
+}));
+for(const row of compliantWritten) assert.equal(api.autoModelRowKind(row),'CQ');
 test('supplement preview pins exactly 50 canonical prepared IDs across five scopes',()=>{
  assert.equal(plan.records.length,50);assert.equal(plan.scopes.length,5);assert.equal(new Set(plan.records.map(q=>q.id)).size,50);
  assert.equal(plan.digest,'edf0452c7c8345c055e2cc4115be9e0ef0a0b6dc3b96d821e62aca0b660f7b6d');
@@ -16,9 +26,9 @@ test('explicit fifty-question owner acknowledgement/digest/actor required before
   const db=database();await assert.rejects(release.publish(db,plan,digest,who,ack));assert.equal(db.calls,0);
  }
 });
-test('approve only the fifty new canonical IDs; live-style approved stock satisfies all quotas; repeat idempotent',async()=>{
+test('approve only the fifty new canonical IDs; synthetic current-policy stock satisfies all quotas; repeat idempotent',async()=>{
  const other={...original[0],id:'unrelated-pending',category:'Class 6',approved:false};
- const db=database([...original,other]);const r=await release.publish(db,plan,plan.digest,actor,release.ACK);
+ const db=database([...original,...compliantWritten,other]);const r=await release.publish(db,plan,plan.digest,actor,release.ACK);
  assert.equal(r.insertedPending,50);assert.equal(r.newlyApproved,50);assert.equal(r.approvedCanonical,50);assert.equal(r.teacherCertified,false);
  assert.equal(r.applicationAutoModel.runs.length,5);assert.ok(r.applicationAutoModel.runs.every(x=>x.diagramQuestions<=5&&x.mcq===30));
  assert.equal(r.applicationAutoModel.writtenItems,23);assert.equal(db.rows.find(q=>q.id==='unrelated-pending').approved,false);
@@ -31,4 +41,11 @@ test('changed canonical content and alias duplicate never get blanket approved',
 });
 test('failed full-bank model verification rolls approval back, retaining Pending only',async()=>{
  const db=database();await assert.rejects(release.publish(db,plan,plan.digest,actor,release.ACK));assert.equal(db.rows.length,50);assert.ok(db.rows.every(q=>!q.approved));
+});
+
+test('historical stock without figure-free construction and theorem rejects publication and rolls approval back',async()=>{
+ const db=database(original);
+ await assert.rejects(release.publish(db,plan,plan.digest,actor,release.ACK),/Written model regression/);
+ assert.equal(db.rows.filter(q=>plan.records.some(r=>r.id===q.id)&&q.approved).length,0);
+ for(const q of original)assert.deepEqual(db.rows.find(r=>r.id===q.id),q);
 });

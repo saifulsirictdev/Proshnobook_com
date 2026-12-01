@@ -48,17 +48,20 @@ test("public sample is a flattened PNG with Bengali text and fixed dimensions, n
 });
 test("sample route validates id and status boundary, ignores query paging, rechecks revocation and fails closed", async () => {
   const id = "a".repeat(64);
-  let row = { value: "approved" },
+  const value = status => JSON.stringify({ ownerId: "official", status });
+  let role = "ADMIN";
+  let row = { value: value("approved") },
     calls = 0,
     rendered = 0,
     change = false;
   const route = load("app/api/marketplace/[id]/sample/route.ts", {
     "@/lib/db": {
       db: {
+        user: { findUnique: async () => ({ role }) },
         setting: {
           findUnique: async () => {
             calls++;
-            return change && calls === 2 ? { value: "revoked" } : row;
+            return change && calls === 2 ? { value: value("revoked") } : row;
           },
         },
       },
@@ -66,7 +69,7 @@ test("sample route validates id and status boundary, ignores query paging, reche
     "@/lib/marketplace": { MARKET_PREFIX: "market:submission:v1:" },
     "@/lib/marketplace-sample": {
       publicMarketSample: (raw) =>
-        raw === "approved"
+        JSON.parse(raw).status === "approved"
           ? { excerpts: ["bounded"], questionCount: 20 }
           : null,
     },
@@ -91,12 +94,16 @@ test("sample route validates id and status boundary, ignores query paging, reche
   assert.equal(r.headers.get("Content-Type"), "image/png");
   assert.match(r.headers.get("Cache-Control"), /no-store/);
   assert.equal(await r.text(), "png-bytes");
-  row = { value: "pending" };
+  role = "TEACHER";
+  assert.equal((await get(id)).status, 404);
+  assert.equal(rendered, 1);
+  role = "ADMIN";
+  row = { value: value("pending") };
   assert.equal((await get(id)).status, 404);
   assert.equal(rendered, 1);
   row = null;
   assert.equal((await get(id)).status, 404);
-  row = { value: "approved" };
+  row = { value: value("approved") };
   calls = 0;
   change = true;
   assert.equal((await get(id)).status, 404);

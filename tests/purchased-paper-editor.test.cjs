@@ -121,7 +121,12 @@ test("purchased setup uses private receipt, skips bank checkout and does not sav
   assert.match(setup, /validatePurchase\(row.value, buyerId, id\)/);
   assert.match(setup, /<QbBuilder/);
   assert.doesNotMatch(setup, /PaidBuilderGate|QbSavePaper/);
-  assert.match(builder, /!purchased && !english && <WalletCheckout/);
+  // Only a deliberately requested bank replacement mounts checkout. Purchased
+  // copies are blocked before requesting alternatives; download uses its receipt.
+  const action = builder.slice(builder.indexOf("async function questionAction("), builder.indexOf("const history ="));
+  assert.ok(action.indexOf("if (purchased)") < action.indexOf('fetch("/api/qb/replacement"'));
+  assert.match(action, /if \(purchased\) \{[\s\S]*?return;/);
+  assert.match(builder, /checkoutAlternative && \([\s\S]*?<WalletCheckout/);
   assert.match(builder, /checkPurchasedPaperAccess\(purchased.id\)/);
   assert.match(
     builder,

@@ -4,7 +4,7 @@ function load(file,mocks={}){const m=new Module(file,module);m.paths=module.path
 const json=p=>JSON.parse(fs.readFileSync(p,'utf8')),hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const data=load('lib/nctb-data.ts'),mcq=load('lib/mcq-import.ts',{'@/lib/nctb-data':data}),prov=load('lib/question-provenance.ts');
 const upload=load('lib/question-json-import.ts',{'./nctb-data':data,'./mcq-import':mcq,'./question-provenance':prov});
-const auto=load('lib/auto-model.ts',{'./nctb-data':data,'./subject-model-policy':load('lib/subject-model-policy.ts',{'./nctb-data':data}),'./question-tables':load('lib/question-tables.ts', {"./ssc-biology-assets":load("lib/ssc-biology-assets.ts")})});
+const auto=load('lib/auto-model.ts',{'./nctb-data':data,'./question-provenance':prov,'./subject-model-policy':load('lib/subject-model-policy.ts',{'./nctb-data':data}),'./question-tables':load('lib/question-tables.ts', {"./ssc-biology-assets":load("lib/ssc-biology-assets.ts")})});
 for(const [chapter,counts,seeds,families,slices,native] of [[10,{MCQ:150,CQ:120,SQ:50},6,[12,12,10],3,1]]){
  const base=`content/question-bank/ssc/math/chapter-${chapter}/`,manifest=json(base+'targets-v1-manifest.json'),review=json(base+manifest.validation.file);
  const inputs=manifest.files.map(f=>json(base+f.file)),all=inputs.flatMap(b=>b.items),size=Object.values(counts).reduce((a,b)=>a+b,0);
@@ -47,8 +47,8 @@ for(const [chapter,counts,seeds,families,slices,native] of [[10,{MCQ:150,CQ:120,
   for(const flag of ['teacherApproved','diagramTeacherApproved','assetsDeployed','assetLiveAvailabilityVerified','databaseCountVerified','fullChapterTextbookRead','boardSearchExhaustive'])assert.equal(review[flag],false,flag);
   assert.deepEqual(review.importedCounts,{MCQ:0,CQ:0,SQ:0});assert.deepEqual(review.remaining,{MCQ:0,CQ:0,SQ:0});assert.equal(review.targetMet,true);
  });
- test(`chapter ${chapter}: illustrated imported rows stay self-contained for AutoModel`,()=>{
-  for(const input of inputs){const parsed=upload.parseQuestionUpload(JSON.stringify(input),scope);for(const [i,row] of parsed.records.entries())assert.equal(auto.autoModelRowKind({...row,topic:scope.topic}),input.items[i].type==='SQ'?'SHORT':input.items[i].type);}
+ test(`chapter ${chapter}: imported rows preserve content and respect current AutoModel figure/marks policy`,()=>{
+  for(const input of inputs){const parsed=upload.parseQuestionUpload(JSON.stringify(input),scope);for(const [i,row] of parsed.records.entries())require('./helpers/imported-math-policy.cjs')(auto,row,input.items[i].type,scope.topic);}
  });
 }
 test('height source adaptations disclose level-ground/vertical-object modelling assumptions',()=>{

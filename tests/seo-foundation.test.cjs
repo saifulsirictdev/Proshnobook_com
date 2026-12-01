@@ -54,7 +54,7 @@ test("guide exposes readable answers, tool links and matching safe breadcrumb sc
   for (const path of [
     "/question-builder",
     "/ready-papers",
-    "/marketplace",
+    "/teachers/proshnobook",
     "/contact-us",
     "/terms",
   ])

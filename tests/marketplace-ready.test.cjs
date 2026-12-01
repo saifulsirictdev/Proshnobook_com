@@ -31,6 +31,7 @@ function load(file, mocks = {}) {
 }
 const raster = load("lib/marketplace-raster.ts");
 function setup() {
+  let role = "ADMIN";
   let session = "u",
     queue = Promise.resolve(),
     puts = [];
@@ -69,7 +70,7 @@ function setup() {
     },
     user: {
       findUnique: async ({ where }) =>
-        ["u", "v"].includes(where.id) ? { id: where.id } : null,
+        ["u", "v"].includes(where.id) ? { id: where.id, role } : null,
     },
   };
   const actions = load("app/actions/marketplace-ready.ts", {
@@ -98,6 +99,7 @@ function setup() {
     id,
     puts,
     setSession: (v) => (session = v),
+    setRole: (v) => (role = v),
     receipt,
   };
 }
@@ -133,7 +135,7 @@ test("raster allowlist rejects PDF, arbitrary hosts, credentials, query strings 
   );
   assert.equal(raster.rasterSnapshot({ questions: [] }), null);
 });
-test("owner exports normalized PNG only, bounded slots cannot be replayed, no original PDF in draft", async () => {
+test("official ADMIN exports normalized PNG only, bounded slots cannot be replayed, no original PDF in draft", async () => {
   const x = setup(),
     batch = await x.actions.beginReadyMarketExport(x.id);
   assert.equal(batch.ok, true);
@@ -226,4 +228,13 @@ test("ready export UI captures only final question sheets and omits edit handles
   assert.match(view, /checkPurchasedPaperAccess\(purchaseId\)/);
   assert.match(view, /প্রশ্নবুক\.কম/);
   assert.doesNotMatch(view, /sourceUrl|\.pdf\?/);
+});
+
+test("teacher export is denied even with an owned receipt and makes no storage writes", async () => {
+  const x = setup();
+  x.setRole("TEACHER");
+  const before = [...x.store];
+  assert.equal((await x.actions.beginReadyMarketExport(x.id)).ok, false);
+  assert.deepEqual([...x.store], before);
+  assert.equal(x.puts.length, 0);
 });

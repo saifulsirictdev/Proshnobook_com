@@ -12,6 +12,7 @@ async function guardActionCheck(db,api){
  m.require=id=>{
   if(id==='@/auth')return {auth:async()=>({user:{id:'readonly-stock-probe-not-a-login',role:'TEACHER'}})};
   if(id==='@/lib/db')return {db:readonly};
+  if(id==='@/lib/question-read-model')return require('./helpers/canonical-question-reader.cjs')(readonly);
   if(id==='@/lib/auto-model-provider')return {requestAutoModelGap:async()=>{providerCalls++;throw Error('Provider forbidden in read-only probe');}};
   return require(id.startsWith('@/')?path.join(ROOT,id.slice(2))+'.ts':id);
  };

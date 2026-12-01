@@ -16,7 +16,7 @@ import Studio from '${root}/components/ready-papers/studio';import Builder from 
 import {readySnapshotSchema}from '${root}/lib/ready-commerce';import{settingsSchema}from '${root}/lib/paper-builder';
 import '${root}/components/ready-papers/studio-responsive.css';
 const canvas=document.createElement('canvas');canvas.width=800;canvas.height=1000;const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,800,1000);ctx.fillStyle='black';ctx.font='22px serif';ctx.fillText('1. Original scanned question',50,100);window.paperImage=canvas.toDataURL();
-window.events=[];window.failSave=false;window.saveDelay=250;
+window.events=[];window.failSave=false;window.saveDelay=250;window.print=()=>window.events.push({kind:"print"});
 if(new URLSearchParams(location.search).has('fresh')){localStorage.removeItem('ready-saved');history.replaceState({},'','/');}
 const snapshot=readySnapshotSchema.parse({edits:{},headerStyle:'simple',headerSettings:settingsSchema.parse({}),headerLine:true,headerGap:2,header:{school:'Test School',exam:'Test Exam',subject:'Math',time:'',marks:''}});
 const purchase={id:'receipt',selected:[1],paperId:'paper',snapshot:localStorage.getItem('ready-saved')?readySnapshotSchema.parse(JSON.parse(localStorage.getItem('ready-saved'))):snapshot};
@@ -27,6 +27,7 @@ createRoot(document.getElementById('root')).render(location.pathname==='/qb'?<Bu
 `,
 );
 const mockActions = `export async function saveReadyPurchase(receipt,snapshot,selected){window.events.push({kind:'save-start',snapshot,selected});await new Promise(r=>setTimeout(r,window.saveDelay));if(window.failSave){window.events.push({kind:'save-fail'});return {ok:false,error:'Test save failed'};}window.saved=structuredClone(snapshot);localStorage.setItem('ready-saved',JSON.stringify(snapshot));window.events.push({kind:'save-ok'});return {ok:true};}
+export async function saveReadyAnswers(){throw Error('Answer workers must remain unmounted');}export async function explainReadyQuestion(){throw Error('Provider calls forbidden');}
 export async function getReadyPurchase(){return null;}export async function quoteReadyPaper(){return {ok:false};}export async function checkoutReadyPaper(){return {ok:false};}
 export async function listPaperHeaders(){return [];}export async function savePaperHeader(){return {ok:true};}
 export async function beginReadyMarketExport(){throw Error('Not part of this test');}export async function uploadReadyMarketPage(){throw Error('Not part of this test');}
@@ -70,7 +71,7 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
             namespace: "fixture",
           }));
           b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
-            contents: `export {renderEdited,suggestMargins} from '${root}/lib/ready-paper-browser';export async function loadPdfImages(){return [window.paperImage,window.paperImage];}export async function saveLocal(){}export async function loadLocal(){return null;}`,
+            contents: `export {renderEdited,suggestMargins} from '${root}/lib/ready-paper-browser';export async function readReadyPageText(){throw Error('Removed text-extraction panel must remain unmounted');}export async function loadPdfImages(){return [window.paperImage,window.paperImage];}export async function saveLocal(){}export async function loadLocal(){return null;}`,
             resolveDir: root,
           }));
         },
@@ -92,7 +93,7 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
   );
   fs.writeFileSync(
     path.join(out, "index.html"),
-    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/global.css"><link rel="stylesheet" href="/app.css"><style>:root{--font-en:serif;--font-bn:serif;--qk-body:serif;--qk-head:serif}body{margin:0;background:#f1f5f9}@page{size:A4;margin:0}</style><div id="root"></div><script src="/app.js"></script>',
+    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/global.css"><link rel="stylesheet" href="/app.css"><style>:root{--font-en:serif;--font-bn:serif;--qk-body:serif;--qk-head:serif}body{margin:0;background:#f1f5f9}@page{size:A4;margin:0}</style><div id="root" class="qm-app"></div><script src="/app.js"></script>',
   );
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, "http://local");
@@ -161,185 +162,69 @@ export async function quoteQuestions(){return {ok:true,total:0,balance:2000,coun
         await page.locator(".rp-answer-tools,.rp-phone-answer").count(),
         0,
       );
-      if (width < 640)
-        await page
-          .getByRole("button", { name: "Header ও Edit controls", exact: true })
-          .click();
-      const font = page.getByLabel("প্রশ্ন ও হেডারের ফন্ট", { exact: true });
-      await font.selectOption("serif");
-      const margin = page.getByLabel("পেজ মার্জিন", { exact: true });
-      const normal = await page
-        .locator(".rp-print-sheet")
-        .evaluate((e) => ({
-          width: e.offsetWidth,
-          padding: getComputedStyle(e).paddingLeft,
-        }));
-      await margin.selectOption("narrow");
-      const narrow = await page
-        .locator(".rp-print-sheet")
-        .evaluate((e) => ({
-          width: e.offsetWidth,
-          padding: getComputedStyle(e).paddingLeft,
-        }));
-      assert.equal(normal.width, narrow.width);
-      assert.ok(parseFloat(narrow.padding) < parseFloat(normal.padding));
-      await font.selectOption("kalpurush");
-      await page
-        .getByRole("button", { name: "প্রশ্নের লেখা Edit", exact: true })
-        .click();
-      if (width < 640)
-        await page
-          .getByRole("button", { name: "প্রিভিউতে ফিরুন ↓", exact: true })
-          .click();
-      const raster = page.locator(".rp-raster-tools");
+      const gap = page.getByLabel("হেডার প্রশ্নের gap", {exact:true});
+      const normalWidth = await page.locator('.rp-canvas-panel .rp-print-sheet').evaluate(e=>e.offsetWidth);
+      await gap.focus();
+      await gap.press('End');
+      assert.equal(await gap.inputValue(),'15');
+      assert.equal(await page.locator('.rp-canvas-panel .rp-print-sheet').evaluate(e=>e.offsetWidth),normalWidth);
+      // Current Studio uses direct image masks/text, not the removed region OCR/
+      // reconstruction panel. These actions must edit/save/print the real raster.
+      assert.equal(await page.getByRole("button", {name:"এই অংশের লেখা পড়ুন (OCR)",exact:true}).count(),0);
+      await page.getByRole("button", {name:"ঢেকে দিন",exact:true}).click();
+      const raster=page.locator(".rp-raster-tools");
       await raster.waitFor();
       await raster.scrollIntoViewIfNeeded();
-      const box = await raster.boundingBox();
-      await page.mouse.move(
-        box.x + box.width * 0.02,
-        box.y + box.height * 0.04,
-      );
+      const box=await raster.boundingBox();
+      await page.mouse.move(box.x+box.width*.02,box.y+box.height*.04);
       await page.mouse.down();
-      await page.mouse.move(
-        box.x + box.width * 0.85,
-        box.y + box.height * 0.25,
-        { steps: 8 },
-      );
+      await page.mouse.move(box.x+box.width*.85,box.y+box.height*.25,{steps:8});
       await page.mouse.up();
-      const text = page.getByLabel("নতুন বা বদলানো প্রশ্নের লেখা", {
-        exact: true,
-      });
-      if (width === 1280 && process.env.WORD_WORKSPACE_OCR === "1") {
-        await page
-          .getByRole("button", {
-            name: "এই অংশের লেখা পড়ুন (OCR)",
-            exact: true,
-          })
-          .click();
-        await page
-          .getByText(/OCR পড়া হয়েছে/)
-          .first()
-          .waitFor({ timeout: 120000 });
-        assert.match(await text.inputValue(), /Original/i);
-        results.push({ localRegionOCR: true });
-      }
-      await text.fill("Edited scan text");
-      assert.equal(
-        await page
-          .getByRole("toolbar", { name: "লেখার Home ফরম্যাটিং" })
-          .count(),
-        0,
-      );
-      await page
-        .getByRole("toolbar", { name: "লেখার Home ফরম্যাটিং" })
-        .waitFor();
-      await page.getByRole("button", { name: "bold", exact: true }).click();
-      await page
-        .getByRole("button", {
-          name: "যাচাই করে লেখা প্রয়োগ করুন",
-          exact: true,
-        })
-        .click();
       await page.locator(".rp-question-raster").waitFor();
-      if (width < 640)
-        await page
-          .getByRole("button", { name: "প্রিভিউতে ফিরুন ↓", exact: true })
-          .click();
-      const preview = page.locator(".rp-canvas-panel .rp-action-print");
-      await page.evaluate(() => {
-        window.failSave = true;
-        window.saveDelay = 350;
-      });
-      await preview.click();
-      await page
-        .getByText("Test save failed", { exact: true })
-        .first()
-        .waitFor();
-      assert.equal(await page.locator("#ready-print").count(), 0);
-      assert.equal(await text.inputValue(), "Edited scan text");
-      await page.evaluate(() => {
-        window.failSave = false;
-        window.saveDelay = 600;
-        window.events = [];
-      });
-      await preview.click();
-      assert.equal(await page.locator("#ready-print").count(), 0);
-      await page.locator("#ready-print .rp-print-sheet").waitFor();
-      assert.ok(
-        await page.evaluate(() =>
-          window.events.some((e) => e.kind === "save-ok"),
-        ),
-      );
-      assert.equal(
-        await page.evaluate(() => window.saved.headerSettings.cfg.marginLeft),
-        24,
-      );
-      assert.equal(
-        await page.evaluate(() => window.saved.edits[1].texts[0].text),
-        "Edited scan text",
-      );
-      assert.equal(
-        await page.evaluate(() => window.saved.edits[1].texts[0].style.bold),
-        true,
-      );
-      const screenFont = await page
-        .locator("#ready-print .rp-print-header")
-        .evaluate((e) => getComputedStyle(e).fontFamily);
-      assert.match(screenFont, /QmPaperKalpurush/);
-      await page.emulateMedia({ media: "print" });
-      const printFont = await page
-        .locator("#ready-print .rp-print-header")
-        .evaluate((e) => getComputedStyle(e).fontFamily);
-      assert.equal(screenFont, printFont);
-      await page.pdf({
-        path: path.join(out, `ready-${width}.pdf`),
-        preferCSSPageSize: true,
-      });
-      await page.emulateMedia({ media: "screen" });
-      if (width === 1280) {
-        await page
-          .getByRole("button", { name: "Edit-এ ফিরুন", exact: true })
-          .first()
-          .click();
-        await preview.click();
-        await page
-          .getByLabel("প্রতিষ্ঠানের নাম", { exact: true })
-          .fill("Changed while saving");
-        await page
-          .getByText(/প্রস্তুতির সময় সম্পাদনা বদলেছে/)
-          .first()
-          .waitFor();
-        assert.equal(await page.locator("#ready-print").count(), 0);
-        assert.equal(
-          await page
-            .getByLabel("প্রতিষ্ঠানের নাম", { exact: true })
-            .inputValue(),
-          "Changed while saving",
-        );
-        await preview.click();
-        await page.locator("#ready-print .rp-print-sheet").waitFor();
-        results.push({ concurrentEditBlocksStalePreview: true });
-      }
+      await page.getByLabel("নতুন লেখা",{exact:true}).fill("Edited scan text");
+      await page.getByLabel("Font size",{exact:true}).fill("22");
+      await page.getByRole("button",{name:"লেখা বসান",exact:true}).click();
+      await raster.waitFor();
+      await raster.click({position:{x:40,y:45}});
+      await page.locator(".rp-question-raster").waitFor();
+      const print=page.locator(".rp-canvas-panel .rp-action-print");
+      await page.evaluate(()=>{window.failSave=true;window.saveDelay=350;window.events=[];});
+      await print.click();
+      await page.getByText("Test save failed",{exact:true}).first().waitFor();
+      assert.equal(await page.locator("#ready-print .rp-print-sheet").count(),0);
+      assert.equal(await page.evaluate(()=>window.events.filter(e=>e.kind==='print').length),0);
+      assert.equal(await page.getByLabel("নতুন লেখা",{exact:true}).inputValue(),"Edited scan text");
+      await page.evaluate(()=>{window.failSave=false;window.saveDelay=600;window.events=[];});
+      await print.click();
+      await page.waitForFunction(()=>document.querySelector('.rp-studio').inert);
+      assert.equal(await page.locator("#ready-print .rp-print-sheet").count(),0);
+      assert.equal(await page.evaluate(()=>window.events.filter(e=>e.kind==='print').length),0);
+      await page.waitForFunction(()=>window.events.some(e=>e.kind==='print'));
+      await page.waitForFunction(()=>!document.querySelector('.rp-studio').inert);
+      const events=await page.evaluate(()=>window.events.map(e=>e.kind));
+      assert.ok(events.indexOf('save-ok')>=0&&events.indexOf('save-ok')<events.indexOf('print'));
+      assert.equal(await page.locator("#ready-print .rp-print-sheet").count(),1);
+      assert.equal(await page.evaluate(()=>window.saved.headerGap),15);
+      assert.equal(await page.evaluate(()=>window.saved.edits[1].masks.length),1);
+      assert.equal(await page.evaluate(()=>window.saved.edits[1].texts[0].text),"Edited scan text");
+      assert.equal(await page.evaluate(()=>window.saved.edits[1].texts[0].size),22);
+      const screenFont=await page.locator("#ready-print .rp-print-header").evaluate(e=>getComputedStyle(e).fontFamily);
+      assert.match(screenFont,/QmPaperKalpurush/);
+      await page.emulateMedia({media:'print'});
+      assert.equal(await page.locator("#ready-print .rp-print-header").evaluate(e=>getComputedStyle(e).fontFamily),screenFont);
+      await page.pdf({path:path.join(out,`ready-${width}.pdf`),preferCSSPageSize:true});
+      await page.emulateMedia({media:'screen'});
+      assert.equal(await page.locator('.rp-stage-preview').count(),0);
+      assert.equal(await page.locator('.rp-stage-edit').count(),1);
       await page.reload();
-      await page.locator(".rp-stage-edit .rp-question-raster").waitFor();
-      assert.equal(
-        await page.getByLabel("পেজ মার্জিন", { exact: true }).inputValue(),
-        "narrow",
-      );
-      assert.ok(
-        (await page.locator("summary").allTextContents()).includes(
-          "যোগ করা লেখা Edit করুন",
-        ),
-      );
-      assert.deepEqual(errors, []);
-      results.push({
-        width,
-        saveFailurePreservesEdits: true,
-        saveBeforePreview: true,
-        marginPaperSizeUnchanged: true,
-        regionReplacementSaved: true,
-        headerFontScreenPrint: screenFont,
-      });
+      await page.locator('.rp-stage-edit .rp-question-raster').waitFor();
+      assert.equal(await page.getByLabel("হেডার প্রশ্নের gap",{exact:true}).inputValue(),'15');
+      const restored=await page.evaluate(()=>JSON.parse(localStorage.getItem('ready-saved')));
+      assert.equal(restored.edits[1].masks.length,1);
+      assert.equal(restored.edits[1].texts[0].text,'Edited scan text');
+      assert.deepEqual(errors,[]);
+      results.push({width,saveFailurePreservesEdits:true,saveBeforePrint:true,interactionFrozenWhileSaving:true,marginPaperSizeUnchanged:true,rasterMaskAndTextSaved:true,removedOCRAndAnswerPanelsUnmounted:true,headerFontScreenPrint:screenFont});
+      await context.close();
     }
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },

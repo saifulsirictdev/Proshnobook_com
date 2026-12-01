@@ -62,7 +62,7 @@ test("About page visibly matches identity schema and current supported publicati
   for (const path of [
     "/question-builder",
     "/ready-papers",
-    "/marketplace",
+    "/teachers/proshnobook",
     "/contact-us",
   ])
     assert.ok(html.includes(`href="${path}"`));

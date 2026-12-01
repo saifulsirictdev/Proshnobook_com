@@ -27,6 +27,7 @@ async function renderLanding(id) {
   let calls = 0;
   const page = load("app/question-builder/page.tsx", {
     "@/lib/seo": seo,
+    "@/components/qb-start.css": {},
     "next/navigation": { redirect: (path) => { throw Error("redirect:" + path); } },
     "@/auth": { auth: async () => (id ? { user: { id } } : null) },
     "@/lib/db": {
@@ -122,11 +123,12 @@ test("all private builder subtrees retain server authentication and noindex, inc
   }
 });
 
-test("builder helper links are compact wrapping accessible button-style links with unchanged destinations", async () => {
+test("builder helper links are compact wrapping accessible button-style links with supported destinations and no retired marketplace link", async () => {
   for (const id of [null, "teacher"]) {
     const { html } = await renderLanding(id);
     assert.match(html, /<nav aria-label="প্রশ্ন তৈরির সহায়ক লিংক" class="[^"]*flex-wrap/);
-    for (const path of ["/question-paper-guide", "/ready-papers", "/marketplace"]) {
+    assert.doesNotMatch(html, /href="\/marketplace"/);
+    for (const path of ["/question-paper-guide", "/ready-papers"]) {
       const link = html.match(new RegExp(`<a[^>]*href="${path}"[^>]*>`))?.[0];
       assert.ok(link);
       for (const token of ["min-h-11", "rounded-xl", "text-sm", "no-underline", "focus-visible:ring-2"])

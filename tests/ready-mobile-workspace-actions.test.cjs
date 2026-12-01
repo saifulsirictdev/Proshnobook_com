@@ -3,11 +3,10 @@ const studio=fs.readFileSync('components/ready-papers/studio.tsx','utf8');const 
 test('phone and desktop both print directly from setup with no replacement preview toolbar',()=>{
  assert.doesNotMatch(studio, /<PrintFrame\s+mobileActions=/);
  assert.doesNotMatch(studio, /rp-stage-preview|step === "preview"|Edit-এ ফিরুন/);
- assert.ok((studio.match(/onClick=\{\(\) => void prepareOutput\(\)\}/g)||[]).length>=3);
+ assert.equal((studio.match(/onClick=\{\(\) => void prepareOutput\(\)\}/g)||[]).length,2);
  assert.match(studio, /Print \/ Save PDF/);
- assert.match(studio, /prepareOutput\("ai"\)/);
- assert.match(studio, /prepareOutput\(kind\)/);
- assert.match(studio, /prepareOutput\("questions", "market"\)/);
+ assert.doesNotMatch(studio, /<AIAnswers|<AnswerAssistant|onClick=\{.*?prepareOutput\("questions", "market"\)/);
+ assert.match(studio, /if \(!\(await save\(\)\)\) return/);
 });
 test('placement controls remain in setup and the prepared output is non-interactive',()=>{
  assert.match(studio,/placePage\(active, defaultPlacement\)/);

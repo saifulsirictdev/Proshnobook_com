@@ -135,8 +135,16 @@ test("real Parse button reports missing inputs locally, stages pasted JSON, pres
     assert.ok(el, text);
     await React.act(async () => {
       el.click();
-      await new Promise((r) => setTimeout(r, 20));
     });
+    // Parsing yields between staging chunks. Await completion rather than assuming
+    // a 20ms wall-clock delay survives concurrent CI load.
+    const deadline = Date.now() + 5000;
+    while (el.disabled && Date.now() < deadline) {
+      await React.act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+    }
+    assert.equal(el.disabled, false, `${text}: operation did not finish`);
   };
   const change = async (label, value) => {
     const el = document.querySelector(`[aria-label="${label}"]`);

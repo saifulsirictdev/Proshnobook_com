@@ -11,6 +11,7 @@ async function render(role) {
   const mocks = {
     "@/components/social-profile-controls": { PublicPhotoEditor: () => null },
     "@/components/question-feed.css": {},
+    "@/components/account-balance-card": { __esModule: true, default: ({balance}) => React.createElement("section", {"aria-label":"অ্যাকাউন্ট ব্যালেন্স"}, balance) },
     "@/auth": { auth: async () => ({ user: { id: "u" } }) },
     "@/lib/db": {
       db: {
@@ -72,30 +73,22 @@ async function render(role) {
     await m.exports.default({ searchParams: Promise.resolve({}) }),
   );
 }
-test("package button targets ready purchases and withdrawal follows it, without detached ready banner", async () => {
+test("package button targets current packages and no retired withdrawal is promoted", async () => {
   const html = await render("TEACHER");
-  assert.match(
-    html,
-    /href="\/ready-papers\/saved"[^>]*>[\s\S]*?প্যাকেজ দেখুন<\/a>/,
-  );
-  assert.equal((html.match(/href="\/ready-papers\/saved"/g) || []).length, 1);
-  assert.ok(
-    html.indexOf('href="/wallet/withdraw"') >
-      html.indexOf('href="/ready-papers/saved"'),
-  );
-  assert.ok(html.includes("উইথড্র"));
+  assert.match(html, /href="\/packages"[^>]*>[\s\S]*?প্যাকেজ দেখুন<\/a>/);
+  assert.equal((html.match(/href="\/packages"/g) || []).length, 1);
+  assert.doesNotMatch(html, /href="\/wallet\/withdraw"|উইথড্র/);
   assert.match(html, /class="tw-creation-options"/);
-  assert.ok(html.includes('href="/question-builder"'));
-  assert.ok(html.includes('href="/ready-papers"'));
+  for (const path of ["/question-builder", "/ready-papers", "/online-exams"])
+    assert.ok(html.includes(`href="${path}"`));
 });
-test("marketplace shortcuts keep admin-only review and public catalog/library destinations", async () => {
+test("account shortcuts preserve historical copies and admin panel without retired seller/transfer promotion", async () => {
   for (const role of ["ADMIN", "TEACHER"]) {
     const html = await render(role);
-    assert.equal(html.includes('href="/admin/marketplace"'), role === "ADMIN");
-    assert.ok(html.includes('href="/marketplace" class="tw-market-button'));
-    assert.ok(
-      html.includes('href="/dashboard/library" class="tw-market-button'),
-    );
-    assert.equal(html.includes('href="/wallet/send"'), role !== "ADMIN");
+    assert.equal(html.includes('href="/admin"'), role === "ADMIN");
+    assert.ok(html.includes('href="/dashboard/library"'));
+    assert.ok(html.includes('href="/wallet"'));
+    for (const path of ["/marketplace", "/admin/marketplace", "/wallet/send", "/wallet/withdraw"])
+      assert.ok(!html.includes(`href="${path}"`));
   }
 });
