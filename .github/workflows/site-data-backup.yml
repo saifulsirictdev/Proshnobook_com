@@ -3,6 +3,10 @@ run-name: ${{ inputs.refresh_request_id && format('Neon refresh {0}', inputs.ref
 on:
   workflow_dispatch:
     inputs:
+      drive_backup_run_id:
+        description: "Transfer an existing verified encrypted backup to an owner-authorized one-file Drive upload session; no DB access"
+        type: string
+        default: ""
       refresh_request_id:
         description: "Optional correlation ID for scheduled refresh verification"
         type: string
@@ -46,8 +50,68 @@ concurrency:
   group: encrypted-site-data-backup
   cancel-in-progress: false
 jobs:
+  drive-transfer:
+    if: github.repository == 'saifulsirictdev/Proshnobook_com' && github.ref == 'refs/heads/arena/25610643-proshnobook-com' && github.actor == 'saifulsirictdev' && inputs.drive_backup_run_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify existing fresh encrypted backup and real isolated restore
+        id: gate
+        uses: actions/github-script@v7
+        env:
+          BACKUP_RUN_ID: ${{ inputs.drive_backup_run_id }}
+        with:
+          script: |
+            try {
+              const {verifyBackup}=require('./scripts/verified-backup-gate.cjs');
+              const proof=await verifyBackup({github,repo:context.repo,runId:process.env.BACKUP_RUN_ID});
+              await exec.exec('git',['merge-base','--is-ancestor',proof.commit,'HEAD']);
+              core.setOutput('proof',JSON.stringify(proof));
+            } catch {core.setFailed('Verified fresh encrypted backup with isolated restore and available artifact required.');}
+      - name: Download only the verified encrypted artifact on the runner
+        uses: actions/download-artifact@v4
+        with:
+          name: encrypted-site-data-backup-${{ inputs.drive_backup_run_id }}
+          run-id: ${{ inputs.drive_backup_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/drive-backup-transfer
+      - name: Prepare ephemeral public key (publish only after step completion)
+        uses: actions/github-script@v7
+        env:
+          VERIFIED_BACKUP_PROOF: ${{ steps.gate.outputs.proof }}
+        with:
+          script: |
+            try {
+              const {prepare}=require('./scripts/drive-backup-transfer.cjs');
+              await prepare({github,context,core,directory:process.env.RUNNER_TEMP+'/drive-backup-transfer',proof:JSON.parse(process.env.VERIFIED_BACKUP_PROOF),keyFile:process.env.RUNNER_TEMP+'/drive-transfer-key.json'});
+            } catch {core.setFailed('Could not prepare bounded encrypted archive transfer. Sensitive details suppressed.');}
+      - name: Exchange ephemeral encrypted upload capability and stream ciphertext to Drive
+        uses: actions/github-script@v7
+        env:
+          VERIFIED_BACKUP_PROOF: ${{ steps.gate.outputs.proof }}
+        with:
+          script: |
+            try {
+              const {transfer}=require('./scripts/drive-backup-transfer.cjs');
+              await transfer({github,context,core,directory:process.env.RUNNER_TEMP+'/drive-backup-transfer',proof:JSON.parse(process.env.VERIFIED_BACKUP_PROOF),keyFile:process.env.RUNNER_TEMP+'/drive-transfer-key.json'});
+            } catch {core.setFailed('Encrypted transfer failed or completion is uncertain. Inspect Drive metadata before retrying. Session URI, raw errors and archive bytes suppressed.');}
+      - name: Remove temporary encrypted download
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/drive-backup-transfer"
+          rm -f "$RUNNER_TEMP/drive-transfer-key.json"
   inspect-neon-targets:
-    if: ${{ (inputs.neon_targets_inspect == true || inputs.neon_targets_rollout == true) && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
+    if: ${{ inputs.drive_backup_run_id == '' && (inputs.neon_targets_inspect == true || inputs.neon_targets_rollout == true) && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -120,7 +184,7 @@ jobs:
           echo '::notice title=Application build::NPM_RUN_BUILD_PASSED_NO_LIVE_CREDENTIALS'
           node scripts/neon-app-smoke.cjs
   transaction-regression:
-    if: ${{ inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action == 'validate' && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
+    if: ${{ inputs.drive_backup_run_id == '' && inputs.neon_targets_rollout == true && inputs.neon_targets_inspect != true && inputs.neon_rollout_action == 'validate' && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -156,7 +220,7 @@ jobs:
           node scripts/wallet-transfer-postgres-check.cjs
           echo '::notice title=Transactional release regression::DISPOSABLE_POSTGRES_AUTH_WALLET_LEDGER_CONCURRENCY_PASSED_NO_LIVE_WRITES'
   question-read-model-sync:
-    if: ${{ inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && (inputs.question_read_model_sync == true || inputs.question_read_model_inspect == true) }}
+    if: ${{ inputs.drive_backup_run_id == '' && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && (inputs.question_read_model_sync == true || inputs.question_read_model_inspect == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -190,7 +254,7 @@ jobs:
           QUESTION_READ_MODEL_SYNC_APPROVED: "1"
         run: node scripts/question-read-model-sync.cjs --apply
   restore-smoke:
-    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test == true }}
+    if: ${{ inputs.drive_backup_run_id == '' && inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -203,7 +267,7 @@ jobs:
       - name: Restore synthetic valid dump and reject invalid dump in isolated containers
         run: node scripts/site-data-restore-smoke.cjs
   audit:
-    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test != true && inputs.read_only_audit == true }}
+    if: ${{ inputs.drive_backup_run_id == '' && inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test != true && inputs.read_only_audit == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -227,7 +291,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   backup:
-    if: ${{ inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test != true && inputs.read_only_audit != true }}
+    if: ${{ inputs.drive_backup_run_id == '' && inputs.question_read_model_sync != true && inputs.question_read_model_inspect != true && inputs.neon_targets_inspect != true && inputs.neon_targets_rollout != true && inputs.restore_smoke_test != true && inputs.read_only_audit != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

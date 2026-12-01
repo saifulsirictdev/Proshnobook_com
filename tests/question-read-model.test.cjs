@@ -130,7 +130,11 @@ test('manual sync requires verified backup reference and server-only source/targ
  assert.equal(preflight(valid).ok,true);assert.equal(preflight({...valid,QUESTION_DATABASE_URL:'postgres://private:private@bad.invalid/app'}).ok,false);
  assert.doesNotMatch(JSON.stringify(preflight({...valid,QUESTION_DATABASE_URL:'postgres://private:private@bad.invalid/app'})),/private|bad\.invalid/);
  const workflow=fs.readFileSync('.github/workflows/site-data-backup.yml','utf8');
- assert.equal((workflow.match(/if: \$\{\{ inputs.question_read_model_sync != true &&/g)||[]).length,3);
+ for(const job of ['restore-smoke','audit','backup']){
+  const guard=workflow.split(`  ${job}:\n`)[1].split('\n')[0];
+  assert.ok(guard.includes('inputs.question_read_model_sync != true &&'));
+  assert.ok(guard.includes("inputs.drive_backup_run_id == ''"));
+ }
  assert.match(workflow,/question-read-model-sync-preflight\.cjs/);assert.doesNotMatch(workflow,/schedule:|push:|pull_request:/);
  const sync=fs.readFileSync('scripts/question-read-model-sync.cjs','utf8');assert.match(sync,/QUESTION_READ_MODEL_SYNC_APPROVED/);assert.doesNotMatch(sync,/DROP TABLE|TRUNCATE|DELETE FROM/);
 });

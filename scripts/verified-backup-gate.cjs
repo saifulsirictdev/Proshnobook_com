@@ -12,6 +12,6 @@ async function verifyBackup({github,repo,runId,now=Date.now()}){
  if(proof?.code!=='SITE_BACKUP_RESTORE_VERIFIED'||proof.commit!==run.head_sha||!Number.isSafeInteger(proof.encryptedBytes)||proof.encryptedBytes<=0||!/^[a-f0-9]{64}$/.test(proof.encryptedSha256||'')||proof.sourceReadOnly!==true||proof.recovery?.isolatedRestorePassed!==true||proof.recovery?.destination!=='disposable-network-none-docker')throw Error('VERIFIED_ISOLATED_RESTORE_RECEIPT_REQUIRED');
  const artifacts=await github.paginate(github.rest.actions.listWorkflowRunArtifacts,{...repo,run_id:runId,per_page:100});
  const artifact=artifacts.find(a=>a.name===`encrypted-site-data-backup-${runId}`&&!a.expired&&a.size_in_bytes>0);if(!artifact)throw Error('AVAILABLE_ENCRYPTED_BACKUP_REQUIRED');
- return {ok:true,code:'FRESH_BACKUP_GATE_VERIFIED',backupRunId:String(runId),commit:run.head_sha,artifactId:artifact.id,encryptedSha256:proof.encryptedSha256};
+ return {ok:true,code:'FRESH_BACKUP_GATE_VERIFIED',backupRunId:String(runId),commit:run.head_sha,artifactId:artifact.id,encryptedSha256:proof.encryptedSha256,encryptedBytes:proof.encryptedBytes};
 }
 module.exports={verifyBackup};
