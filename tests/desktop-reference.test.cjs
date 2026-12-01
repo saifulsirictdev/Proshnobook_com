@@ -47,3 +47,13 @@ test('book library uses four columns at laptop width and five at wide desktop wi
   }
   assert.doesNotMatch(css.toString(), /object-fit|aspect-ratio/);
 });
+
+test('manual post-deployment proof checks live desktop typography and five-column library with anonymous GETs only', () => {
+  const probe = fs.readFileSync('scripts/pdf-cover-production-check.cjs', 'utf8');
+  assert.match(probe, /\[390, 1366, 1568\]/);
+  assert.match(probe, /metrics.typeScale, width >= 1024 \? '0.9' : '1'/);
+  assert.match(probe, /metrics.minimumType, width >= 1024 \? '12px' : '0px'/);
+  assert.match(probe, /width >= 1440 \? 5 : 4/);
+  assert.match(probe, /anonymousGetOnly: true/);
+  assert.doesNotMatch(probe, /method:\s*['"]POST|signIn\(|storageState:/);
+});
