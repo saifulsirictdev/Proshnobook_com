@@ -1,0 +1,54 @@
+name: Add missing runtime guard tables (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      verified_backup_run_id:
+        description: "Successful database/source backup run within 24h with encrypted restore receipt"
+        type: string
+        required: true
+      apply_missing_runtime_tables:
+        description: "Explicitly authorize only ModelTestStart and ApiUsage additive creation"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+  checks: read
+concurrency:
+  group: encrypted-site-data-backup
+  cancel-in-progress: false
+jobs:
+  repair:
+    if: github.repository == 'saifulsirictdev/Proshnobook_com' && github.ref == 'refs/heads/arena/25610643-proshnobook-com' && inputs.apply_missing_runtime_tables == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Independently verify fresh backup and actual isolated restore receipt
+        uses: actions/github-script@v7
+        env:
+          BACKUP_RUN_ID: ${{ inputs.verified_backup_run_id }}
+        with:
+          script: |
+            const {verifyBackup}=require('./scripts/verified-backup-gate.cjs');
+            try {
+              const proof=await verifyBackup({github,repo:context.repo,runId:process.env.BACKUP_RUN_ID});
+              await exec.exec('git',['merge-base','--is-ancestor',proof.commit,'HEAD']);
+              core.notice(JSON.stringify(proof),{title:'Verified pre-change backup'});
+            } catch { core.setFailed('A fresh successful encrypted backup, isolated restore, available artifact and ancestor source commit are required. No database secret was exposed.'); }
+      - run: npm ci --ignore-scripts
+      - name: Real SQL creation, idempotency, mismatch rollback and row-preservation tests
+        run: node --test tests/runtime-schema-deploy.test.cjs tests/verified-backup-gate.test.cjs
+      - name: Add missing tables and verify compatibility atomically (no existing data changes)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RUNTIME_SCHEMA_APPROVED: "1"
+          VERIFIED_BACKUP_RUN_ID: ${{ inputs.verified_backup_run_id }}
+        run: node scripts/runtime-schema-deploy.cjs
