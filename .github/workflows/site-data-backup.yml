@@ -58,7 +58,8 @@ jobs:
       contents: read
       actions: read
       checks: read
-      issues: write
+      issues: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:

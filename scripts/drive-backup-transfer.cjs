@@ -44,7 +44,10 @@ async function prepare({github,context,core,directory,proof,keyFile}){
  core.notice(JSON.stringify(ready),{title:'Encrypted Drive transfer key'});
  // Running-job Checks annotations may be buffered until the job exits. Publish
  // ONLY the ephemeral PUBLIC key to a live rendezvous, never the private key.
- if(github)await github.rest.issues.createComment({...context.repo,issue_number:ISSUE,body:`<!-- proshnobook-drive-key:${request.runId} -->\n${JSON.stringify(ready)}`});
+ if(github){
+  try{await github.rest.issues.createComment({...context.repo,issue_number:ISSUE,body:`<!-- proshnobook-drive-key:${request.runId} -->\n${JSON.stringify(ready)}`});}
+  catch(error){core.notice(JSON.stringify({code:'PUBLIC_KEY_RENDEZVOUS_FAILED',status:[401,403,404,422,429].includes(error?.status)?error.status:null}),{title:'Drive transfer rendezvous'});throw Error('PUBLIC_KEY_RENDEZVOUS_FAILED');}
+ }
 }
 async function transfer({github,context,core,directory,proof,keyFile,wait=delay,now=Date.now,timeoutMs=12*60*1000,upload=fetch}){
  operator(context);const {file,stat,digest}=await archive(directory,proof);
