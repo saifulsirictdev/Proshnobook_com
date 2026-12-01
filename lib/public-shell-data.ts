@@ -2,10 +2,11 @@ import "server-only";
 import { db } from "@/lib/db";
 import { createPublicMetadataCache } from "./public-metadata-cache.cjs";
 
-// ONLY already-public display text. Thirty-second per-process bound; no auth,
+// ONLY already-public display text. Five-minute lazy per-process bound; no auth,
 // private records, page body, PDF location, balance, entitlement or question data.
-const noticeCache = createPublicMetadataCache();
-const footerCache = createPublicMetadataCache();
+// No background polling: quiet sites must be able to let Neon autosuspend.
+const noticeCache = createPublicMetadataCache({ ttlMs: 300000 });
+const footerCache = createPublicMetadataCache({ ttlMs: 300000 });
 export async function publicNotice(): Promise<{ text: string } | null> {
   return noticeCache(() => db.notice.findFirst({
     where: { active: true }, orderBy: { createdAt: "desc" }, select: { text: true },

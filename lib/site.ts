@@ -25,7 +25,9 @@ export const defaults = {
 const PREFIXES = ["social.", "contact.", "hero.", "footer.", "meta.", "site."];
 
 // অ্যাডমিন প্যানেলে সেভ করা মান জেতে। প্রথম সেভের আগে lib/social.ts ও এই ডিফল্ট ব্যবহার হয়।
-const publicSiteRows = createPublicMetadataCache();
+// Public branding/contact text can take up to five minutes to propagate per
+// warm process. Never cache authentication, wallet or private settings here.
+const publicSiteRows = createPublicMetadataCache({ ttlMs: 300000 });
 export const getSite = cache(async () => {
   const rows: { key: string; value: string }[] = await publicSiteRows(() => db.setting
     .findMany({

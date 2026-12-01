@@ -2,9 +2,9 @@
 import type { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { loadApprovedModelRows } from "@/lib/question-read-model";
+import { loadApprovedModelRows, loadVisibleModelRows } from "@/lib/question-read-model";
 import { createHash, randomUUID } from "crypto";
-import { categoryAliases, pendingSource, visibleQuestions, DAILY_PREPARATION_BATCHES } from "@/lib/paper-generation";
+import { categoryAliases, pendingSource, DAILY_PREPARATION_BATCHES } from "@/lib/paper-generation";
 import { resolveSyllabusSelection, planSyllabusModel, syllabusRowKind, autoModelTopics } from "@/lib/auto-model-syllabus";
 import { modelReadiness } from "@/lib/auto-model-insights";
 import { assembleSubjectAutoModel } from "@/lib/auto-model";
@@ -23,8 +23,8 @@ export async function prepareAutoModel(raw: unknown) {
   if (typeof raw === "object" && raw !== null && p.policy && !Object.hasOwn(raw, "topics"))
     return prepareRegisteredBank(p);
   const {category,subject}=p.request;
-  const where={category:{in:categoryAliases(category)},subject,topic:{in:p.topics},...visibleQuestions(user.id)};
-  const read=()=>db.question.findMany({where,select:{id:true,text:true,topic:true,options:true,correct:true,explanation:true},orderBy:[{approved:"desc" as const},{id:"asc" as const}],take:10001});
+  const privateSource=pendingSource(user.id);
+  const read=()=>loadVisibleModelRows({categories:categoryAliases(category),subject,topics:p.topics},privateSource);
   let lock="",lease="",added=0;
   try{
     const rows=await read();
@@ -73,12 +73,9 @@ export async function inspectAutoModel(raw: unknown) {
   if (!user?.id || user.role === "STUDENT") return {ok: false as const, error: "শিক্ষক অ্যাকাউন্টে লগইন করুন।"};
   try {
     const plan = resolveSyllabusSelection(raw);
-    const rows = await db.question.findMany({
-      where: {category: {in: categoryAliases(plan.request.category)}, subject: plan.request.subject,
-        topic: {in: plan.topics}, ...visibleQuestions(user.id)},
-      select: {id: true, text: true, topic: true, options: true, correct: true, explanation: true},
-      orderBy: [{approved: "desc" as const}, {id: "asc" as const}], take: 10001,
-    });
+    const rows = await loadVisibleModelRows({
+      categories: categoryAliases(plan.request.category), subject: plan.request.subject, topics: plan.topics,
+    }, pendingSource(user.id));
     if (rows.length > 10000) return {ok: false as const, error: "পূর্ণ স্টক যাচাইয়ের সীমা ছাড়িয়েছে; আরও নির্দিষ্ট টপিক নির্বাচন করুন। সফটওয়্যার চালানো হয়নি।"};
     const report = modelReadiness(rows, plan);
     const databaseOnly = report.complete || await completeApprovedBook(plan);

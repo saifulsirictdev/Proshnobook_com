@@ -72,11 +72,25 @@ async function main(){
   }
   if(fallbacks)throw Error('LIVE_READER_FELL_BACK');
   if(targetReads!==scopes.length||sourceHeaderReads!==scopes.length*4)throw Error('CACHE_REVALIDATION_COUNTS_FAILED');
+  // Exercise the exact visible-stock helper now used by ordinary preparation and
+  // preflight. A random nonexistent draft owner performs SELECT only; no user or
+  // draft fixture is inserted. Approved payloads must come from the target.
+  let privateCanonicalReads=0,visiblePayloadFallbacks=0,visibleTargetReads=0;
+  const visibleSource={...source,$queryRaw:source.$queryRaw.bind(source),question:{findMany:args=>{
+   if(args.where.approved===false)privateCanonicalReads++;else visiblePayloadFallbacks++;
+   return source.question.findMany(args);
+  }}};
+  const visibleTarget={$transaction:(...args)=>{visibleTargetReads++;return question.$transaction(...args);}};
+  const visibleReader=load('lib/question-read-model.ts',visibleSource,visibleTarget,preview).loadVisibleModelRows;
+  const selected=scopes[0];
+  const visibleRows=await visibleReader({categories:[selected.category],subject:selected.subject,topics:[selected.topic]},'AI_PENDING:'+require('node:crypto').randomBytes(32).toString('hex'));
+  if(visibleRows.length!==selected.n||privateCanonicalReads!==1||visiblePayloadFallbacks!==0||visibleTargetReads!==1)throw Error('VISIBLE_STOCK_ROUTING_FAILED');
+  const visibleStockRouting={rows:visibleRows.length,privateCanonicalReads,approvedPayloadFallbacks:visiblePayloadFallbacks,targetReads:visibleTargetReads,syntheticRowsWritten:0,productionBrowserRequest:false};
   const publicReader=load('lib/public-content-read-model.ts',source,content,preview);
   const publicPosts=await publicReader.loadPublicPosts({take:30});
   const publicPage=await publicReader.loadPublicPage('neon-readonly-missing-page');
   if(publicPosts.some(p=>p.published!==true)||publicPage!==null)throw Error('PUBLIC_CONTENT_RUNTIME_FAILED');
-  return {ok:true,code:'NEON_LIVE_RUNTIME_VALIDATED',questionSamples:samples,canonicalFallbacks:0,sourceHeaderReads,targetReads,latencyGatePassed:samples.every(s=>s.warmMedianMs<=s.canonicalMs*1.25),productionReleaseApproved:false,publicPostCount:publicPosts.length,missingPageReturnsNull:true,contentRoundtrip:await roundtrip(content),questionCapacity:await stats(question),contentCapacity:await stats(content),sourceReadOnly:true,productionRoutingChanged:false};
+  return {ok:true,code:'NEON_LIVE_RUNTIME_VALIDATED',questionSamples:samples,canonicalFallbacks:0,sourceHeaderReads,targetReads,visibleStockRouting,latencyGatePassed:samples.every(s=>s.warmMedianMs<=s.canonicalMs*1.25),productionReleaseApproved:false,publicPostCount:publicPosts.length,missingPageReturnsNull:true,contentRoundtrip:await roundtrip(content),questionCapacity:await stats(question),contentCapacity:await stats(content),sourceReadOnly:true,productionRoutingChanged:false};
  }finally{await Promise.all([source.$disconnect(),question.$disconnect(),content.$disconnect()]);}
 }
 module.exports={load,roundtrip,stats};

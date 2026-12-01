@@ -19,6 +19,44 @@ function target() {
       : targetURL(process.env.QUESTION_DATABASE_URL, process.env.DATABASE_URL), log: [],
   });
 }
+function configuredMode() {
+  return process.env.NEON_QUESTION_DATABASE_URL
+    ? neonReadMode(process.env, "NEON_QUESTION_DATABASE_URL", "NEON_QUESTION_READ_MODE")
+    : readMode(process.env);
+}
+
+/** Internal authenticated model stock: approved payloads may use the verified
+ * read-copy; unapproved private drafts ALWAYS come directly from canonical.
+ * The caller derives privateSource from its authenticated user's ID, never input.
+ * No permission, ownership or balance is cached. Preserve approved-first ordering
+ * and the 10,001 sentinel across the combined result, including outage fallback.
+ */
+export async function loadVisibleModelRows(scope: Scope, privateSource: string): Promise<ModelRow[]> {
+  if (!/^AI_PENDING:[0-9a-f]{64}$/.test(privateSource)) throw Error("INVALID_PRIVATE_SOURCE");
+  const filter = { category: { in: scope.categories }, subject: scope.subject,
+    ...(scope.topics ? { topic: { in: scope.topics } } : {}) };
+  const canonical = () => db.question.findMany({
+    where: { ...filter, OR: [{ approved: true }, { approved: false, source: privateSource }] },
+    select: { id: true, text: true, topic: true, options: true, correct: true, explanation: true },
+    orderBy: [{ approved: "desc" as const }, { id: "asc" as const }], take: 10001,
+  });
+  // Off/shadow retain the established single canonical query. No duplicate reads
+  // or accidental enablement just because a target connection string exists.
+  if (configuredMode() !== "read") return canonical();
+  const approved = await loadApprovedModelRows(scope);
+  if (approved.length >= 10001) return approved;
+  const drafts = await db.question.findMany({
+    where: { ...filter, approved: false, source: privateSource },
+    select: { id: true, text: true, topic: true, options: true, correct: true, explanation: true },
+    orderBy: { id: "asc" }, take: 10001 - approved.length,
+  });
+  // A concurrent approval change can move a row between the two snapshots.
+  // Re-read once canonically instead of returning duplicates or losing the bound.
+  const approvedIds = new Set(approved.map(row => row.id));
+  if (drafts.some(row => approvedIds.has(row.id))) return canonical();
+  return [...approved, ...drafts];
+}
+
 /** Internal approved-stock model assembly ONLY. This never serves question content
  * to a browser and does not replace checkout/entitlement or owner-draft reads.
  * Callers must authenticate before invoking it. Missing/stale/unavailable target
@@ -30,9 +68,7 @@ export async function loadApprovedModelRows(scope: Scope): Promise<ModelRow[]> {
   const canonical = () => db.question.findMany({ where,
     select: { id: true, text: true, topic: true, options: true, correct: true, explanation: true },
     orderBy: { id: "asc" }, take: 10001 });
-  const mode = process.env.NEON_QUESTION_DATABASE_URL
-    ? neonReadMode(process.env, "NEON_QUESTION_DATABASE_URL", "NEON_QUESTION_READ_MODE")
-    : readMode(process.env);
+  const mode = configuredMode();
   if (mode === "off") return canonical();
   try {
     if (!scope.categories.length || scope.categories.length > 20 || !scope.subject || (scope.topics?.length ?? 0) > 1000) throw Error("INVALID_SCOPE");
