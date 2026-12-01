@@ -114,7 +114,11 @@ test('integration is only internal approved assembly; auth, private drafts and f
  const action=fs.readFileSync('app/actions/auto-model.ts','utf8'),wallet=fs.readFileSync('lib/wallet.ts','utf8'),lib=fs.readFileSync('lib/question-read-model.ts','utf8');
  assert.ok(action.indexOf('if(!user?.id||user.role===')<action.indexOf('return prepareRegisteredBank(p)'));
  assert.equal((action.match(/await loadApprovedModelRows/g)||[]).length,2);
- assert.match(action,/visibleQuestions\(user.id\)/);assert.match(wallet,/tx.question.findMany/);assert.doesNotMatch(wallet,/question-read-model|QUESTION_DATABASE/);
+ assert.equal((action.match(/loadVisibleModelRows\(/g)||[]).length,2);
+ assert.match(action,/pendingSource\(user.id\)/);
+ assert.match(lib,/where: \{ \.\.\.filter, approved: false, source: privateSource \}/);
+ assert.match(lib,/db.question.findMany/);
+ assert.match(wallet,/tx.question.findMany/);assert.doesNotMatch(wallet,/question-read-model|QUESTION_DATABASE/);
  assert.match(lib,/import "server-only"/);assert.match(lib,/q\."approved"=true/);assert.match(lib,/return canonical\(\)/);
  assert.doesNotMatch(fs.readFileSync('package.json','utf8'),/question-read-model-(sync|target-setup)/);
 });

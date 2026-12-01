@@ -20,6 +20,14 @@ test('oversized public results are not retained and null remains cacheable',asyn
  const small=createPublicMetadataCache();n=0;const empty=async()=>{n++;return null;};
  await small(empty);await small(empty);assert.equal(n,1);
 });
+test('five-minute display cache reduces repeated loads without timers and expires at its hard bound',async()=>{
+ let now=0,calls=0;const read=createPublicMetadataCache({ttlMs:300000,clock:()=>now});
+ const loader=async()=>{calls++;return {title:'public'};};
+ for(let i=0;i<10;i++){now=i*30000;await read(loader);}
+ assert.equal(calls,1);now=300000;await read(loader);assert.equal(calls,2);
+ for(const file of ['lib/public-shell-data.ts','lib/site.ts'])assert.match(fs.readFileSync(file,'utf8'),/ttlMs: 300000/);
+ assert.doesNotMatch(fs.readFileSync('lib/public-metadata-cache.cjs','utf8'),/setInterval|setTimeout/);
+});
 test('integration only selects public display values and leaves auth/financial reads outside cache',()=>{
  const shell=fs.readFileSync('lib/public-shell-data.ts','utf8');
  assert.match(shell,/import "server-only"/);assert.match(shell,/select: \{ text: true \}/);
