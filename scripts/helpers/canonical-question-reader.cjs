@@ -5,6 +5,7 @@ const code=ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'../../lib/
 module.exports=function(db){
  const exports={};vm.runInNewContext(code,{exports,globalThis:{},process:{env:{}},require:name=>{
   if(name==='server-only')return {};
+  if(name==='./read-route-telemetry.cjs')return require('../../lib/read-route-telemetry.cjs');
   if(name==='@/lib/db')return {db};
   if(name==='@prisma/client')return require('@prisma/client');
   if(name==='./verified-question-cache.cjs')return require('../../lib/verified-question-cache.cjs');
