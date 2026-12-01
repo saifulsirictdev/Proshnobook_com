@@ -55,9 +55,18 @@ async function inventory(list, token) {
   } while (true);
   return result.sort((a,b) => a.url.localeCompare(b.url));
 }
+function prerequisites(env=process.env){
+ const issues=[];
+ if(!env.BLOB_READ_WRITE_TOKEN)issues.push('BLOB_READ_WRITE_TOKEN_MISSING');
+ if(!env.BLOB_BACKUP_PASSPHRASE)issues.push('BLOB_BACKUP_PASSPHRASE_MISSING');
+ else if(Buffer.byteLength(env.BLOB_BACKUP_PASSPHRASE)<20)issues.push('BLOB_BACKUP_PASSPHRASE_TOO_SHORT');
+ return {ok:issues.length===0,issues};
+}
+let stage='prerequisites';
 async function main() {
   const token = process.env.BLOB_READ_WRITE_TOKEN, passphrase = process.env.BLOB_BACKUP_PASSPHRASE;
-  if (!token || !passphrase || Buffer.byteLength(passphrase) < 20) throw Error('Configure Blob token and a backup passphrase of at least 20 bytes');
+  const preflight=prerequisites();
+  if(!preflight.ok){console.log('::error title=Blob backup prerequisites::'+JSON.stringify(preflight));throw Error('Prerequisites required');}
   const { list } = require('@vercel/blob');
   const destination = path.resolve(process.env.BLOB_BACKUP_OUTPUT || '.cache/blob-backup');
   fs.mkdirSync(destination, { recursive: true, mode: 0o700 });
@@ -65,11 +74,13 @@ async function main() {
   const tar = path.join(work, 'snapshot.tar');
   const output = path.join(destination, `blob-${Date.now()}.tar.enc`);
   try {
+    stage='inventory';
     const before = await inventory(list, token);
     const bytes = before.reduce((n,b) => n+b.size, 0);
     if (bytes > 5 * 1024 ** 3) throw Error('Snapshot exceeds 5 GiB operator limit');
     const content = path.join(work, 'snapshot'); fs.mkdirSync(content);
     const manifest = { version: 1, startedAt: new Date().toISOString(), scope: 'One public Blob store only; database and vault keys NOT included', files: [] };
+    stage='download';
     for (let i=0; i<before.length; i++) {
       const b = before[i], file = `${String(i).padStart(8,'0')}.blob`;
       // Numeric local names avoid traversal and preserve arbitrary original names in manifest.
@@ -82,20 +93,26 @@ async function main() {
       if (received !== b.size) throw Error('Incomplete download');
       manifest.files.push({ ...b, file, sha256: hash.digest('hex') });
     }
+    stage='inventory_recheck';
     const after = await inventory(list, token);
     if (JSON.stringify(before) !== JSON.stringify(after)) throw Error('Store changed; rerun during a quiet period');
     manifest.completedAt = new Date().toISOString();
     fs.writeFileSync(path.join(content,'manifest.json'), JSON.stringify(manifest,null,2), { mode: 0o600 });
+    stage='archive';
     execFileSync('tar', ['-cf', tar, '-C', content, '.'], { stdio: 'ignore' });
     const hash = crypto.createHash('sha256');
     for await (const chunk of fs.createReadStream(tar)) hash.update(chunk);
     const digest = hash.digest('hex');
+    stage='encrypt_verify';
     await encrypt(tar, output, passphrase); await verify(output, digest, passphrase);
     const report = { version: 1, verified: true, files: before.length, bytes, archive: path.basename(output), plaintextArchiveSha256: digest, encryption: 'PBLOB001 + 16-byte scrypt salt + 12-byte AES-256-GCM IV + ciphertext + 16-byte tag; header authenticated', scope: manifest.scope, driveUploaded: false };
     fs.writeFileSync(`${output}.json`, JSON.stringify(report,null,2), { mode: 0o600 });
     console.log(`Verified encrypted backup: ${before.length} files, ${bytes} bytes. Drive upload NOT performed.`);
+    const encryptedHash=crypto.createHash('sha256');
+    for await (const chunk of fs.createReadStream(output)) encryptedHash.update(chunk);
+    console.log('::notice title=Blob data backup::'+JSON.stringify({code:'BLOB_BACKUP_ENCRYPTION_VERIFIED',files:before.length,bytes,encryptedBytes:fs.statSync(output).size,encryptedSha256:encryptedHash.digest('hex'),driveUploaded:false,databaseIncluded:false,vaultKeysIncluded:false}));
   } catch (e) { fs.rmSync(output, { force: true }); throw e; }
   finally { fs.rmSync(work, { recursive: true, force: true }); }
 }
-module.exports = { publicURL, inventory, encrypt, verify };
-if (require.main === module) main().catch(() => { console.error('Backup failed. Check required secrets, public-store access, available space and store stability. Secret/error details suppressed.'); process.exitCode=1; });
+module.exports = { publicURL, inventory, encrypt, verify, prerequisites };
+if (require.main === module) main().catch(() => { console.log('::error title=Blob backup failure::'+JSON.stringify({ok:false,code:'BLOB_BACKUP_FAILED',stage})); console.error('Backup failed. Check required secrets, public-store access, available space and store stability. Secret/error details suppressed.'); process.exitCode=1; });

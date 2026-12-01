@@ -74,3 +74,12 @@ test('target-only retention preserves active head plus latest rollback snapshot'
   assert.deepEqual((await db.query('SELECT id FROM public."QuestionReadSnapshot" ORDER BY id')).rows.map(r=>r.id),['head','rollback']);
  }finally{await db.close();}
 });
+test('freshness receipt requires both heads and rejects missing/future/expired timestamps',async()=>{
+ const {freshness}=require('../scripts/neon-rollout.cjs');
+ const client=age=>({$transaction:async fn=>fn({$executeRawUnsafe:async sql=>{assert.match(sql,/READ ONLY|statement_timeout/);},$queryRawUnsafe:async()=>age===undefined?[]:[{ageSeconds:age}]})});
+ const healthy=await freshness(client(60),client(120));assert.equal(healthy.within24Hours,true);
+ for(const age of [undefined,null,NaN,-1,86401]){
+  assert.equal((await freshness(client(age),client(60))).within24Hours,false);
+  assert.equal((await freshness(client(60),client(age))).within24Hours,false);
+ }
+});

@@ -40,6 +40,10 @@ test('integration only selects public display values and leaves auth/financial r
 
 test('recurring refresh only dispatches the existing protected target operator',()=>{
  const y=fs.readFileSync('.github/workflows/neon-read-refresh.yml','utf8');
- assert.match(y,/cron: '17 2,14 \* \* \*'/);assert.match(y,/--ref arena\/25610643-proshnobook-com/);
- assert.match(y,/neon_rollout_action=refresh/);assert.doesNotMatch(y,/secrets\.|DATABASE_URL|read_only_audit|psql|pg_dump/);
+ const operator=fs.readFileSync('scripts/neon-refresh-dispatch.cjs','utf8');
+ assert.match(y,/cron: '17 2,14 \* \* \*'/);assert.match(y,/scripts\/neon-refresh-dispatch.cjs/);
+ assert.match(operator,/BRANCH='arena\/25610643-proshnobook-com'/);
+ assert.match(operator,/workflow_id:'site-data-backup.yml',ref:BRANCH/);
+ assert.match(operator,/neon_rollout_action:'refresh'/);
+ for(const source of [y,operator.split('\n').filter(line=>!line.trim().startsWith('//')).join('\n')])assert.doesNotMatch(source,/secrets\.|DATABASE_URL|read_only_audit|psql|pg_dump/);
 });

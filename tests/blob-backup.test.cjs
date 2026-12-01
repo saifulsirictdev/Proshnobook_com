@@ -21,3 +21,9 @@ test('Encrypted archive verifies roundtrip and rejects wrong passphrase and tamp
  const content=fs.readFileSync(out);content[40]^=1;fs.writeFileSync(out,content);await assert.rejects(verify(out,digest,password));
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+test('backup prerequisite diagnostics are fixed codes only, never secret values',()=>{
+ const {prerequisites}=require('../scripts/blob-backup.cjs');
+ assert.deepEqual(prerequisites({}),{ok:false,issues:['BLOB_READ_WRITE_TOKEN_MISSING','BLOB_BACKUP_PASSPHRASE_MISSING']});
+ assert.equal(prerequisites({BLOB_READ_WRITE_TOKEN:'private-token',BLOB_BACKUP_PASSPHRASE:'x'.repeat(20)}).ok,true);
+ assert.deepEqual(prerequisites({BLOB_READ_WRITE_TOKEN:'private-token',BLOB_BACKUP_PASSPHRASE:'private-short'}),{ok:false,issues:['BLOB_BACKUP_PASSPHRASE_TOO_SHORT']});
+});

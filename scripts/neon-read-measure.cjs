@@ -83,7 +83,8 @@ async function probe(source, question, content, env) {
       FROM public."ContentReadState" WHERE key='public-v1'`);
     return row||null;
   });
-  return {scope:'isolated-real-adapter-live-database-not-production-browser',question:{sampleAvailable:scopes.length>0,rows,coldMs,warmMs,canonicalHeaderReads,questionTargetReads,canonicalPayloadFallbacks,freshness},content:{publishedRowsReturned:posts.length,contentTargetReads,contentFallbacks,freshness:contentFreshness},applicationPayloadsLogged:false};
+  const queryPlans=await require('./neon-read-query-plan.cjs').approvedQueryPlans(source,scopes[0]);
+  return {scope:'isolated-real-adapter-live-database-not-production-browser',question:{sampleAvailable:scopes.length>0,rows,coldMs,warmMs,canonicalHeaderReads,questionTargetReads,canonicalPayloadFallbacks,freshness,queryPlans},content:{publishedRowsReturned:posts.length,contentTargetReads,contentFallbacks,freshness:contentFreshness},applicationPayloadsLogged:false};
 }
 async function measure(env=process.env) {
   if(!operatorAllowed(env))throw Error('EXACT_ACTIONS_BRANCH_REQUIRED');
@@ -123,6 +124,8 @@ if(require.main===module)measure().then(report=>{
     console.log(`::notice title=Neon activity ${name}::`+JSON.stringify(database));
     console.log(`::notice title=Neon tables ${name}::`+JSON.stringify(tables));
   }
-  console.log('::notice title=Neon adapter measurement::'+JSON.stringify(adapter));
+  const {queryPlans,...question}=adapter.question;
+  console.log('::notice title=Neon adapter measurement::'+JSON.stringify({...adapter,question}));
+  console.log('::notice title=Neon approved query plans::'+JSON.stringify(queryPlans));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Read-only measurement\n```json\n'+JSON.stringify(report,null,2)+'\n```\n');
 }).catch(()=>{console.log('::error title=Neon read measurement::NEON_MEASUREMENT_FAILED_NO_RAW_ERRORS');process.exitCode=1;});
