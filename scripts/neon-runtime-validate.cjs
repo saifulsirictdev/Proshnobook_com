@@ -7,7 +7,8 @@ function load(file,source,target,env){
  const ts=require('typescript');const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const {Prisma}=require('@prisma/client'),exports={};
  vm.runInNewContext(code,{exports,Date,Map,Number,globalThis:{},process:{env},require:name=>{
-  if(name==='server-only')return {};if(name==='@/lib/db')return {db:source};
+  if(name==='server-only')return {};
+  if(name==='./read-route-telemetry.cjs')return require('../lib/read-route-telemetry.cjs');if(name==='@/lib/db')return {db:source};
   if(name==='@prisma/client')return {Prisma,PrismaClient:function(){return target;}};
   if(name==='./verified-question-cache.cjs')return require('../lib/verified-question-cache.cjs');
   if(name==='./question-read-model-core.cjs')return require('../lib/question-read-model-core.cjs');

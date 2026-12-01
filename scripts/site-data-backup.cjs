@@ -47,6 +47,7 @@ async function main(){
   const recovery=await restoreDump(path.join(content,'database.dump'));
   fs.writeFileSync(`${output}.json`,JSON.stringify({version:2,verified:true,archive:path.basename(output),plaintextArchiveSha256:digest,commit,scope,recovery,driveUploaded:false},null,2),{mode:0o600});
   console.log('Encrypted backup roundtrip and isolated database restore passed. Full application recovery and Drive transfer remain separate.');
+  console.log('::notice title=Site data backup::'+JSON.stringify({code:'SITE_BACKUP_RESTORE_VERIFIED',commit,encryptedBytes:fs.statSync(output).size,encryptedSha256:await sha256(output),recovery,sourceReadOnly:true,driveUploaded:false,blobBytesIncluded:false,vaultKeysIncluded:false}));
  }catch(e){fs.rmSync(output,{force:true});throw e;}finally{fs.rmSync(work,{recursive:true,force:true});}
 }
 module.exports={databaseEnv};

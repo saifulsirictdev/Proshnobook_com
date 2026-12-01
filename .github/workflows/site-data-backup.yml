@@ -1,7 +1,12 @@
 name: Encrypted database and source backup (manual)
+run-name: ${{ inputs.refresh_request_id && format('Neon refresh {0}', inputs.refresh_request_id) || format('Database operation {0}', github.run_number) }}
 on:
   workflow_dispatch:
     inputs:
+      refresh_request_id:
+        description: "Optional correlation ID for scheduled refresh verification"
+        type: string
+        default: ""
       read_only_audit:
         description: "Only inspect aggregate database size/statistics; do NOT dump or back up data"
         type: boolean

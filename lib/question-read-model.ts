@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { db } from "@/lib/db";
+import { recordReadRoute, observedCanonical } from "./read-route-telemetry.cjs";
 import { ITEM_HASH_SQL, REVISION_SQL, readMode, targetURL, verifiedPayloads, manifest } from "./question-read-model-core.cjs";
 
 import { neonTargetURL, neonReadMode } from "./neon-database-url.cjs";
@@ -42,7 +43,8 @@ export async function loadVisibleModelRows(scope: Scope, privateSource: string):
   });
   // Off/shadow retain the established single canonical query. No duplicate reads
   // or accidental enablement just because a target connection string exists.
-  if (configuredMode() !== "read") return canonical();
+  const visibleMode = configuredMode();
+  if (visibleMode !== "read") return observedCanonical(canonical, "visible_questions", visibleMode === "shadow" ? "canonical_shadow" : "canonical_off", process.env);
   const approved = await loadApprovedModelRows(scope);
   if (approved.length >= 10001) return approved;
   const drafts = await db.question.findMany({
@@ -50,10 +52,11 @@ export async function loadVisibleModelRows(scope: Scope, privateSource: string):
     select: { id: true, text: true, topic: true, options: true, correct: true, explanation: true },
     orderBy: { id: "asc" }, take: 10001 - approved.length,
   });
+  recordReadRoute("visible_questions", "canonical_private", process.env);
   // A concurrent approval change can move a row between the two snapshots.
   // Re-read once canonically instead of returning duplicates or losing the bound.
   const approvedIds = new Set(approved.map(row => row.id));
-  if (drafts.some(row => approvedIds.has(row.id))) return canonical();
+  if (drafts.some(row => approvedIds.has(row.id))) return observedCanonical(canonical, "visible_questions", "canonical_conflict", process.env);
   return [...approved, ...drafts];
 }
 
@@ -69,7 +72,7 @@ export async function loadApprovedModelRows(scope: Scope): Promise<ModelRow[]> {
     select: { id: true, text: true, topic: true, options: true, correct: true, explanation: true },
     orderBy: { id: "asc" }, take: 10001 });
   const mode = configuredMode();
-  if (mode === "off") return canonical();
+  if (mode === "off") return observedCanonical(canonical, "approved_questions", "canonical_off", process.env);
   try {
     if (!scope.categories.length || scope.categories.length > 20 || !scope.subject || (scope.topics?.length ?? 0) > 1000) throw Error("INVALID_SCOPE");
     // Neon checks approval, scope and a SHA256 of ALL replicated fields on EVERY
@@ -82,13 +85,17 @@ export async function loadApprovedModelRows(scope: Scope): Promise<ModelRow[]> {
       AND q."category" IN (${Prisma.join(scope.categories)}) AND q."subject"=${scope.subject}
       ${scope.topics ? (scope.topics.length ? Prisma.sql`AND q."topic" IN (${Prisma.join(scope.topics)})` : Prisma.sql`AND false`) : Prisma.empty}
       ORDER BY q."id" ASC LIMIT 10001`);
-    if (!headers.length) return [];
+    if (!headers.length) { recordReadRoute("approved_questions", "empty", process.env); return []; }
     const signature = manifest(headers);
     const cacheKey = JSON.stringify([scope.categories, scope.subject, scope.topics ?? null]);
     const cache = process.env.NEON_QUESTION_DATABASE_URL && process.env.NEON_QUESTION_CACHE !== "off"
       ? (globalTarget.verifiedQuestionCache ??= createVerifiedCache()) : null;
     const cached = cache?.get(cacheKey, signature) as ModelRow[] | null | undefined;
-    if (cached) return mode === "shadow" ? canonical() : cached;
+    if (cached) {
+      if (mode === "shadow") return observedCanonical(canonical, "approved_questions", "canonical_shadow", process.env);
+      recordReadRoute("approved_questions", "cache", process.env);
+      return cached;
+    }
     const items = await target().$transaction(async tx => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
       await tx.$executeRaw`SET LOCAL statement_timeout = '8s'`;
@@ -104,10 +111,11 @@ export async function loadApprovedModelRows(scope: Scope): Promise<ModelRow[]> {
     const rows = verifiedPayloads(headers, items) as ModelRow[];
     const validUntil = Math.min(...items.map(item => new Date(item.sourceCapturedAt).getTime() + 24 * 60 * 60 * 1000));
     cache?.set(cacheKey, signature, rows, validUntil);
-    if (mode === "shadow") return canonical();
+    if (mode === "shadow") return observedCanonical(canonical, "approved_questions", "canonical_shadow", process.env);
+    recordReadRoute("approved_questions", "target", process.env);
     return rows;
   } catch {
     // No raw errors, payloads or URLs in logs. Same authority for every fallback.
-    return canonical();
+    return observedCanonical(canonical, "approved_questions", "canonical_fallback", process.env);
   }
 }

@@ -16,6 +16,19 @@ SELECT json_build_object(
     FROM pg_stat_user_tables WHERE schemaname = 'public'
     ORDER BY pg_total_relation_size(relid) DESC LIMIT 20
   ) t),
+  'schema', (SELECT COALESCE(json_agg(s), '[]'::json) FROM (
+    SELECT c.relname AS name, c.relrowsecurity AS rls,
+      (SELECT json_agg(json_build_object('name',a.attname,'type',t.typname,'notNull',a.attnotnull) ORDER BY a.attnum)
+       FROM pg_attribute a JOIN pg_type t ON t.oid=a.atttypid
+       WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped) AS columns,
+      (SELECT COALESCE(json_agg(json_build_object('primary',i.indisprimary,'unique',i.indisunique,'valid',i.indisvalid,
+         'partial',i.indpred IS NOT NULL,'columns',(SELECT json_agg(a.attname ORDER BY k.ordinality)
+         FROM unnest(i.indkey::smallint[]) WITH ORDINALITY k(num,ordinality)
+         LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.num))), '[]'::json)
+       FROM pg_index i WHERE i.indrelid=c.oid) AS indexes
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relkind IN ('r','p') ORDER BY c.relname LIMIT 100
+  ) s),
   'connections', (SELECT json_build_object(
     'total',count(*),'active',count(*) FILTER (WHERE state='active'),
     'idle',count(*) FILTER (WHERE state='idle'),
@@ -96,9 +109,13 @@ if (require.main === module) {
   // logs/artifact downloads may be unavailable to restricted audit clients.
   if (process.env.GITHUB_ACTIONS === 'true') {
     // Checks annotations are size-limited; full twenty-table report stays in artifact.
-    const noticeReport = report.ok ? { ...report, metrics: { ...report.metrics, tables: report.metrics.tables?.slice(0, 5) }, annotationTableLimit: 5 } : report;
+    const noticeReport = report.ok ? { ...report, metrics: { ...report.metrics, schema: undefined, tables: report.metrics.tables?.slice(0, 5) }, annotationTableLimit: 5 } : report;
     const message = JSON.stringify(noticeReport).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
     console.log(`::${report.ok ? 'notice' : 'error'} title=Read-only database metadata audit::${message}`);
+    for (const table of report.metrics?.schema || []) {
+      const safe = JSON.stringify(table).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+      if (Buffer.byteLength(safe) < 3800) console.log(`::notice title=Database schema catalog::${safe}`);
+    }
   }
   if (!report.ok) process.exitCode = 1;
 }

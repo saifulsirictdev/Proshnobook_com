@@ -19,7 +19,8 @@ function adapter(db){
 function reader(source,target,custom=env){
  const js=ts.transpileModule(fs.readFileSync('lib/public-content-read-model.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const exports={};vm.runInNewContext(js,{exports,Date,Map,Number,globalThis:{},process:{env:custom},require:name=>{
-  if(name==='server-only')return {};if(name==='@/lib/db')return {db:source};
+  if(name==='server-only')return {};
+  if(name==='./read-route-telemetry.cjs')return require('../lib/read-route-telemetry.cjs');if(name==='@/lib/db')return {db:source};
   if(name==='@prisma/client')return {Prisma,PrismaClient:function(){return target;}};
   if(name==='./neon-database-url.cjs')return {neonTargetURL,neonReadMode};throw Error('Unexpected import');
  }});return exports;

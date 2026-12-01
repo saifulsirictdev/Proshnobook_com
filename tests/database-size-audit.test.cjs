@@ -82,3 +82,12 @@ test('Checks summary is bounded independently of the full twenty-table artifact'
  assert.match(script,/tables: report.metrics.tables\?\.slice\(0, 5\)/);
  assert.match(script,/annotationTableLimit: 5/);
 });
+test('schema audit runs real catalog SQL without exposing rows/defaults/index predicates',async()=>{
+ const {PGlite}=require('@electric-sql/pglite');const db=new PGlite();
+ try{
+  await db.exec(`CREATE TABLE public."ApiUsage" (id text PRIMARY KEY, count integer NOT NULL DEFAULT 0); INSERT INTO public."ApiUsage" VALUES ('private-row',4);`);
+  const results=await db.exec(SQL);const raw=results.flatMap(r=>r.rows||[]).find(r=>r.json_build_object)?.json_build_object;
+  assert.ok(raw);const table=raw.schema.find(t=>t.name==='ApiUsage');assert.equal(table.columns.length,2);assert.equal(table.indexes[0].primary,true);assert.deepEqual(table.indexes[0].columns,['id']);
+  assert.doesNotMatch(JSON.stringify(raw),/private-row/);assert.doesNotMatch(SQL,/pg_get_expr|pg_get_indexdef|adbin/);
+ }finally{await db.close();}
+});

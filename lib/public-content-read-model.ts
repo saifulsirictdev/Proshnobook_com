@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, PrismaClient, type Post, type Page } from "@prisma/client";
 import { db } from "@/lib/db";
+import { recordReadRoute, observedCanonical } from "./read-route-telemetry.cjs";
 import { neonTargetURL, neonReadMode } from "./neon-database-url.cjs";
 
 type Table = "Post" | "Page";
@@ -52,20 +53,22 @@ export async function loadPublicPosts(options: { take?: number; tag?: string } =
   if (!Number.isInteger(take) || take < 1 || take > 500) throw Error("INVALID_CONTENT_LIMIT");
   const canonical = () => db.post.findMany({ where: { published: true, ...(options.tag ? { tags: { has: options.tag } } : {}) },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }], take });
-  if (mode() === "off") return canonical();
+  if (mode() === "off") return observedCanonical(canonical, "public_posts", "canonical_off", process.env);
   try {
     const where = Prisma.sql`r.published=true ${options.tag ? Prisma.sql`AND ${options.tag}=ANY(r.tags)` : Prisma.empty}`;
     const rows = await verified("Post", where, take, true);
-    if (mode() === "shadow") return canonical();
+    if (mode() === "shadow") return observedCanonical(canonical, "public_posts", "canonical_shadow", process.env);
+    recordReadRoute("public_posts", rows.length ? "target" : "empty", process.env);
     return rows as unknown as Post[];
-  } catch { return canonical(); }
+  } catch { return observedCanonical(canonical, "public_posts", "canonical_fallback", process.env); }
 }
 export async function loadPublicPage(slug: string): Promise<Page | null> {
   const canonical = () => db.page.findUnique({ where: { slug } });
-  if (mode() === "off") return canonical();
+  if (mode() === "off") return observedCanonical(canonical, "public_page", "canonical_off", process.env);
   try {
     const rows = await verified("Page", Prisma.sql`r.slug=${slug}`, 1, false);
-    if (mode() === "shadow") return canonical();
+    if (mode() === "shadow") return observedCanonical(canonical, "public_page", "canonical_shadow", process.env);
+    recordReadRoute("public_page", rows.length ? "target" : "empty", process.env);
     return (rows[0] as unknown as Page) ?? null;
-  } catch { return canonical(); }
+  } catch { return observedCanonical(canonical, "public_page", "canonical_fallback", process.env); }
 }

@@ -41,6 +41,7 @@ function reader(source,target,env=preview){
  const js=require('typescript').transpileModule(fs.readFileSync('lib/question-read-model.ts','utf8'),{compilerOptions:{module:require('typescript').ModuleKind.CommonJS,target:require('typescript').ScriptTarget.ES2022}}).outputText;
  const exports={};const context={exports,globalThis:{},process:{env},require:(name)=>{
   if(name==='server-only')return {};
+  if(name==='./read-route-telemetry.cjs')return require('../lib/read-route-telemetry.cjs');
   if(name==='@/lib/db')return {db:source};
   if(name==='@prisma/client')return {Prisma,PrismaClient:function(){return target;}};
   if(name==='./verified-question-cache.cjs')return require('../lib/verified-question-cache.cjs');
@@ -119,7 +120,7 @@ test('integration is only internal approved assembly; auth, private drafts and f
  assert.match(lib,/where: \{ \.\.\.filter, approved: false, source: privateSource \}/);
  assert.match(lib,/db.question.findMany/);
  assert.match(wallet,/tx.question.findMany/);assert.doesNotMatch(wallet,/question-read-model|QUESTION_DATABASE/);
- assert.match(lib,/import "server-only"/);assert.match(lib,/q\."approved"=true/);assert.match(lib,/return canonical\(\)/);
+ assert.match(lib,/import "server-only"/);assert.match(lib,/q\."approved"=true/);assert.match(lib,/observedCanonical\(canonical, "approved_questions", "canonical_fallback", process.env\)/);
  assert.doesNotMatch(fs.readFileSync('package.json','utf8'),/question-read-model-(sync|target-setup)/);
 });
 test('manual sync requires verified backup reference and server-only source/target secrets; diagnostics cannot run backup jobs',()=>{

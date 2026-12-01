@@ -94,6 +94,9 @@ async function main() {
     const report = { version: 1, verified: true, files: before.length, bytes, archive: path.basename(output), plaintextArchiveSha256: digest, encryption: 'PBLOB001 + 16-byte scrypt salt + 12-byte AES-256-GCM IV + ciphertext + 16-byte tag; header authenticated', scope: manifest.scope, driveUploaded: false };
     fs.writeFileSync(`${output}.json`, JSON.stringify(report,null,2), { mode: 0o600 });
     console.log(`Verified encrypted backup: ${before.length} files, ${bytes} bytes. Drive upload NOT performed.`);
+    const encryptedHash=crypto.createHash('sha256');
+    for await (const chunk of fs.createReadStream(output)) encryptedHash.update(chunk);
+    console.log('::notice title=Blob data backup::'+JSON.stringify({code:'BLOB_BACKUP_ENCRYPTION_VERIFIED',files:before.length,bytes,encryptedBytes:fs.statSync(output).size,encryptedSha256:encryptedHash.digest('hex'),driveUploaded:false,databaseIncluded:false,vaultKeysIncluded:false}));
   } catch (e) { fs.rmSync(output, { force: true }); throw e; }
   finally { fs.rmSync(work, { recursive: true, force: true }); }
 }

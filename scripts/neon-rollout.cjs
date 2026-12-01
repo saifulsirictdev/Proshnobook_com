@@ -128,6 +128,19 @@ async function retainQuestionSnapshots(target){return target.$transaction(async 
  }
  return {deletedOldTargetSnapshots:old.length,headPreserved:true,nonHeadSnapshotsRetainedAtMost:1};
  },{maxWait:15000,timeout:60000});}
+async function freshness(question,content){
+ const query=async(client,sql)=>client.$transaction(async tx=>{
+  await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
+  await tx.$executeRawUnsafe("SET LOCAL statement_timeout='10s'");
+  const [row]=await tx.$queryRawUnsafe(sql);
+  const ageSeconds=Number(row?.ageSeconds);
+  return {ageSeconds:row?.ageSeconds==null||!Number.isFinite(ageSeconds)?null:ageSeconds,
+    within24Hours:row?.ageSeconds!=null&&Number.isFinite(ageSeconds)&&ageSeconds>=0&&ageSeconds<=86400};
+ },{maxWait:10000,timeout:15000});
+ const questions=await query(question,`SELECT EXTRACT(EPOCH FROM CURRENT_TIMESTAMP-s."sourceCapturedAt")::float8 AS "ageSeconds" FROM public."QuestionReadHead" h JOIN public."QuestionReadSnapshot" s ON s.id=h."snapshotId" WHERE h.key='approved-v1'`);
+ const editorial=await query(content,`SELECT EXTRACT(EPOCH FROM CURRENT_TIMESTAMP-"capturedAt")::float8 AS "ageSeconds" FROM public."ContentReadState" WHERE key='public-v1'`);
+ return {questions,content:editorial,within24Hours:questions.within24Hours&&editorial.within24Hours};
+}
 async function main(){
  const env=process.env,action=env.NEON_ROLLOUT_ACTION;
  if(!operatorAllowed(env)||!['setup','copy','refresh','verify'].includes(action)||env.VERIFIED_BACKUP_DRIVE_FILE_ID!==BACKUP||env.NEON_ROLLOUT_APPROVED!=='1')throw Error('EXPLICIT_ROLLOUT_AND_BACKUP_GATE_REQUIRED');
@@ -158,14 +171,18 @@ async function main(){
     if(!questions.matchesCurrentSource||Object.values(editorial).some(t=>!t.matchesCurrentSource))throw Error('SOURCE_CHANGED_RESYNC_REQUIRED');
    }
   }
+  if(action!=='setup'){
+   stage='verify_freshness';result.freshness=await freshness(question,content);
+   if(!result.freshness.within24Hours)throw Error('TARGET_FRESHNESS_REQUIRED');
+  }
   return {ok:true,code:'NEON_ROLLOUT_'+action.toUpperCase()+'_OK',result,sourceReadOnly:true,productionRoutingChanged:false};
  }finally{await Promise.all([question.$disconnect(),content.$disconnect(),source?.$disconnect()]);}
 }
-module.exports={prepare,inventory,checkInventory,captureContent,publishContent,verifyQuestions,verifyContent,selectRows,TABLES,retainQuestionSnapshots};
+module.exports={freshness,prepare,inventory,checkInventory,captureContent,publishContent,verifyQuestions,verifyContent,selectRows,TABLES,retainQuestionSnapshots};
 if(require.main===module)main().then(report=>{
  console.log(JSON.stringify(report));console.log('::notice title=Neon rollout::'+JSON.stringify(report));
 }).catch(error=>{
- const allowed=['SOURCE_BYTE_BOUND_EXCEEDED','CONTENT_TARGET_MODIFIED_RECONCILE_REQUIRED','OLDER_CONTENT_SNAPSHOT_REJECTED','SOURCE_SNAPSHOT_BOUND_EXCEEDED','INVALID_SNAPSHOT_MANIFEST','EMPTY_CONTENT_TARGET_REQUIRED','TARGET_SCHEMA_OR_SECURITY_MISMATCH','EMPTY_CONTENT_COPY_REQUIRED','CONTENT_CHECKSUM_MISMATCH','CONTENT_TARGET_CHECKSUM_MISMATCH','QUESTION_TARGET_CHECKSUM_MISMATCH','SOURCE_CHANGED_RESYNC_REQUIRED','EXPLICIT_ROLLOUT_AND_BACKUP_GATE_REQUIRED','NEON_CONFIGURATION_REQUIRED'];
+ const allowed=['TARGET_FRESHNESS_REQUIRED','SOURCE_BYTE_BOUND_EXCEEDED','CONTENT_TARGET_MODIFIED_RECONCILE_REQUIRED','OLDER_CONTENT_SNAPSHOT_REJECTED','SOURCE_SNAPSHOT_BOUND_EXCEEDED','INVALID_SNAPSHOT_MANIFEST','EMPTY_CONTENT_TARGET_REQUIRED','TARGET_SCHEMA_OR_SECURITY_MISMATCH','EMPTY_CONTENT_COPY_REQUIRED','CONTENT_CHECKSUM_MISMATCH','CONTENT_TARGET_CHECKSUM_MISMATCH','QUESTION_TARGET_CHECKSUM_MISMATCH','SOURCE_CHANGED_RESYNC_REQUIRED','EXPLICIT_ROLLOUT_AND_BACKUP_GATE_REQUIRED','NEON_CONFIGURATION_REQUIRED'];
  const report={ok:false,code:allowed.includes(error?.message)?error.message:'NEON_ROLLOUT_FAILED_NO_RAW_ERRORS',stage,...(/^P\d{4}$/.test(error?.code||error?.errorCode)?{driverCode:error.code||error.errorCode}:{}),...(['PrismaClientInitializationError','PrismaClientKnownRequestError','PrismaClientUnknownRequestError','PrismaClientRustPanicError'].includes(error?.name)?{errorType:error.name}:{}),...(/^[0-9A-Z]{5}$/.test(error?.meta?.code)?{sqlState:error.meta.code}:{})};
  console.log('::error title=Neon rollout::'+JSON.stringify(report));process.exitCode=1;
 });
