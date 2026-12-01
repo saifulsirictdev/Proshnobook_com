@@ -36,11 +36,15 @@ async function archive(directory,proof){
  const digest=await hashes(file);if(digest.sha256!==proof.encryptedSha256)throw Error('VERIFIED_BACKUP_CHECKSUM_REQUIRED');
  return {file,stat,digest};
 }
-async function prepare({context,core,directory,proof,keyFile}){
+async function prepare({github,context,core,directory,proof,keyFile}){
  operator(context);const {stat,digest}=await archive(directory,proof),keys=keypair();
  const request={runId:String(context.runId),nonce:crypto.randomBytes(16).toString('hex'),sha256:digest.sha256};
  fs.writeFileSync(keyFile,JSON.stringify({request,keys}),{mode:0o600,flag:'wx'});
- core.notice(JSON.stringify({code:'DRIVE_UPLOAD_KEY_READY',...request,publicKey:keys.publicKey,issue:ISSUE,bytes:stat.size,md5:digest.md5}),{title:'Encrypted Drive transfer key'});
+ const ready={code:'DRIVE_UPLOAD_KEY_READY',...request,publicKey:keys.publicKey,issue:ISSUE,bytes:stat.size,md5:digest.md5};
+ core.notice(JSON.stringify(ready),{title:'Encrypted Drive transfer key'});
+ // Running-job Checks annotations may be buffered until the job exits. Publish
+ // ONLY the ephemeral PUBLIC key to a live rendezvous, never the private key.
+ if(github)await github.rest.issues.createComment({...context.repo,issue_number:ISSUE,body:`<!-- proshnobook-drive-key:${request.runId} -->\n${JSON.stringify(ready)}`});
 }
 async function transfer({github,context,core,directory,proof,keyFile,wait=delay,now=Date.now,timeoutMs=12*60*1000,upload=fetch}){
  operator(context);const {file,stat,digest}=await archive(directory,proof);

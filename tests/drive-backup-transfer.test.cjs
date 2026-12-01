@@ -22,7 +22,7 @@ test('wrong actor and non-encrypted inputs fail before any upload/network/public
 test('operator is isolated from all database/backup jobs; no URL/token input and no database secrets',()=>{
  const y=fs.readFileSync('.github/workflows/site-data-backup.yml','utf8'),job=y.split('  drive-transfer:\n')[1].split('  inspect-neon-targets:')[0];
  assert.doesNotMatch(job,/secrets\.|DATABASE_URL|BLOB_|--apply|pg_dump|site-data-backup.cjs/);
- assert.match(job,/actions: read/);assert.match(job,/issues: read/);assert.match(job,/persist-credentials: false/);assert.match(job,/drive-backup-transfer.cjs/);
+ assert.match(job,/actions: read/);assert.match(job,/issues: write/);assert.match(job,/persist-credentials: false/);assert.match(job,/drive-backup-transfer.cjs/);
  for(const name of ['inspect-neon-targets','question-read-model-sync','restore-smoke','audit','backup','transaction-regression'])assert.match(y.split(`  ${name}:\n`)[1].split('\n')[0],/inputs.drive_backup_run_id == ''/);
 });
 test('real file checksum gate and encrypted rendezvous lead to exactly one ciphertext upload with safe receipt',async()=>{
