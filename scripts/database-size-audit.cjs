@@ -112,7 +112,11 @@ if (require.main === module) {
     const noticeReport = report.ok ? { ...report, metrics: { ...report.metrics, schema: undefined, tables: report.metrics.tables?.slice(0, 5) }, annotationTableLimit: 5 } : report;
     const message = JSON.stringify(noticeReport).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
     console.log(`::${report.ok ? 'notice' : 'error'} title=Read-only database metadata audit::${message}`);
-    for (const table of report.metrics?.schema || []) {
+    const schema=report.metrics?.schema || [];
+    // GitHub limits notices per step. Emit complete names once, then only
+    // bounded operationally relevant details; full catalog stays in artifact.
+    if(report.ok) console.log('::notice title=Database schema inventory::'+JSON.stringify({tables:schema.map(t=>t.name),limit:100,truncated:schema.length===100}));
+    for (const table of schema.filter(t=>['Question','Setting','User','ModelTestStart','ApiUsage'].includes(t.name))) {
       const safe = JSON.stringify(table).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
       if (Buffer.byteLength(safe) < 3800) console.log(`::notice title=Database schema catalog::${safe}`);
     }
