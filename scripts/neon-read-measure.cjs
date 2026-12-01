@@ -114,7 +114,15 @@ async function measure(env=process.env) {
 }
 module.exports={delta,readonly,snapshot,probe,measure};
 if(require.main===module)measure().then(report=>{
-  const text=JSON.stringify(report);
-  console.log('::notice title=Neon read measurement::'+text);
+  // GitHub truncates each notice message at 4096 bytes. Keep independent receipts
+  // small; complete table metadata stays in the step summary (never payloads).
+  const {activity,adapter,...overview}=report;
+  console.log('::notice title=Neon read measurement::'+JSON.stringify(overview));
+  for(const [name,value]of Object.entries(activity)){
+    const {tables,...database}=value;
+    console.log(`::notice title=Neon activity ${name}::`+JSON.stringify(database));
+    console.log(`::notice title=Neon tables ${name}::`+JSON.stringify(tables));
+  }
+  console.log('::notice title=Neon adapter measurement::'+JSON.stringify(adapter));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Read-only measurement\n```json\n'+JSON.stringify(report,null,2)+'\n```\n');
 }).catch(()=>{console.log('::error title=Neon read measurement::NEON_MEASUREMENT_FAILED_NO_RAW_ERRORS');process.exitCode=1;});
