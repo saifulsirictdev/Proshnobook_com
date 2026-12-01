@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { screenPreviewScale } from "@/lib/screen-preview-scale.cjs";
 export function PageViewer({
   src,
   page,
@@ -82,11 +83,16 @@ export function PrintFrame({
   useEffect(() => {
     const el = frame.current;
     if (!el) return;
-    const observer = new ResizeObserver(() =>
-      setFit(Math.min(1, el.clientWidth / ((210 * 96) / 25.4))),
-    );
+    const calculate = () => setFit(screenPreviewScale(el.clientWidth, 210, window.innerWidth));
+    const observer = new ResizeObserver(calculate);
+    const desktop = window.matchMedia("(min-width: 1024px)");
     observer.observe(el);
-    return () => observer.disconnect();
+    desktop.addEventListener("change", calculate);
+    calculate();
+    return () => {
+      observer.disconnect();
+      desktop.removeEventListener("change", calculate);
+    };
   }, []);
   return (
     <>

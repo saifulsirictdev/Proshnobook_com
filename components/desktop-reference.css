@@ -1,0 +1,99 @@
+/* Desktop reference density at normal browser zoom.
+   Screen chrome only: no viewport/root scaling, document selectors or print rules.
+   Keep this separate from mobile and from user-selected paper typography. */
+@media screen and (min-width: 1024px) {
+  .qm-app .qm-site-header .qm-header-inner {
+    padding-inline: clamp(20px, 1.8vw, 32px);
+    padding-block: 0;
+    min-height: 64px;
+  }
+  .qm-app .qm-announcement {
+    padding: 4px clamp(20px, 1.8vw, 32px);
+  }
+  .qm-app .qm-header-actions { gap: 8px; }
+  .qm-app .qm-site-header :is(.qm-header-primary, .qm-header-outline) {
+    min-height: 36px;
+    padding: 7px 12px;
+    border-radius: 8px;
+  }
+  .qm-app .qm-header-mark { width: 34px; height: 34px; }
+  .qm-app .qm-header-mark img { width: 34px; height: 34px; }
+
+  .qm-app .ph-home.rp-root,
+  .qm-app .rp-root.rp-studio,
+  .qm-app main:has(> .paper-builder-root) {
+    padding: 20px clamp(20px, 1.8vw, 32px) 40px;
+  }
+  .qm-app .ph-home .ph-intro {
+    grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr);
+    gap: clamp(28px, 4vw, 64px);
+    padding: 4px 0 22px;
+  }
+  .qm-app .ph-home .ph-workflow { padding: 16px 20px 8px; border-radius: 16px; }
+  .qm-app .ph-workflow-heading { padding-bottom: 12px; }
+  .qm-app .ph-workflow li { padding: 9px 0; }
+  .qm-app .ph-home .ph-create { gap: 16px; margin-bottom: 26px; }
+  .qm-app .ph-home .ph-create-card {
+    min-height: 112px;
+    padding: 18px;
+    gap: 12px;
+    border-radius: 15px;
+  }
+  .qm-app .ph-home .ph-create-icon { width: 38px; height: 42px; border-radius: 11px; }
+  .qm-app .ph-home .ph-create-copy strong { font-size: clamp(19px, 1.5vw, 23px); }
+  .qm-app .ph-home .ph-section-heading { margin-bottom: 18px; }
+
+  .qm-app .paper-builder-root > .grid,
+  .qm-app .paper-builder-root.qb-inline-workspace > .qb-workspace,
+  .qm-app .rp-root.rp-studio > .rp-editor {
+    grid-template-columns: clamp(224px, 16vw, 264px) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .qm-app .paper-builder-root > .grid > aside,
+  .qm-app .paper-builder-root.qb-inline-workspace .qb-settings-sidebar,
+  .qm-app .rp-root.rp-studio > .rp-editor > .rp-controls {
+    padding: 16px;
+    border-radius: 14px;
+  }
+  .qm-app .paper-builder-root .studio-toolbar { padding: 8px 12px; gap: 8px; border-radius: 10px; }
+  .qm-app .paper-builder-root .paper-preview-scroll { padding-block: 18px 16px; border-radius: 12px; }
+  .qm-app .rp-root.rp-studio > .rp-hero { padding: 16px 20px; margin-bottom: 16px; border-radius: 14px; }
+  .qm-app .rp-root.rp-studio > .rp-editor > .rp-canvas-panel { padding: 16px; border-radius: 14px; }
+
+  /* A real dialog stays in the top layer: keyboard/focus/scroll behaviour is
+     unchanged, including on short desktop windows and at increased zoom. */
+  .qm-app .payment-dialog {
+    width: min(464px, calc(100vw - 32px));
+    padding: 24px;
+    border-radius: 20px;
+  }
+  .qm-app .payment-emblem { width: 112px; height: 88px; }
+  .qm-app .payment-buttons { gap: 10px; margin-top: 16px; }
+  .qm-app .payment-buttons > :is(a, button) { min-width: 160px; padding: 11px; }
+}
+
+/* Two-row navigation matches the reference; retain the existing mobile menu
+   below xl, rather than forcing desktop links into a narrow viewport. */
+@media screen and (min-width: 1280px) {
+  .qm-app .qm-site-header .qm-header-inner { grid-template-rows: 64px auto; }
+  .qm-app .qm-header-nav { padding-block: 4px; gap: 8px; }
+  .qm-app .qm-header-nav > div > a { min-height: 34px; padding: 6px 14px; }
+}
+
+/* Zooming the browser out used to expose more columns. Make that density
+   explicit instead, with readable minimum card widths and uncropped covers. */
+@media screen and (min-width: 1200px) {
+  .qm-app .rp-root .rp-book-library.rp-professional-library {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .qm-app .rp-root .rp-book-library .rp-paper-card { border-radius: 14px; }
+  .qm-app .rp-root .rp-book-library .rp-paper-content { padding: 14px 12px 10px; }
+  .qm-app .rp-root .rp-book-library .rp-paper-card h2 { font-size: 16px; }
+  .qm-app .rp-root .rp-book-library .rp-paper-bottom { padding: 0 12px 12px; }
+}
+@media screen and (min-width: 1440px) {
+  .qm-app .rp-root .rp-book-library.rp-professional-library {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

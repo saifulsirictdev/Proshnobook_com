@@ -19,11 +19,11 @@ test('sitewide type pass scales px/rem/clamp lengths, not inherited em/percent o
   assert.equal(run(result), result, 'a second build pass must not compound the scale');
 });
 
-test('desktop scale is screen-only and original type lengths are the fallback', () => {
+test('reference desktop scale is screen-only and original type lengths are the fallback', () => {
   const root = postcss.parse(fs.readFileSync('components/ui-typography.css', 'utf8'));
   let enlarged = 0;
   root.walkDecls('--qm-desktop-type-scale', d => {
-    if (d.value === '1.25') {
+    if (d.value === '0.9') {
       enlarged++;
       assert.equal(d.parent.selector, '.qm-app');
       assert.equal(d.parent.parent.params, 'screen and (min-width: 1024px)');
@@ -62,11 +62,11 @@ test('actual CSS build transforms Tailwind utilities before autoprefixing withou
   assert.match(result.toString(), /width:210mm;height:297mm/);
 });
 
- test('small UI type has a desktop-only 16px floor; documents opt out', () => {
+ test('small UI type has a desktop-only 12px floor; documents opt out', () => {
   const css = postcss.parse(fs.readFileSync('components/ui-typography.css', 'utf8'));
   let floors = 0;
   css.walkDecls('--qm-desktop-min-type', d => {
-    if (d.value === '16px') {
+    if (d.value === '12px') {
       floors++;
       assert.equal(d.parent.parent.params, 'screen and (min-width: 1024px)');
     } else assert.equal(d.value, '0px');
