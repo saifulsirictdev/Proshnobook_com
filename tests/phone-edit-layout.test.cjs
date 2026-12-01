@@ -12,6 +12,7 @@ test('phone-only edit layout keeps both panels visible without forcing a desktop
 test('removed answer panels do not mount background work; lower workspace remains',()=>{
  assert.match(studio,/rp-stage-\$\{step\}/);
  assert.doesNotMatch(studio,/<AIAnswers|<AnswerAssistant|className="rp-phone-answer"|className="rp-answer-tools"/);
- assert.match(studio,/Save &amp; Print Preview/);
+ assert.match(studio,/Print \/ Save PDF/);
+ assert.match(studio,/if \(!\(await save\(\)\)\) return/);
  assert.match(studio,/<RasterTools/);
 });

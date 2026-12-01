@@ -2,12 +2,13 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict"), fs = require("node:fs");
 const source = fs.readFileSync("components/ready-papers/studio.tsx", "utf8");
 test("setup keeps explicit account save and visible result beside direct print", () => {
-  assert.match(source, /className="rp-save-confirmation"/);
+  assert.doesNotMatch(source, /className="rp-save-confirmation"/);
+  assert.match(source, /<details className="rp-workspace-options">/);
   assert.match(source, /প্রশ্নপত্র সেভ করুন/);
   assert.match(source, /saveReadyPurchase\(receipt, snapshot\(\), selected\)/);
   assert.match(source, /if \(!adminPreset && !paid\)/);
-  assert.match(source, /disabled=\{busy \|\| !selected.length\} onClick=\{save\}/);
-  assert.match(source, /saveNotice \|\|/);
+  assert.match(source, /disabled=\{busy\} onClick=\{save\}/);
+  assert.match(source, /saveNotice && <p role="status" className="rp-muted">\{saveNotice\}/);
 });
 test("saved library still authenticates and restores the exact ready receipt", () => {
   const s = fs.readFileSync("app/question-builder/saved/page.tsx", "utf8");

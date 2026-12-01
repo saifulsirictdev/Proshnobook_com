@@ -15,8 +15,9 @@ test("portrait download stays normal while landscape automatically imposes a boo
     src,
     /async function print\(mode: "normal" \| "booklet" = "normal"\)/,
   );
-  assert.match(src, /onClick=\{\(\) => void print\("normal"\)\}/);
-  assert.match(src, /onPrint=\{\(\) => void print\("normal"\)\}/);
+  assert.match(src, /onPDF=\{\(\) => \{\s*setDownloadChoices\(false\);\s*void print\("normal"\);/);
+  assert.match(src, /authorize=\{authorizeDownload\}/);
+  assert.match(src, /onPrint=\{\(\) => setDownloadChoices\(true\)\}/);
   assert.match(src, /if \(mode === "normal" && s.cfg.orientation !== "landscape"\)/);
   assert.doesNotMatch(src, /if \(!s.cfg.booklet\)/);
   assert.match(src, /printCleanup.current\?\.\(\)/);

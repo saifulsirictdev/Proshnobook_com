@@ -1,3 +1,53 @@
+# Release completion validation
+
+## Current cleanup status (supersedes the historical inventory below)
+
+- Full local suite: **2,093 passed, 0 failed, 0 skipped**
+  (`node --test --test-concurrency=4 tests/*.test.cjs`).
+- TypeScript: PASS (`npm run typecheck`).
+- Production dependency audit: PASS, zero advisories (`npm audit --omit=dev --audit-level=high`).
+- Local `npm run build` is blocked before compilation: this sandbox cannot download
+  Prisma engines from `binaries.prisma.sh`. A native-engine CI build and disposable
+  PostgreSQL gate are required before deployment; no local build-success claim.
+- Deployment is pending at this checkpoint. No schema, finance-policy, authored
+  question, live-content or database write changes were made by this cleanup.
+
+### What resolved the remaining regression failures
+
+1. Historical wallet/withdrawal records are seeded by explicitly named TEST-ONLY
+   fixtures, independently of retired public actions. Ledger source accounting
+   still uses the real transactional wallet API; refund, claim, handover, concurrency,
+   immutable receipts and rollback assertions execute the production handlers.
+2. New teacher purchases/withdrawals (including free publication/collection) are
+   asserted denied with no writes. Supported ADMIN/PLATFORM purchases test exact
+   amounts, confirmation terms, retries, original funding-source refunds and rollback.
+3. Marketplace submission fixtures default to current ADMIN policy. Historical
+   pending rows are seeded independently; teacher resubmission stays denied and
+   fresh role/revision/ownership/rights checks remain required.
+4. Geometry's old stock lacks eligible figure-free construction/theorem CQ rows.
+   Its release gate still rejects that stock, with a new explicit rollback test.
+   The positive transaction test adds two clearly labeled synthetic TEST-ONLY rows
+   to exercise the real unchanged gate; no canonical/source records were altered,
+   no claim of complete live stock and no publication is made.
+5. Print/editor expectations now test the current direct-print/download-choice
+   workflow, exact-save and image-readiness gates. Removed answer/reconstruction
+   panels remain unmounted; private purchased copies still use receipt authorization.
+6. Two answer components' product-facing strings use the established software
+   terminology. DeepSeek disclosure, draft/error/review warnings, API enums, stored
+   provenance and educational content are unchanged.
+
+### Operational observations still distinct from release checks
+
+Authenticated production target-hit/private-access evidence, realistic outage/load,
+cron-fired execution observation, current quota/reset/locality and measured monthly
+CU savings are not established by a green local suite. The installed scheduler was
+previously manually verified end to end; do not equate that with a timer execution.
+These are ongoing operational measurements, not a claim of 100% CU offloading.
+
+---
+
+## Historical diagnostic record (before the completion cleanup)
+
 # Remaining release work — not completion certification
 
 ## Verified in this cleanup

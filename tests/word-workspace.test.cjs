@@ -328,16 +328,18 @@ test("replacement shortage gives no unrelated type fallback", async () => {
   assert.equal((await r.api.POST(r.req())).status, 404);
   assert.deepEqual(r.loaded(), []);
 });
-test("studio does not mount marked panels and every lower preview action waits for save", () => {
+test("studio does not mount marked panels and direct print waits for the exact saved setup", () => {
   const s = fs.readFileSync("components/ready-papers/studio.tsx", "utf8");
   assert.doesNotMatch(
     s,
     /<AIAnswers|<AnswerAssistant|rp-phone-answer|onClick=\{preview\}/,
   );
-  assert.match(s, /if \(await save\(\)\) await preview\(\)/);
-  assert.match(s, /latestSaveIdentity.current !== previewIdentity/);
-  assert.match(s, /await pendingAutoSave.current/);
-  assert.match(s, /previewInFlight.current/);
-  assert.match(s, /if\s*\(replacementBox\)/);
+  assert.match(s, /if \(!\(await save\(\)\)\) return/);
+  assert.match(s, /if \(!requireSaved\(\)\) return/);
+  assert.match(s, /explicitlySaved.current === saveIdentity\(\)/);
+  assert.match(s, /outputLock.current/);
+  assert.match(s, /await waitForReadyPrint\(/);
+  assert.match(s, /<RasterTools/);
+  assert.match(s, /renderEdited\(await qualityPage\(n\)/);
   assert.ok(fonts.paperFonts.kalpurush.includes("QmPaperKalpurush"));
 });

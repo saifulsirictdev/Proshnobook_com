@@ -1,3 +1,4 @@
+const {seedHistoricalWithdrawal,seedHistoricalTeacherPurchase}=require('./helpers/historical-wallet-fixtures.cjs');
 const { test } = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
@@ -587,32 +588,12 @@ function withdrawalReview(key, decision = "REJECTED", trx = "PAYOUT123") {
   f.set("paidConfirmed", "on");
   return f;
 }
-test("withdrawal holds earnings only, duplicate request debits once and active request blocks another", async () => {
-  const x = await withdrawalSetup(),
-    f = withdrawForm();
-  const result = await Promise.all(
-    Array.from({ length: 8 }, () => x.withdrawals.requestWithdrawal({}, f)),
-  );
-  assert.ok(result.every((r) => r.ok));
-  const w = await x.wallet.ensureWallet("u");
-  assert.equal(w.balance, 42000);
-  assert.deepEqual(w.funds, {
-    bonus: 2000,
-    recharge: 10000,
-    received: 10000,
-    earnings: 20000,
-  });
-  assert.equal(
-    (
-      await x.withdrawals.requestWithdrawal(
-        {},
-        withdrawForm("22222222-2222-2222-2222-222222222222"),
-      )
-    ).ok,
-    false,
-  );
-  f.set("amount", "101");
-  assert.equal((await x.withdrawals.requestWithdrawal({}, f)).ok, false);
+test("retired withdrawal rejects concurrent new requests without any debit, hold or audit", async () => {
+  const x = await withdrawalSetup(), before = new Map(x.store);
+  const results = await Promise.all(Array.from({length:8}, () => x.withdrawals.requestWithdrawal({}, withdrawForm())));
+  assert.ok(results.every(r => !r.ok && /বন্ধ/.test(r.message)));
+  assert.deepEqual(x.store, before);
+  assert.equal((await x.wallet.ensureWallet("u")).funds.earnings, 30000);
 });
 test("withdrawal rejects non earnings, below minimum, invalid number, missing consent, unauthenticated and admin", async () => {
   const x = setup();
@@ -646,7 +627,7 @@ test("withdrawal rejects non earnings, below minimum, invalid number, missing co
 });
 test("withdrawal reject releases earnings once; nonadmin cannot review; paid after rejection blocked", async () => {
   const x = await withdrawalSetup();
-  await x.withdrawals.requestWithdrawal({}, withdrawForm());
+  await seedHistoricalWithdrawal(x, withdrawForm());
   const key = [...x.store.keys()].find((k) =>
       k.startsWith("wallet:withdrawal:v1:"),
     ),
@@ -670,7 +651,7 @@ test("withdrawal reject releases earnings once; nonadmin cannot review; paid aft
 });
 test("paid withdrawal requires actual payment confirmation and unique TrxID, no second wallet debit", async () => {
   const x = await withdrawalSetup();
-  await x.withdrawals.requestWithdrawal({}, withdrawForm());
+  await seedHistoricalWithdrawal(x, withdrawForm());
   const key = [...x.store.keys()].find((k) =>
       k.startsWith("wallet:withdrawal:v1:"),
     ),
@@ -691,10 +672,7 @@ test("paid withdrawal requires actual payment confirmation and unique TrxID, no 
     false,
   );
   x.setSession("u");
-  await x.withdrawals.requestWithdrawal(
-    {},
-    withdrawForm("22222222-2222-2222-2222-222222222222"),
-  );
+  await seedHistoricalWithdrawal(x, withdrawForm("22222222-2222-2222-2222-222222222222"));
   x.setSession("a");
   const key2 = [...x.store.keys()]
     .filter((k) => k.startsWith("wallet:withdrawal:v1:"))
@@ -710,20 +688,10 @@ test("paid withdrawal requires actual payment confirmation and unique TrxID, no 
   );
   assert.equal(JSON.parse(x.store.get(key2)).status, "HELD");
 });
-test("withdrawal record write failure rolls back earnings hold; rejection history failure preserves hold", async () => {
+test("historical hold rejection history failure preserves the original hold atomically", async () => {
   const x = await withdrawalSetup();
-  const before = new Map(x.store);
-  x.setFail("wallet:withdrawal:v1:");
-  assert.equal(
-    (await x.withdrawals.requestWithdrawal({}, withdrawForm())).ok,
-    false,
-  );
-  assert.deepEqual(x.store, before);
-  x.setFail("");
-  await x.withdrawals.requestWithdrawal({}, withdrawForm());
-  const key = [...x.store.keys()].find((k) =>
-    k.startsWith("wallet:withdrawal:v1:"),
-  );
+  await seedHistoricalWithdrawal(x, withdrawForm());
+  const key = [...x.store.keys()].find(k => k.startsWith("wallet:withdrawal:v1:"));
   x.setSession("a");
   assert.equal(
     (await x.withdrawals.claimWithdrawal({}, claimForm(key))).ok,
@@ -783,25 +751,15 @@ async function marketSetup() {
   f.set("confirmed", "on");
   return { ...x, id, r, f };
 }
-test("market purchase atomically splits 60/40 and stores immutable copy; concurrent retries charge once", async () => {
-  const x = await marketSetup();
-  const results = await Promise.all(
-    Array.from({ length: 8 }, () => x.purchases.buyMarketPaper({}, x.f)),
-  );
-  assert.ok(
-    results.every((r) => r.ok),
-    JSON.stringify(results),
-  );
-  assert.equal((await x.wallet.ensureWallet("u")).balance, 999);
-  assert.equal((await x.wallet.ensureWallet("v")).funds.earnings, 600);
-  const r = JSON.parse(x.store.get(x.commerce.purchaseKey("u", x.id)));
-  assert.equal(r.platformAmount, 401);
-  assert.deepEqual(r.snapshot, x.r.snapshot);
-  x.store.delete("market:submission:v1:" + x.id);
-  assert.equal((await x.purchases.buyMarketPaper({}, x.f)).ok, true);
-  assert.equal((await x.wallet.ensureWallet("u")).balance, 999);
+test("retired teacher purchase rejects concurrent attempts without buyer debit or seller earnings", async () => {
+  const x = await marketSetup(), before = new Map(x.store);
+  const results = await Promise.all(Array.from({length:8}, () => x.purchases.buyMarketPaper({}, x.f)));
+  assert.ok(results.every(r => !r.ok && /বন্ধ/.test(r.message)));
+  assert.deepEqual(x.store, before);
+  assert.equal((await x.wallet.ensureWallet("u")).balance, 2000);
+  assert.equal((await x.wallet.ensureWallet("v")).funds.earnings, 0);
 });
-test("market purchase rejects unauthenticated, self, admin, unapproved, modified terms and snapshot", async () => {
+test("official purchase rejects unauthenticated, self, admin, unapproved, modified terms and snapshot", async () => {
   for (const scenario of [
     "anonymous",
     "self",
@@ -811,9 +769,9 @@ test("market purchase rejects unauthenticated, self, admin, unapproved, modified
     "hash",
     "poor",
   ]) {
-    const x = await marketSetup();
+    const x = await platformMarketSetup();
     if (scenario === "anonymous") x.setSession("");
-    if (scenario === "self") x.setSession("v");
+    if (scenario === "self") x.setSession("a");
     if (scenario === "admin") x.setSession("a");
     if (scenario === "pending") {
       x.r.status = "PENDING";
@@ -841,14 +799,14 @@ test("market purchase rejects unauthenticated, self, admin, unapproved, modified
     assert.deepEqual(x.store, before, scenario);
   }
 });
-test("market purchase seller/history/platform failure rolls back buyer debit and seller earnings", async () => {
+test("official purchase wallet/history/receipt failure rolls back buyer debit", async () => {
   for (const fail of [
-    "wallet:account:v",
-    "wallet:history:v1:v:",
+    "wallet:account:u",
+    "wallet:history:v1:u:",
     "market:purchase:v1:",
     "market:platform:v1:",
   ]) {
-    const x = await marketSetup();
+    const x = await platformMarketSetup();
     const before = new Map(x.store);
     x.setFail(fail);
     assert.equal((await x.purchases.buyMarketPaper({}, x.f)).ok, false);
@@ -859,7 +817,7 @@ test("market purchase seller/history/platform failure rolls back buyer debit and
 });
 test("buyer can change institution only, not questions/price/owner; another user cannot edit copy", async () => {
   const x = await marketSetup();
-  await x.purchases.buyMarketPaper({}, x.f);
+  await seedHistoricalTeacherPurchase(x);
   const key = x.commerce.purchaseKey("u", x.id),
     before = JSON.parse(x.store.get(key));
   const f = new FormData();
@@ -905,8 +863,7 @@ function disputeReview(x, decision = "REFUNDED") {
 }
 async function disputeSetup() {
   const x = await marketSetup();
-  const result = await x.purchases.buyMarketPaper({}, x.f);
-  assert.equal(result.ok, true);
+  await seedHistoricalTeacherPurchase(x);
   assert.equal(
     (await x.disputes.reportMarketPurchase({}, complaintForm(x.id))).ok,
     true,
@@ -924,7 +881,7 @@ test("refund restores exact bonus/recharge/received/earnings sources and reverse
       funds: { bonus: 200, recharge: 300, received: 400, earnings: 101 },
     }),
   );
-  assert.equal((await x.purchases.buyMarketPaper({}, x.f)).ok, true);
+  await seedHistoricalTeacherPurchase(x);
   assert.equal(
     (await x.disputes.reportMarketPurchase({}, complaintForm(x.id))).ok,
     true,
@@ -969,7 +926,7 @@ test("only actual buyer may complain; admin required for review; explicit refund
     (await x.disputes.reportMarketPurchase({}, complaintForm(x.id))).ok,
     false,
   );
-  await x.purchases.buyMarketPaper({}, x.f);
+  await seedHistoricalTeacherPurchase(x);
   x.setSession("v");
   assert.equal(
     (await x.disputes.reportMarketPurchase({}, complaintForm(x.id))).ok,
@@ -1103,7 +1060,7 @@ function claimForm(key) {
 }
 test("withdrawal cannot settle before claim; other admin cannot steal or settle even with forged form", async () => {
   const x = await withdrawalSetup();
-  await x.withdrawals.requestWithdrawal({}, withdrawForm());
+  await seedHistoricalWithdrawal(x, withdrawForm());
   const key = [...x.store.keys()].find((k) =>
     k.startsWith("wallet:withdrawal:v1:"),
   );
@@ -1169,7 +1126,7 @@ test("withdrawal cannot settle before claim; other admin cannot steal or settle 
 test("claim record write or request write failure rolls back ownership and audit; claims do not expire", async () => {
   for (const fail of ["wallet:withdrawal-claim:v1:", "wallet:withdrawal:v1:"]) {
     const x = await withdrawalSetup();
-    await x.withdrawals.requestWithdrawal({}, withdrawForm());
+    await seedHistoricalWithdrawal(x, withdrawForm());
     const key = [...x.store.keys()].find((k) =>
         k.startsWith("wallet:withdrawal:v1:"),
       ),
@@ -1199,7 +1156,7 @@ test("claim record write or request write failure rolls back ownership and audit
 test("claim audit mismatch or removed hold blocks payment recording without changing money", async () => {
   for (const scenario of ["audit", "hold", "invalid"]) {
     const x = await withdrawalSetup();
-    await x.withdrawals.requestWithdrawal({}, withdrawForm());
+    await seedHistoricalWithdrawal(x, withdrawForm());
     const key = [...x.store.keys()].find((k) =>
       k.startsWith("wallet:withdrawal:v1:"),
     );
@@ -1394,13 +1351,9 @@ test("latest lower Send Money limit blocks existing quote; daily lookup reductio
     false,
   );
 });
-test("new withdrawal maximum is enforced, existing hold remains settleable after reduction", async () => {
+test("new withdrawals stay retired after limits change, existing historical hold remains settleable", async () => {
   const x = await withdrawalSetup();
-  assert.equal(
-    (await x.withdrawals.requestWithdrawal({}, withdrawForm(undefined, "200")))
-      .ok,
-    true,
-  );
+  await seedHistoricalWithdrawal(x, withdrawForm(undefined, "200"));
   const key = [...x.store.keys()].find((k) =>
     k.startsWith("wallet:withdrawal:v1:"),
   );
@@ -1439,7 +1392,7 @@ test("new withdrawal maximum is enforced, existing hold remains settleable after
         withdrawForm("22222222-2222-2222-2222-222222222222", "100"),
       )
     ).ok,
-    true,
+    false,
   );
 });
 test("corrupt limits fail closed for new financial requests without touching wallets", async () => {
@@ -1468,7 +1421,7 @@ test("corrupt limits fail closed for new financial requests without touching wal
 
 async function handoverSetup() {
   const x = await withdrawalSetup();
-  await x.withdrawals.requestWithdrawal({}, withdrawForm());
+  await seedHistoricalWithdrawal(x, withdrawForm());
   const key = [...x.store.keys()].find((k) =>
     k.startsWith("wallet:withdrawal:v1:"),
   );
@@ -1863,7 +1816,7 @@ test("platform-only purchase refund restores exact sources without ADMIN earning
 });
 
 test("purchase confirmation returns committed receipt amount and distinguishes retry from new debit", async () => {
-  const x = await marketSetup();
+  const x = await platformMarketSetup();
   const first = await x.purchases.buyMarketPaper({}, x.f);
   assert.equal(first.ok, true);
   assert.equal(first.amount, 1001);
@@ -1877,7 +1830,7 @@ test("purchase confirmation returns committed receipt amount and distinguishes r
   assert.equal(retry.balanceBefore, 999);
   assert.equal(retry.balanceAfter, 999);
   assert.equal((await x.wallet.ensureWallet("u")).balance, 999);
-  const y = await marketSetup();
+  const y = await platformMarketSetup();
   y.setFail("market:purchase:v1:");
   const failed = await y.purchases.buyMarketPaper({}, y.f);
   assert.equal(failed.ok, false);
@@ -1888,9 +1841,9 @@ test("purchase confirmation returns committed receipt amount and distinguishes r
 });
 
 test("PDF raster sale preserves immutable image pages, exact split, idempotency and source-preserving refund", async () => {
-  const x = await marketSetup();
+  const x = await platformMarketSetup();
   x.r.source = "READY_PDF";
-  x.r.sourceKey = `marketready:v1:v:${"b".repeat(64)}`;
+  x.r.sourceKey = `marketready:v1:a:${"b".repeat(64)}`;
   x.r.snapshot = {
     settings: x.builder.settingsSchema.parse({}),
     questions: [],
@@ -1903,7 +1856,7 @@ test("PDF raster sale preserves immutable image pages, exact split, idempotency 
   };
   x.r.snapshotHash = x.market.snapshotHash(x.r.snapshot);
   x.store.set("market:submission:v1:" + x.id, JSON.stringify(x.r));
-  x.f.set("terms", x.commerce.purchaseTerms(x.r));
+  x.f.set("terms", x.commerce.purchaseTerms(x.r, "PLATFORM"));
   const result = await x.purchases.buyMarketPaper({}, x.f);
   assert.equal(result.ok, true, result.message);
   assert.equal((await x.purchases.buyMarketPaper({}, x.f)).chargedNow, false);
@@ -1913,8 +1866,8 @@ test("PDF raster sale preserves immutable image pages, exact split, idempotency 
     x.id,
   );
   assert.deepEqual(owned.snapshot.raster, x.r.snapshot.raster);
-  assert.equal(owned.sellerAmount, 600);
-  assert.equal(owned.platformAmount, 401);
+  assert.equal(owned.sellerAmount, 0);
+  assert.equal(owned.platformAmount, 1001);
   x.store.delete("market:submission:v1:" + x.id);
   assert.deepEqual(
     x.commerce.validatePurchase(
@@ -1956,9 +1909,12 @@ test("free paper collection is retry safe, grants a valid copy, and never moves 
     const outcomes = await Promise.all(
       Array.from({ length: 5 }, () => x.purchases.buyMarketPaper({}, x.f)),
     );
-    assert.ok(
-      outcomes.every((r) => r.ok && r.amount === 0 && r.chargedNow === false),
-    );
+    if (!platform) {
+      assert.ok(outcomes.every(r => !r.ok && /বন্ধ/.test(r.message)));
+      assert.deepEqual(x.store, before);
+      continue;
+    }
+    assert.ok(outcomes.every(r => r.ok && r.amount === 0 && r.chargedNow === false));
     const copy = x.commerce.validatePurchase(
       x.store.get(x.commerce.purchaseKey("u", x.id)),
       "u",
@@ -1978,9 +1934,9 @@ test("free paper collection is retry safe, grants a valid copy, and never moves 
   }
 });
 test("stale free confirmation cannot charge a newly priced paper and failed collection rolls back", async () => {
-  const x = await marketSetup();
+  const x = await platformMarketSetup();
   x.r.metadata.pricePaisa = 0;
-  x.f.set("terms", x.commerce.purchaseTerms(x.r));
+  x.f.set("terms", x.commerce.purchaseTerms(x.r, "PLATFORM"));
   // Persist the original paid listing: stale free terms must never charge.
   const before = new Map(x.store);
   assert.equal((await x.purchases.buyMarketPaper({}, x.f)).ok, false);

@@ -118,7 +118,7 @@ function setup() {
   let session = "u",
     paid = true;
   const users = {
-    u: { id: "u", role: "TEACHER" },
+    u: { id: "u", role: "ADMIN" },
     a: { id: "a", role: "ADMIN" },
     v: { id: "v", role: "TEACHER" },
   };
@@ -204,6 +204,15 @@ function setup() {
     },
   };
 }
+// TEST ONLY: historical pending rows existed before teacher publication retired.
+function seedHistoricalPending(x) {
+  const id = lib.marketSubmissionId("u", "qbpaper:u:a");
+  const snapshot = {settings:builder.defaults(),questions:[{id:"q",text:"original",options:{},correct:"A"}]};
+  const now = "2026-01-01T00:00:00.000Z";
+  const record = {version:1,id,ownerId:"u",sourceKey:"qbpaper:u:a",source:"DATABASE",status:"PENDING",revision:1,metadata:{...meta},snapshot,snapshotHash:lib.snapshotHash(snapshot),createdAt:now,updatedAt:now};
+  x.store.set(lib.MARKET_PREFIX+id, JSON.stringify(record));
+  return record;
+}
 test("submission snapshots server questions, blocks duplicate, isolates from original changes", async () => {
   const x = setup();
   const outcomes = await Promise.all([
@@ -236,7 +245,8 @@ test("unauthenticated, foreign and unpaid submissions fail without snapshot", as
 });
 test("fresh admin moderation requires reviewed flag and current revision; changes allow resubmission", async () => {
   const x = setup();
-  await x.actions.submitMarketPaper({}, x.form());
+  seedHistoricalPending(x);
+  x.role("u", "TEACHER");
   const id = lib.marketSubmissionId("u", "qbpaper:u:a");
   const f = new FormData();
   for (const [k, v] of Object.entries({
@@ -255,14 +265,16 @@ test("fresh admin moderation requires reviewed flag and current revision; change
   assert.equal((await x.actions.reviewMarketPaper({}, f)).ok, true);
   assert.equal((await x.actions.reviewMarketPaper({}, f)).ok, false);
   x.session("u");
+  assert.equal((await x.actions.submitMarketPaper({}, x.form())).ok, false);
+  x.role("u", "ADMIN");
   assert.equal((await x.actions.submitMarketPaper({}, x.form())).ok, true);
   const r = JSON.parse(x.store.get(lib.MARKET_PREFIX + id));
   assert.equal(r.revision, 2);
-  assert.equal(r.status, "PENDING");
+  assert.equal(r.status, "APPROVED");
 });
 test("approved application cannot be silently replaced and no money is moved", async () => {
   const x = setup();
-  await x.actions.submitMarketPaper({}, x.form());
+  seedHistoricalPending(x);
   x.session("a");
   const id = lib.marketSubmissionId("u", "qbpaper:u:a");
   const f = new FormData();
@@ -331,7 +343,7 @@ test("four shared exam types are required for new submissions, legacy labels rem
 
 test("admin cannot approve an empty visible paper but can request corrections", async () => {
   const x = setup();
-  await x.actions.submitMarketPaper({}, x.form());
+  seedHistoricalPending(x);
   const id = lib.marketSubmissionId("u", "qbpaper:u:a"),
     key = lib.MARKET_PREFIX + id;
   const r = JSON.parse(x.store.get(key));
@@ -354,13 +366,18 @@ test("admin cannot approve an empty visible paper but can request corrections", 
   assert.equal((await x.actions.reviewMarketPaper({}, f)).ok, true);
 });
 
-test("ADMIN submission publishes immediately with server validation and an audit; teacher remains pending", async () => {
+test("ADMIN submission publishes immediately with server validation and an audit; teacher is denied", async () => {
   for (const role of ["ADMIN", "TEACHER"]) {
     const x = setup();
     x.role("u", role);
     const result = await x.actions.submitMarketPaper({}, x.form());
-    assert.equal(result.ok, true);
     const id = lib.marketSubmissionId("u", "qbpaper:u:a");
+    if (role !== "ADMIN") {
+      assert.equal(result.ok, false);
+      assert.equal(x.store.has(lib.MARKET_PREFIX+id), false);
+      continue;
+    }
+    assert.equal(result.ok, true);
     const r = JSON.parse(x.store.get(lib.MARKET_PREFIX + id));
     assert.equal(r.status, role === "ADMIN" ? "APPROVED" : "PENDING");
     if (role === "ADMIN") {
@@ -384,7 +401,8 @@ test("role removed before transaction cannot publish or queue a retired teacher 
 });
 test("ADMIN can publish an existing own pending paper but teacher cannot self-approve", async () => {
   const x = setup();
-  await x.actions.submitMarketPaper({}, x.form());
+  seedHistoricalPending(x);
+  x.role("u", "TEACHER");
   const id = lib.marketSubmissionId("u", "qbpaper:u:a");
   const f = new FormData();
   for (const [k, v] of Object.entries({
@@ -442,7 +460,7 @@ function readyDraft(x, owner = "u", count = 1) {
   f.set("sourceKey", key);
   return { key, f };
 }
-test("both uploaded PDF and Ready Library exports use owner draft snapshots, teacher review and unchanged rights gate", async () => {
+test("official PDF and Ready Library exports use immutable owner draft snapshots and unchanged rights gate", async () => {
   const x = setup();
   const { f, key } = readyDraft(x);
   const result = await x.actions.submitMarketPaper({}, f);
@@ -450,7 +468,7 @@ test("both uploaded PDF and Ready Library exports use owner draft snapshots, tea
   const id = lib.marketSubmissionId("u", key),
     record = JSON.parse(x.store.get(lib.MARKET_PREFIX + id));
   assert.equal(record.source, "READY_PDF");
-  assert.equal(record.status, "PENDING");
+  assert.equal(record.status, "APPROVED");
   assert.deepEqual(record.snapshot.raster, {
     kind: "READY_RASTER",
     pages: [rasterUrl],
@@ -495,13 +513,11 @@ test("ADMIN ready export publishes directly and cannot replace an approved snaps
 test("fresh ADMIN always publishes as official; teacher requests never gain the official identity", async () => {
   const teacher = setup(),
     f = teacher.form();
+  teacher.role("u", "TEACHER");
   f.set("official", "on");
-  assert.equal((await teacher.actions.submitMarketPaper({}, f)).ok, true);
+  assert.equal((await teacher.actions.submitMarketPaper({}, f)).ok, false);
   const tid = lib.marketSubmissionId("u", "qbpaper:u:a");
-  assert.notEqual(
-    JSON.parse(teacher.store.get(lib.MARKET_PREFIX + tid)).official,
-    true,
-  );
+  assert.equal(teacher.store.has(lib.MARKET_PREFIX + tid), false);
   const admin = setup();
   admin.role("u", "ADMIN");
   const af = admin.form();
@@ -523,16 +539,21 @@ test("fresh ADMIN always publishes as official; teacher requests never gain the 
   );
 });
 
-test("teacher free publication remains pending and validates rights", async () => {
+test("teacher free publication is retired; official free publication validates rights", async () => {
   const x = setup(),
     f = x.form();
   f.set("publicationMode", "free");
   f.delete("price");
+  x.role("u", "TEACHER");
+  const before = new Map(x.store);
+  assert.equal((await x.actions.submitMarketPaper({}, f)).ok, false);
+  assert.deepEqual(x.store, before);
+  x.role("u", "ADMIN");
   assert.equal((await x.actions.submitMarketPaper({}, f)).ok, true);
   const id = lib.marketSubmissionId("u", "qbpaper:u:a");
   const r = JSON.parse(x.store.get(lib.MARKET_PREFIX + id));
   assert.equal(r.metadata.pricePaisa, 0);
-  assert.equal(r.status, "PENDING");
+  assert.equal(r.status, "APPROVED");
   const y = setup(),
     denied = y.form();
   denied.set("publicationMode", "free");
