@@ -24,18 +24,33 @@ function unseal(privateKey,request,envelope){
  return url.href;
 }
 async function hashes(file){const sha=crypto.createHash('sha256'),md5=crypto.createHash('md5');for await(const c of fs.createReadStream(file)){sha.update(c);md5.update(c);}return {sha256:sha.digest('hex'),md5:md5.digest('hex')};}
-async function transfer({github,context,core,directory,proof,wait=delay,now=Date.now,timeoutMs=12*60*1000,upload=fetch}){
+function operator(context){
  if(context.repo.owner!=='saifulsirictdev'||context.repo.repo!=='Proshnobook_com'||context.ref!==`refs/heads/${BRANCH}`||context.actor!=='saifulsirictdev')throw Error('EXACT_TRANSFER_OPERATOR_REQUIRED');
+}
+async function archive(directory,proof){
  const files=fs.readdirSync(directory).filter(n=>/^site-data-\d+\.tar\.enc$/.test(n));if(files.length!==1)throw Error('ONE_ENCRYPTED_ARCHIVE_REQUIRED');
  const file=path.join(directory,files[0]),stat=fs.lstatSync(file);
  if(!stat.isFile()||stat.isSymbolicLink()||stat.size<52||stat.size>5*1024**3||stat.size!==proof.encryptedBytes)throw Error('BACKUP_SIZE_REQUIRED');
  const header=Buffer.alloc(8),fd=fs.openSync(file,'r');try{fs.readSync(fd,header,0,8,0);}finally{fs.closeSync(fd);}
  if(header.toString()!=='PBLOB001')throw Error('ENCRYPTED_BACKUP_HEADER_REQUIRED');
  const digest=await hashes(file);if(digest.sha256!==proof.encryptedSha256)throw Error('VERIFIED_BACKUP_CHECKSUM_REQUIRED');
- const keys=keypair(),request={runId:String(context.runId),nonce:crypto.randomBytes(16).toString('hex'),sha256:digest.sha256};
+ return {file,stat,digest};
+}
+async function prepare({context,core,directory,proof,keyFile}){
+ operator(context);const {stat,digest}=await archive(directory,proof),keys=keypair();
+ const request={runId:String(context.runId),nonce:crypto.randomBytes(16).toString('hex'),sha256:digest.sha256};
+ fs.writeFileSync(keyFile,JSON.stringify({request,keys}),{mode:0o600,flag:'wx'});
+ core.notice(JSON.stringify({code:'DRIVE_UPLOAD_KEY_READY',...request,publicKey:keys.publicKey,issue:ISSUE,bytes:stat.size,md5:digest.md5}),{title:'Encrypted Drive transfer key'});
+}
+async function transfer({github,context,core,directory,proof,keyFile,wait=delay,now=Date.now,timeoutMs=12*60*1000,upload=fetch}){
+ operator(context);const {file,stat,digest}=await archive(directory,proof);
+ const prepared=keyFile?JSON.parse(fs.readFileSync(keyFile,'utf8')):null;
+ const keys=prepared?.keys||keypair(),request=prepared?.request||{runId:String(context.runId),nonce:crypto.randomBytes(16).toString('hex'),sha256:digest.sha256};
+ binding(request);
+ if(request.runId!==String(context.runId)||request.sha256!==digest.sha256)throw Error('PREPARED_TRANSFER_BINDING_REQUIRED');
  const marker=`<!-- proshnobook-drive-transfer:${request.runId}:${request.nonce} -->`;
  const started=new Date(now()).toISOString(),end=now()+timeoutMs;
- core.notice(JSON.stringify({code:'DRIVE_UPLOAD_KEY_READY',...request,publicKey:keys.publicKey,issue:ISSUE,bytes:stat.size,md5:digest.md5}),{title:'Encrypted Drive transfer key'});
+ if(!prepared)core.notice(JSON.stringify({code:'DRIVE_UPLOAD_KEY_READY',...request,publicKey:keys.publicKey,issue:ISSUE,bytes:stat.size,md5:digest.md5}),{title:'Encrypted Drive transfer key'});
  let session;
  while(now()<end&&!session){
   const comments=await github.paginate(github.rest.issues.listComments,{...context.repo,issue_number:ISSUE,since:started,per_page:100});
@@ -59,4 +74,4 @@ async function transfer({github,context,core,directory,proof,wait=delay,now=Date
  const result={ok:true,code:'DRIVE_ENCRYPTED_BACKUP_UPLOADED',fileId:data.id,bytes:stat.size,sha256:digest.sha256,md5:digest.md5,backupRunId:proof.backupRunId,independentDriveMetadataAndPermissionsVerificationRequired:true};
  core.notice(JSON.stringify(result),{title:'Encrypted Drive transfer result'});return result;
 }
-module.exports={keypair,seal,unseal,hashes,transfer,binding};
+module.exports={keypair,seal,unseal,hashes,transfer,prepare,binding};

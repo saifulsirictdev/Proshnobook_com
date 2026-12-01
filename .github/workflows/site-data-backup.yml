@@ -84,6 +84,16 @@ jobs:
           run-id: ${{ inputs.drive_backup_run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/drive-backup-transfer
+      - name: Prepare ephemeral public key (publish only after step completion)
+        uses: actions/github-script@v7
+        env:
+          VERIFIED_BACKUP_PROOF: ${{ steps.gate.outputs.proof }}
+        with:
+          script: |
+            try {
+              const {prepare}=require('./scripts/drive-backup-transfer.cjs');
+              await prepare({context,core,directory:process.env.RUNNER_TEMP+'/drive-backup-transfer',proof:JSON.parse(process.env.VERIFIED_BACKUP_PROOF),keyFile:process.env.RUNNER_TEMP+'/drive-transfer-key.json'});
+            } catch {core.setFailed('Could not prepare bounded encrypted archive transfer. Sensitive details suppressed.');}
       - name: Exchange ephemeral encrypted upload capability and stream ciphertext to Drive
         uses: actions/github-script@v7
         env:
@@ -92,11 +102,13 @@ jobs:
           script: |
             try {
               const {transfer}=require('./scripts/drive-backup-transfer.cjs');
-              await transfer({github,context,core,directory:process.env.RUNNER_TEMP+'/drive-backup-transfer',proof:JSON.parse(process.env.VERIFIED_BACKUP_PROOF)});
+              await transfer({github,context,core,directory:process.env.RUNNER_TEMP+'/drive-backup-transfer',proof:JSON.parse(process.env.VERIFIED_BACKUP_PROOF),keyFile:process.env.RUNNER_TEMP+'/drive-transfer-key.json'});
             } catch {core.setFailed('Encrypted transfer failed or completion is uncertain. Inspect Drive metadata before retrying. Session URI, raw errors and archive bytes suppressed.');}
       - name: Remove temporary encrypted download
         if: always()
-        run: rm -rf "$RUNNER_TEMP/drive-backup-transfer"
+        run: |
+          rm -rf "$RUNNER_TEMP/drive-backup-transfer"
+          rm -f "$RUNNER_TEMP/drive-transfer-key.json"
   inspect-neon-targets:
     if: ${{ inputs.drive_backup_run_id == '' && (inputs.neon_targets_inspect == true || inputs.neon_targets_rollout == true) && github.ref == 'refs/heads/arena/25610643-proshnobook-com' }}
     runs-on: ubuntu-latest
