@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {keypair,seal,unseal,transfer}=require('../scripts/drive-backup-transfer.cjs');
+const {keypair,seal,unseal,transfer,prepare}=require('../scripts/drive-backup-transfer.cjs');
 const request={runId:'123',nonce:'a'.repeat(32),sha256:'b'.repeat(64)};
 const uri='https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=fixture-capability';
 test('ephemeral hybrid envelope authenticates run, nonce and ciphertext digest; rejects tampering',()=>{
@@ -34,7 +34,10 @@ test('real file checksum gate and encrypted rendezvous lead to exactly one ciphe
  const core={notice:(raw)=>{notices.push(raw);const ready=JSON.parse(raw);if(ready.code==='DRIVE_UPLOAD_KEY_READY')comment={user:{login:context.actor},body:`<!-- proshnobook-drive-transfer:${ready.runId}:${ready.nonce} -->\n${JSON.stringify(seal(ready.publicKey,ready,uri))}`};}};
  const github={rest:{issues:{listComments:async()=>[comment]}},paginate:async(fn)=>fn()};
  try{
-  const result=await transfer({context,core,github,directory:dir,proof,upload:async(url,opts)=>{
+  const keyFile=path.join(dir,'ephemeral-key.json');
+  await prepare({context,core,directory:dir,proof,keyFile});
+  assert.equal(fs.statSync(keyFile).mode&0o777,0o600);
+  const result=await transfer({context,core,github,directory:dir,proof,keyFile,upload:async(url,opts)=>{
    uploads++;assert.equal(url,uri);assert.equal(opts.redirect,'error');assert.equal(opts.headers['Content-Length'],String(bytes.length));
    const chunks=[];for await(const c of opts.body)chunks.push(c);assert.deepEqual(Buffer.concat(chunks),bytes);
    return {ok:true,headers:new Map([['x-goog-upload-status','final']]),text:async()=>JSON.stringify({id:'valid_drive_file_id'})};
