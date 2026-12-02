@@ -36,7 +36,7 @@ const primary = [
 const secondary = [
   {
     href: "/question-builder/saved",
-    label: "সংরক্ষিত প্রশ্নপত্র",
+    label: "আমার ডাটাবেজ প্রশ্ন",
     icon: BookOpen,
   },
   { href: "/ready-papers/saved", label: "আমার PDF প্রশ্নপত্র", icon: Layers },
