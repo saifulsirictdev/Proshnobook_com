@@ -25,6 +25,8 @@ import SiteFooter from "@/components/site-footer";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import InstallPrompt from "@/components/InstallPrompt";
 import { SessionProvider } from "next-auth/react";
+import DesktopShell from "@/components/workspace/desktop-shell";
+import "@/components/workspace/desktop-workspace.css";
 
 // Search metadata uses the canonical public domain, not deployment or OAuth URLs.
 // Keep native pinch zoom available; never force a desktop-width viewport.
@@ -156,7 +158,7 @@ export default async function RootLayout({
             />
           </PathGate>
 
-          <main>{children}</main>
+          <main><DesktopShell>{children}</DesktopShell></main>
 
           <PathGate>
             <SiteFooter />

@@ -1,0 +1,193 @@
+/* Approved dashboard direction: additive screen chrome only.
+   All document/measurement geometry and mobile layout remain owned by their existing styles. */
+.ws-chrome, .ws-login-intro { display: none; }
+@media screen and (min-width: 1024px) {
+  .ws-shell {
+    --ws-bg: #f4f7f6; --ws-surface: #fff; --ws-soft: #f0f5f3;
+    --ws-line: #dfe8e3; --ws-ink: #203c33; --ws-muted: #687d74;
+    --ws-accent: #14664e; --ws-tint: #e7f3ec; --ws-shadow: 0 4px 18px #163d2a05;
+    --ws-sidebar-width: 224px;
+    --qm-desktop-type-scale: 1; --qm-desktop-min-type: 0px;
+    min-height: 100vh; color: var(--ws-ink); background: var(--ws-bg);
+    font-family: var(--qm-ui-font), sans-serif; font-size: 14px; line-height: 1.65;
+  }
+  .dark .ws-shell { --ws-bg: #101c19; --ws-surface: #192924; --ws-soft: #20362e; --ws-line: #30473d; --ws-ink: #e3eee8; --ws-muted: #a0b8ac; --ws-accent: #89d8b5; --ws-tint: #213e31; --ws-shadow: none; color-scheme: dark; }
+  body:has(.ws-shell) { background: var(--ws-bg, #f4f7f6); }
+  .qm-app:has(.ws-shell) :is(.qm-site-header, .qm-announcement, .qm-site-footer, .qm-whatsapp-float) { display: none; }
+  .ws-shell *, .ws-shell *::before, .ws-shell *::after { box-sizing: border-box; }
+  .ws-shell .ws-chrome { display: flex; }
+  .ws-shell a { text-underline-offset: 4px; }
+  .ws-shell :is(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid #49a981; outline-offset: 3px; }
+  .ws-shell .ws-skip { position: fixed; top: -100px; left: 240px; z-index: 100; background: var(--ws-surface); border: 2px solid var(--ws-accent); border-radius: 8px; padding: 10px 18px; }
+  .ws-shell .ws-skip:focus { top: 12px; }
+  .ws-sidebar { position: fixed; inset: 0 auto 0 0; width: var(--ws-sidebar-width); padding: 24px 15px 14px; flex-direction: column; background: var(--ws-surface); border-right: 1px solid var(--ws-line); z-index: 35; overflow-y: auto; }
+  .ws-brand { display: flex; align-items: center; gap: 10px; padding: 0 9px 26px; text-decoration: none; }
+  .ws-brand-mark { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 42px; background: #165b45; border-radius: 12px; color: #fff; font-size: 23px; font-weight: 700; }
+  .ws-brand strong { display: block; font-size: 22px; color: var(--ws-ink); line-height: 1.4; white-space: nowrap; }
+  .ws-brand strong span { color: var(--ws-accent); font-size: 15px; }
+  .ws-brand small { display: block; font-size: 10px; color: var(--ws-muted); }
+  .ws-nav-group { margin-bottom: 22px; }
+  .ws-nav-group > p { color: var(--ws-muted); font-size: 11px; padding: 0 12px; margin-bottom: 9px; }
+  .ws-sidebar nav { display: grid; gap: 5px; }
+  .ws-sidebar :is(nav, .ws-sidebar-bottom) > a { display: flex; align-items: center; gap: 11px; padding: 11px 12px; min-height: 42px; border: 1px solid transparent; border-radius: 9px; color: var(--ws-muted); font-size: 13px; text-decoration: none; font-weight: 600; }
+  .ws-sidebar svg { flex-shrink: 0; }
+  .ws-sidebar a:hover { color: var(--ws-accent); background: var(--ws-soft); }
+  .ws-sidebar a[aria-current="page"] { color: var(--ws-accent); background: var(--ws-tint); border-color: var(--ws-line); box-shadow: inset 3px 0 var(--ws-accent); }
+  .ws-sidebar-bottom { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--ws-line); }
+  .ws-sidebar-bottom p { margin: 16px 10px 0; color: var(--ws-muted); font-size: 10px; }
+  .ws-main { margin-left: var(--ws-sidebar-width); min-width: 0; }
+  .ws-topbar { position: sticky; top: 0; z-index: 30; min-height: 76px; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 28px; background: var(--ws-surface); border-bottom: 1px solid var(--ws-line); }
+  .ws-topbar-heading, .ws-topbar-actions { display: flex; align-items: center; gap: 14px; }
+  .ws-breadcrumb { color: var(--ws-muted); font-size: 11px; display: block; }
+  .ws-breadcrumb span { margin: 0 7px; color: var(--ws-line); }
+  .ws-breadcrumb b { font-weight: 500; color: var(--ws-accent); }
+  .ws-topbar-heading strong { display: block; font-size: 14px; margin-top: 2px; font-weight: 600; }
+  .ws-shell :is(.ws-icon-button, .ws-account, .qm-theme-toggle) { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 7px; flex-shrink: 0; border: 1px solid var(--ws-line); border-radius: 9px; background: var(--ws-surface); color: var(--ws-muted); cursor: pointer; }
+  .ws-shell :is(.ws-icon-button, .ws-account, .qm-theme-toggle):hover { background: var(--ws-tint); color: var(--ws-accent); }
+  .ws-guide { display: inline-flex; gap: 7px; align-items: center; font-size: 12px; color: var(--ws-muted); text-decoration: none; }
+  .qm-app .ws-shell .ws-main .ws-content { min-height: calc(100vh - 140px); padding: 26px 28px 32px; max-width: 1760px; margin-inline: auto; }
+  .ws-content:focus { outline: none; }
+  .ws-footer { padding: 16px 28px; border-top: 1px solid var(--ws-line); color: var(--ws-muted); font-size: 11px; justify-content: space-between; gap: 16px; }
+  .ws-shell-compact { --ws-sidebar-width: 76px; }
+  .ws-shell-compact .ws-nav-copy { display: none; }
+  .ws-shell-compact .ws-sidebar { padding-inline: 10px; }
+  .ws-shell-compact .ws-brand { padding-inline: 8px; }
+  .ws-shell-compact .ws-sidebar :is(nav, .ws-sidebar-bottom) > a { justify-content: center; padding-inline: 8px; }
+
+  /* Homepage: restrained welcome, two clear creation paths, real searchable library. */
+  .qm-app .ws-shell .ws-main .ws-content .ph-home.rp-root { max-width: none; padding: 0; color: var(--ws-ink); --ph-ink: var(--ws-ink); --ph-muted: var(--ws-muted); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-intro { grid-template-columns: minmax(0, 1fr) minmax(290px, .7fr); gap: 28px; padding: 0 0 24px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-intro h1 { font-size: clamp(28px, 2.3vw, 36px); line-height: 1.4; color: var(--ws-ink); margin: 12px 0; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-intro h1 > span { color: var(--ws-accent); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-eyebrow { color: var(--ws-muted); font-size: 11px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-intro-copy > p { font-size: 13px; line-height: 1.85; max-width: 510px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-browse-link { margin-top: 12px; color: var(--ws-accent); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-workflow { padding: 14px 18px 5px; border-radius: 14px; background: var(--ws-surface); border-color: var(--ws-line); box-shadow: var(--ws-shadow); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-workflow-heading { padding-bottom: 10px; border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-workflow li { padding: 8px 0; border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-workflow strong { font-size: 12px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-workflow small { font-size: 10px; }
+  .qm-app .ws-shell .ws-main .ws-content :is(.ph-step-icon, .ph-workflow-icon, .ph-upload-icon) { background: var(--ws-tint); color: var(--ws-accent); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create { gap: 18px; margin-bottom: 28px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-card { border-radius: 13px; padding: 20px; min-height: 120px; box-shadow: var(--ws-shadow); border: 1px solid #1f6b52; background: #174e3c; color: #fff; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-pdf { background: var(--ws-surface); color: var(--ws-ink); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-copy strong { font-size: clamp(17px, 1.55vw, 22px); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-pdf :is(small, .ph-create-copy > span) { color: var(--ws-muted); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-database :is(small, .ph-create-copy > span) { color: #cce7db; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-pdf .ph-create-icon { color: var(--ws-accent); background: var(--ws-tint); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-icon { width: 42px; height: 44px; border-radius: 11px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-section-heading h2 { font-size: clamp(20px, 1.8vw, 26px); margin: 4px 0; line-height: 1.5; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-kicker { color: var(--ws-accent); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-section-heading { align-items: center; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-saved-link { color: var(--ws-ink); background: var(--ws-surface); border-color: var(--ws-line); font-size: 11px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-home .rp-library-search { padding: 20px; border-radius: 13px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-home .rp-fields { gap: 12px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-home .rp-professional-library { gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr)); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-home .rp-paper-card { border-radius: 13px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-home .rp-paper-card h2 { font-size: 17px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-upload { background: var(--ws-surface); border: 1px dashed var(--ws-line); border-radius: 13px; padding: 22px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-upload h2 { color: var(--ws-accent); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-upload > a { color: #fff; background: #14664e; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-upload p { color: var(--ws-muted); }
+
+  /* Shared library and studio panels. No fake counts, pages, or client data. */
+  .qm-app .ws-shell .ws-main .ws-content .rp-root { max-width: none; padding: 0; color: var(--ws-ink); }
+  .qm-app .ws-shell .ws-main .ws-content :is(.rp-panel, .rp-library-search, .rp-paper-card, .rp-page-card, .rp-canvas-panel) { background: var(--ws-surface); border-color: var(--ws-line); box-shadow: var(--ws-shadow); border-radius: 13px; }
+  .qm-app .ws-shell .ws-main .ws-content :is(.rp-library-query > div, .rp-fields select) { background: var(--ws-bg); border-color: var(--ws-line); color: var(--ws-ink); }
+  .qm-app .ws-shell .ws-main .ws-content :is(.rp-library-query, .rp-fields label, .rp-library-search-heading h2, .rp-library-results-bar, .rp-paper-content h2) { color: var(--ws-ink); }
+  .qm-app .ws-shell .ws-main .ws-content :is(.rp-library-query input, .rp-fields input) { color: var(--ws-ink); }
+  .qm-app .ws-shell .ws-main .ws-content :is(.rp-muted, .rp-paper-source, .rp-paper-group, .rp-paper-grade, .rp-library-search-heading > span, .rp-library-results-bar p) { color: var(--ws-muted); }
+  .qm-app .ws-shell .ws-main .ws-content :is(.rp-search-submit, .rp-paper-open) { background: #14664e; border-color: #14664e; color: white; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-paper-top { background: var(--ws-soft); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .rp-paper-board .rp-paper-top { background: var(--ws-tint); }
+  .qm-app .ws-shell .ws-main .ws-content :is(.rp-paper-year, .rp-paper-icon, .rp-paper-badge) { color: var(--ws-accent); background: var(--ws-surface); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content :is(.rp-hero, .ws-pdf-library .rp-hero) { color: var(--ws-ink); background: var(--ws-surface); border: 1px solid var(--ws-line); border-radius: 14px; padding: 24px; margin-bottom: 22px; box-shadow: var(--ws-shadow); }
+  .qm-app .ws-shell .ws-main .ws-content .rp-hero h1 { color: var(--ws-ink); font-size: 28px; margin-block: 8px; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-hero > span { color: var(--ws-accent); letter-spacing: .12em; font-size: 10px; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-hero > p { color: var(--ws-muted); font-size: 13px; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-tabs a { border-color: var(--ws-line); color: var(--ws-accent); background: var(--ws-soft); }
+  .qm-app .ws-shell .ws-main .ws-content .rp-tabs .rp-upload-cta { background: #14664e; color: #fff; border-color: #14664e; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-root.rp-studio { padding: 0; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-editor { grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); gap: 20px; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-canvas-panel { top: 96px; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-controls { padding: 18px; }
+
+  .qm-app .ws-shell .ws-main .ws-content .ph-load-error a { color: var(--ws-accent); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-login-panel { padding: 32px; text-align: left; border: 1px solid var(--ws-line); border-radius: 14px; background: var(--ws-surface); box-shadow: var(--ws-shadow); }
+  .ws-shell .ws-login-intro { display: block; }
+  .ws-login-intro > span { display: inline-block; color: var(--ws-accent); font-size: 12px; letter-spacing: .12em; margin-bottom: 22px; }
+  .ws-login-intro h2 { color: var(--ws-ink); font-size: 24px; line-height: 1.5; margin-bottom: 12px; }
+  .ws-login-intro p { color: var(--ws-muted); font-size: 14px; line-height: 1.9; margin-bottom: 26px; max-width: 440px; }
+  .ws-login-panel > a { background: #14664e; border: 1px solid #14664e; }
+  .ws-login-panel > a:hover { background: #10513e; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-start > section nav a { background: var(--ws-soft); color: var(--ws-accent); border-color: var(--ws-line); }
+  /* Retain production category cards and online-exam access. */
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-online { grid-column: 1 / -1; min-height: 92px; background: var(--ws-surface); color: var(--ws-ink); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-online :is(small, .ph-create-copy > span) { color: var(--ws-muted); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-online .ph-create-icon { color: var(--ws-accent); background: var(--ws-tint); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form.qbs-panel { --qbs-ink: var(--ws-ink); color: var(--ws-ink); background: var(--ws-surface); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form.qbs-panel::before { background: var(--ws-accent); height: 2px; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form :is(.qbs-heading, .qbs-category) { border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form :is(.qbs-heading-icon, .qbs-step) { color: var(--ws-accent); background: var(--ws-tint); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form :is(.qbs-eyebrow, .qbs-category-icon, .qbs-category-copy small) { color: var(--ws-muted); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form .qbs-category { min-height: 65px; padding: 10px 12px; background: var(--ws-surface); color: var(--ws-ink); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form .qbs-category.is-selected { background: var(--ws-tint); color: var(--ws-accent); border-color: var(--ws-accent); box-shadow: none; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form .is-selected :is(.qbs-category-icon, small, select), .qm-app .ws-shell .ws-main .ws-content .qbs-selected-check { color: var(--ws-accent); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form .qbs-school { min-height: 48px; padding-block: 0; background: var(--ws-bg); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form.qbs-panel select { background-color: var(--ws-bg); color: var(--ws-ink); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form.qbs-panel select option { color: var(--ws-ink); background: var(--ws-surface); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form.qbs-panel fieldset:not(.qbs-categories) { background: var(--ws-tint); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form .qbs-continue:not(:disabled) { background: #14664e; border-color: #14664e; box-shadow: none; }
+  .dark .qm-app .ws-shell .ws-main .ws-content .ws-builder-form .qbs-continue:disabled { color: var(--ws-muted); background: var(--ws-soft); border-color: var(--ws-line); }
+  /* Database setup keeps the original category/subject/type logic and auth. */
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-start { max-width: 1160px; padding: 4px 0 20px; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, .85fr); column-gap: 26px; align-items: start; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-start > h1 { text-align: left; font-size: 28px; line-height: 1.45; grid-column: 1 / -1; color: var(--ws-ink); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-start > p { grid-column: 1 / -1; text-align: left; color: var(--ws-muted); max-width: 720px; line-height: 1.9; font-size: 13px; margin-bottom: 8px; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-start > section { border-color: var(--ws-line); background: var(--ws-surface); border-radius: 14px; padding: 22px; box-shadow: var(--ws-shadow); font-size: 13px; color: var(--ws-muted); }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-start > section h2 { color: var(--ws-ink); font-size: 19px; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-start > section li { padding-bottom: 6px; line-height: 1.9; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form { background: var(--ws-surface); border-color: var(--ws-line); padding: 24px; box-shadow: var(--ws-shadow); border-radius: 14px; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form :is(input, select) { min-height: 44px; border-radius: 9px; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-form .bg-blue-600 { background: #14664e; border-color: #14664e; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-book-cover { height: 240px; aspect-ratio: auto; }
+  .qm-app .ws-shell .ws-main .ws-content .rp-book-placeholder { background: var(--ws-soft); color: var(--ws-ink); }
+  .qm-app .ws-shell .ws-main .ws-content .rp-book-placeholder small { color: var(--ws-muted); }
+  .qm-app .ws-shell .ws-main .ws-content .rp-library-empty { color: var(--ws-muted); background: var(--ws-surface); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content main:has(> .paper-builder-root) { padding: 0; max-width: none; }
+  .qm-app .ws-shell .ws-main .ws-content .paper-builder-root > .grid { gap: 20px; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); }
+  .qm-app .ws-shell .ws-main .ws-content .paper-builder-root .paper-preview-scroll { background: var(--ws-soft); border: 1px solid var(--ws-line); }
+
+  /* Dark UI utility overrides explicitly exclude real paper, measurement and
+     editable paper headers. A4 stays white/black in both themes and in print. */
+  .dark .qm-app .ws-shell .ws-main .ws-content :is(.bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-50):not(:where(.paper-sheet, .paper-sheet *, .paper-measure, .paper-measure *, .rp-print-sheet, .rp-print-sheet *, #paper, #paper *, #print-area, #print-area *)) { background-color: var(--ws-surface); color: var(--ws-ink); border-color: var(--ws-line); }
+  .dark .qm-app .ws-shell .ws-main .ws-content :is(.text-slate-900, .text-slate-800, .text-slate-700, .text-gray-900):not(:where(.paper-sheet *, .paper-measure *, .rp-print-sheet *, #paper *, #print-area *)) { color: var(--ws-ink); }
+  .dark .qm-app .ws-shell .ws-main .ws-content :is(.text-slate-600, .text-slate-500, .text-gray-500):not(:where(.paper-sheet *, .paper-measure *, .rp-print-sheet *, #paper *, #print-area *)) { color: var(--ws-muted); }
+  .dark .qm-app .ws-shell .ws-main .ws-content :is(.bg-emerald-50, .bg-emerald-50\/50, .bg-emerald-100, .bg-indigo-50, .bg-violet-50, .bg-teal-50, .studio-toolbar) { background: var(--ws-tint); border-color: var(--ws-line); color: var(--ws-ink); }
+  .dark .qm-app .ws-shell .ws-main .ws-content :is(.text-emerald-900, .text-emerald-950, .text-indigo-800, .text-violet-800, .text-teal-800) { color: #b6e6ce; }
+  .dark .qm-app .ws-shell .ws-main .ws-content :is(.bg-amber-50, .bg-red-50) { background: #382c1b; color: #f5d6a0; border-color: #78603c; }
+  .dark .qm-app .ws-shell .ws-main .ws-content :is(.text-amber-900, .text-amber-950, .text-red-800) { color: #f5d6a0; }
+  .dark .qm-app .ws-shell .ws-main .ws-content .rp-root :is(input, select, textarea):not(:where(.rp-print-sheet *, .rp-custom-print-header *, .rp-print-header *)), .dark .qm-app .ws-shell .ws-main .ws-content .ws-builder-form :is(input, select, textarea) { color: var(--ws-ink); background: var(--ws-bg); border-color: var(--ws-line); }
+  .dark .qm-app .ws-shell .ws-main .ws-content :is(.rp-controls details, .rp-toolbar, .rp-page-actions, .rp-page-choice, .rp-steps, .rp-status) { color: var(--ws-ink); border-color: var(--ws-line); background: var(--ws-soft); }
+  .dark .qm-app .ws-shell .ws-main .ws-content :is(.rp-steps .active, .rp-order .active, .rp-page-card.selected) { border-color: #63bc91; }
+  .dark .qm-app .ws-shell .ws-main .ws-content .rp-order button:not(.active) { background: var(--ws-soft); border-color: var(--ws-line); color: var(--ws-ink); }
+  .dark .qm-app .ws-shell .ws-main .ws-content .ph-secondary-links { color: var(--ws-muted); }
+  .dark .qm-app .ws-shell .ws-main .ws-content .ph-secondary-links a { color: var(--ws-accent); }
+}
+@media screen and (min-width: 1024px) and (max-width: 1199px) {
+  .ws-shell { --ws-sidebar-width: 198px; }
+  .ws-shell-compact { --ws-sidebar-width: 76px; }
+  .qm-app .ws-shell .ws-main .ws-content { padding: 22px 20px; }
+  .ws-topbar { padding-inline: 20px; }
+  .ws-topbar-heading strong { font-size: 12px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-intro { grid-template-columns: 1fr; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-workflow { display: none; }
+  .qm-app .ws-shell .ws-main .ws-content .ws-builder-start { column-gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-shell *, .ws-shell *::before, .ws-shell *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
+}
+@media print {
+  .ws-chrome { display: none !important; }
+  .ws-main { margin: 0 !important; }
+  .qm-app .ws-shell .ws-main .ws-content { padding: 0 !important; max-width: none !important; }
+}
