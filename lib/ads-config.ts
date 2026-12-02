@@ -65,3 +65,77 @@ export function openPopunder(): PopunderResult {
   }
   return "unavailable";
 }
+
+// ad-watch ফ্লোর জন্য: popunder খোলার পর ad লোড হওয়া নিশ্চিত করুন, তার পর কেন
+// countdown শুরু করুন। মূল সমস্যা: আগের ফ্লোতে ১০ সেকেন্ডের countdown ad লোড হওয়ার
+// আগেই শুরু হয়ে যেত, তাই ad আসার আগেই unlock দেওয়া হত। এখন ad টা আসার পরই
+// কেন ১০ সেকেন্ড দেখা হবে; ad লোড না হলে unlock দেওয়া হবে না।
+export const AD_POPUNDER_OPEN_TIMEOUT_MS = 5000;
+export const AD_LOAD_GRACE_MS = 6000;
+
+export type PopunderOpen =
+  | { ok: true; win: Window | null; via: "url" | "script" }
+  | { ok: false; reason: "blocked" | "unavailable" | "timeout" };
+
+/**
+ * Popunder খুলে window handle তির্যক্ত করে দেয়।
+ * - URL মোডে window.open-এর ফল সরাসরি তির্যক্ত হয়।
+ * - script মোডে (Adsterra) window.open-কে আটকে script দিয়ে খোলা টেবিলটি
+ *   তির্যক্ত করা হয়, তার পর load event-এর জন্য অপেক্ষা করে ad-watch।
+ * timeout-এর পর যদি window খুলে না তবে { ok:false, reason:"timeout" } দেয়।
+ */
+export function openPopunderWithHandle(
+  timeoutMs: number = AD_POPUNDER_OPEN_TIMEOUT_MS,
+): Promise<PopunderOpen> {
+  return new Promise(resolve => {
+    if (typeof window === "undefined" || !ADS_ENABLED) {
+      resolve({ ok: false, reason: "unavailable" });
+      return;
+    }
+
+    if (AD_POPUNDER_URL) {
+      const w = window.open(AD_POPUNDER_URL, "_blank", "noopener,noreferrer");
+      if (w) resolve({ ok: true, win: w, via: "url" });
+      else resolve({ ok: false, reason: "blocked" });
+      return;
+    }
+
+    if (AD_POPUNDER_SRC) {
+      const origOpen = window.open.bind(window);
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+
+      const finish = (res: PopunderOpen) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        try {
+          window.open = origOpen;
+        } catch {
+          // restore ব্যর্থ হলেও resolve করো
+        }
+        resolve(res);
+      };
+
+      timer = setTimeout(() => finish({ ok: false, reason: "timeout" }), timeoutMs);
+
+      // Script দিয়ে খোলা টেবিলটি আটকে তুলো।
+      window.open = function (
+        ...args: Parameters<typeof origOpen>
+      ): ReturnType<typeof origOpen> {
+        const w = origOpen(...args);
+        if (w) finish({ ok: true, win: w, via: "script" });
+        return w;
+      } as typeof window.open;
+
+      const s = document.createElement("script");
+      s.src = AD_POPUNDER_SRC;
+      s.async = true;
+      s.setAttribute("data-cfasync", "false");
+      document.head.appendChild(s);
+      return;
+    }
+
+    resolve({ ok: false, reason: "unavailable" });
+  });
+}
