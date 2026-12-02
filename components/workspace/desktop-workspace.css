@@ -53,6 +53,12 @@
   .ws-shell-compact .ws-sidebar { padding-inline: 10px; }
   .ws-shell-compact .ws-brand { padding-inline: 8px; }
   .ws-shell-compact .ws-sidebar :is(nav, .ws-sidebar-bottom) > a { justify-content: center; padding-inline: 8px; }
+  /* Only the actual PDF editor gets the full workspace; library/home keep navigation. */
+  .ws-shell:has(.rp-studio) { --ws-sidebar-width: 0px; }
+  .ws-shell:has(.rp-studio) .ws-sidebar,
+  .ws-shell:has(.rp-studio) .ws-topbar .ws-icon-button { display: none; }
+  .ws-shell:has(.rp-studio) .ws-skip { left: 16px; }
+
 
   /* Homepage: restrained welcome, two clear creation paths, real searchable library. */
   .qm-app .ws-shell .ws-main .ws-content .ph-home.rp-root { max-width: none; padding: 0; color: var(--ws-ink); --ph-ink: var(--ws-ink); --ph-muted: var(--ws-muted); }
@@ -68,7 +74,7 @@
   .qm-app .ws-shell .ws-main .ws-content .ph-workflow strong { font-size: 12px; }
   .qm-app .ws-shell .ws-main .ws-content .ph-workflow small { font-size: 10px; }
   .qm-app .ws-shell .ws-main .ws-content :is(.ph-step-icon, .ph-workflow-icon, .ph-upload-icon) { background: var(--ws-tint); color: var(--ws-accent); }
-  .qm-app .ws-shell .ws-main .ws-content .ph-create { gap: 18px; margin-bottom: 28px; }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-bottom: 28px; }
   .qm-app .ws-shell .ws-main .ws-content .ph-create-card { border-radius: 13px; padding: 20px; min-height: 120px; box-shadow: var(--ws-shadow); border: 1px solid #1f6b52; background: #174e3c; color: #fff; }
   .qm-app .ws-shell .ws-main .ws-content .ph-create-pdf { background: var(--ws-surface); color: var(--ws-ink); border-color: var(--ws-line); }
   .qm-app .ws-shell .ws-main .ws-content .ph-create-copy strong { font-size: clamp(17px, 1.55vw, 22px); }
@@ -122,7 +128,7 @@
   .ws-login-panel > a:hover { background: #10513e; }
   .qm-app .ws-shell .ws-main .ws-content .ws-builder-start > section nav a { background: var(--ws-soft); color: var(--ws-accent); border-color: var(--ws-line); }
   /* Retain production category cards and online-exam access. */
-  .qm-app .ws-shell .ws-main .ws-content .ph-create-online { grid-column: 1 / -1; min-height: 92px; background: var(--ws-surface); color: var(--ws-ink); border-color: var(--ws-line); }
+  .qm-app .ws-shell .ws-main .ws-content .ph-create-online { grid-column: auto; min-height: 120px; background: var(--ws-surface); color: var(--ws-ink); border-color: var(--ws-line); }
   .qm-app .ws-shell .ws-main .ws-content .ph-create-online :is(small, .ph-create-copy > span) { color: var(--ws-muted); }
   .qm-app .ws-shell .ws-main .ws-content .ph-create-online .ph-create-icon { color: var(--ws-accent); background: var(--ws-tint); border-color: var(--ws-line); }
   .qm-app .ws-shell .ws-main .ws-content .ws-builder-form.qbs-panel { --qbs-ink: var(--ws-ink); color: var(--ws-ink); background: var(--ws-surface); }

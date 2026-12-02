@@ -68,3 +68,21 @@ test('theme control syncs multiple controls, other tabs and system preference wi
   assert.match(src, /try \{ localStorage.setItem/);
   assert.ok(!src.includes('fetch('));
 });
+test('homepage actions share three columns and only the PDF editor hides workspace sidebar', () => {
+  const postcss = require('postcss');
+  const root = postcss.parse(fs.readFileSync('components/workspace/desktop-workspace.css', 'utf8'));
+  function value(selector, property) {
+    let found;
+    root.walkRules(selector, rule => rule.walkDecls(property, declaration => { found = declaration.value; }));
+    return found;
+  }
+  assert.equal(value('.qm-app .ws-shell .ws-main .ws-content .ph-create', 'grid-template-columns'), 'repeat(3, minmax(0, 1fr))');
+  assert.equal(value('.qm-app .ws-shell .ws-main .ws-content .ph-create-online', 'grid-column'), 'auto');
+  assert.equal(value('.ws-shell:has(.rp-studio)', '--ws-sidebar-width'), '0px');
+  root.walkRules(rule => {
+    if (!rule.selector.includes('.ws-sidebar')) return;
+    rule.walkDecls('display', declaration => {
+      if (declaration.value === 'none') assert.ok(rule.selector.split(',').every(s => s.includes(':has(.rp-studio)')), 'only actual PDF studio hides sidebar');
+    });
+  });
+});
