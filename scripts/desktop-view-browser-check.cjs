@@ -7,6 +7,7 @@ const fs = require('node:fs');
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
     const page = await context.newPage();
+    await context.addInitScript(() => { try { localStorage.setItem('saifulsir_install_prompt_v1', JSON.stringify({ done: true })); } catch {} });
     const base = process.env.WORKSPACE_CHECK_URL || 'http://127.0.0.1:3030';
     await page.route(/^https:\/\//, route => route.abort());
     await page.goto(base, { waitUntil: 'networkidle', timeout: 120000 });

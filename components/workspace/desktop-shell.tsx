@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import ThemeToggle from "@/components/theme-toggle";
+import AdSlot from "@/components/ads/ad-slot";
 
 export function isDesktopWorkspace(path: string) {
   return (
@@ -46,8 +47,10 @@ const secondary = [
 /** Desktop chrome only. Children remain server-rendered and keep their own data/auth boundaries. */
 export default function DesktopShell({
   children,
+  showAds = false,
 }: {
   children: React.ReactNode;
+  showAds?: boolean;
 }) {
   const path = usePathname() ?? "";
   const [compact, setCompact] = useState(false);
@@ -228,6 +231,7 @@ export default function DesktopShell({
           </div>
         </header>
         <div id="workspace-content" className="ws-content" tabIndex={-1}>
+          {workspace ? <AdSlot slot="content-top" showAds={showAds} /> : null}
           {children}
         </div>
         <footer className="ws-footer ws-chrome">
