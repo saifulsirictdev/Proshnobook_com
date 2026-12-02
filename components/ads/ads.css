@@ -1,0 +1,91 @@
+/* বিজ্ঞাপন slot — শুধু screen; print ও PDF-এ সবসময় লুকানো। */
+.qm-ad {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100px;
+  margin: 16px auto;
+  max-width: 728px;
+  border: 1px dashed #c6d4cd;
+  border-radius: 14px;
+  background: #f4f7f5;
+  overflow: hidden;
+}
+.qm-ad-label {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #93a49d;
+  text-transform: uppercase;
+}
+.qm-ad .adsbygoogle,
+.qm-ad > ins {
+  display: block;
+  width: 100%;
+}
+/* মাঝের বড় slot */
+.qm-ad[data-ad-slot="home-mid"] {
+  min-height: 250px;
+}
+
+/* নিচে স্থায়ী বার: মোবাইলে পুরো প্রস্থ, ডেস্কটপে ভাসমান কার্ড */
+.qm-ad-sticky-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  background: #fffffff2;
+  border-top: 1px solid #dce6ec;
+  box-shadow: 0 -4px 20px #0d324614;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.qm-ad-sticky-bar .qm-ad {
+  margin: 8px auto;
+  min-height: 56px;
+  border-style: solid;
+  background: transparent;
+  border-color: transparent;
+}
+@media (min-width: 768px) {
+  .qm-ad-sticky-bar {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: 16px;
+    width: min(728px, 92vw);
+    border: 1px solid #dce6ec;
+    border-radius: 16px;
+    padding-bottom: 0;
+    box-shadow: 0 10px 30px #0d324622;
+  }
+}
+
+/* স্থায়ী বার থাকলে নিচের নেভিগেশন ও desktop-view বাটন উপরে চলে যায় */
+body.qm-sticky-ad {
+  padding-bottom: calc(92px + 72px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.qm-sticky-ad .qm-bottom-nav {
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+}
+body.qm-sticky-ad .ws-view-switch {
+  bottom: calc(72px + 18px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  body.qm-sticky-ad {
+    padding-bottom: 0 !important;
+  }
+}
+
+@media print {
+  .qm-ad,
+  .qm-ad-sticky-bar,
+  [data-noprint] {
+    display: none !important;
+  }
+  body.qm-sticky-ad {
+    padding-bottom: 0 !important;
+  }
+}

@@ -26,6 +26,8 @@ import MobileBottomNav from "@/components/MobileBottomNav";
 import InstallPrompt from "@/components/InstallPrompt";
 import { SessionProvider } from "next-auth/react";
 import DesktopShell from "@/components/workspace/desktop-shell";
+import StickyAd from "@/components/ads/sticky-ad";
+import { getShowAds } from "@/lib/ads";
 import "@/components/workspace/desktop-workspace.css";
 
 // Search metadata uses the canonical public domain, not deployment or OAuth URLs.
@@ -91,10 +93,11 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [n, u, site] = await Promise.all([
+  const [n, u, site, showAds] = await Promise.all([
     publicNotice(),
     auth().then((s) => s?.user),
     getSite(),
+    getShowAds(),
   ]);
   const wa = site.social.find((s) => s.name === "WhatsApp")?.url;
 
@@ -158,7 +161,7 @@ export default async function RootLayout({
             />
           </PathGate>
 
-          <main><DesktopShell>{children}</DesktopShell></main>
+          <main><DesktopShell showAds={showAds}>{children}</DesktopShell></main>
 
           <PathGate>
             <SiteFooter />
@@ -166,6 +169,9 @@ export default async function RootLayout({
 
           {/* মোবাইলের নিচের স্মার্ট অ্যাপ বার */}
           <MobileBottomNav user={u ? { name: u.name, role: u.role } : null} />
+
+          {/* ফ্রি ইউজারের জন্য নিচে স্থায়ী বিজ্ঞাপন; প্রিমিয়ামে লুকানো */}
+          <StickyAd showAds={showAds} />
 
           {wa && (
             <PathGate>

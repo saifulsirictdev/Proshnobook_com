@@ -16,6 +16,7 @@ const shell = load('components/workspace/desktop-shell.tsx', {
   'next/link': { default: ({ children, ...p }) => React.createElement('a', p, children) },
   'next/navigation': { usePathname: () => path },
   '@/components/theme-toggle': { default: () => React.createElement('button', { 'aria-label': 'theme' }) },
+  '@/components/ads/ad-slot': { default: () => null },
 });
 test('workspace is scoped to home and both builder route families', () => {
   for (const route of ['/', '/question-builder', '/question-builder/build', '/ready-papers', '/ready-papers/upload']) assert.equal(shell.isDesktopWorkspace(route), true, route);

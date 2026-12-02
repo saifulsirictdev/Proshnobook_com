@@ -26,6 +26,7 @@ const Browser = load("components/ready-papers/library-browser.tsx", {
 const HomeView = load("components/home/pdf-library-home.tsx", {
   "next/link": link,
   "@/components/ready-papers/library-browser": { default: (props) => { seen = props; return React.createElement(Browser, props); } },
+  "@/components/ads/ad-slot": { default: () => null },
 }).default;
 const record = { id: "public-paper", title: "বাংলা বোর্ড প্রশ্ন · Part 1", kind: "BOARD", grade: "Class 9", subject: "বাংলা ১ম পত্র", year: "2024", source: "ঢাকা", groupId: "original", groupTitle: "বাংলা বোর্ড প্রশ্ন", partIndex: 0, pageStart: 1, pageEnd: 3 };
 async function renderHome(records, params = {}) {
@@ -39,6 +40,7 @@ async function renderHome(records, params = {}) {
     "@/components/home/pdf-library-home": { default: HomeView },
     "@/components/ready-papers/ready.css": {},
     "@/components/home/pdf-library-home.css": {},
+    "@/lib/ads": { getShowAds: async () => true },
   }).default;
   const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve(params) }));
   return { html, calls, props: seen };
