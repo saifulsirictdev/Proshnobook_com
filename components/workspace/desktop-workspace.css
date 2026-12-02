@@ -196,7 +196,7 @@
 @media screen {
   .ws-view-switch { display: none; position: fixed; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 80; border: 1px solid #95c9ae; border-radius: 999px; background: #174e3c; color: #fff; padding: 10px 18px; font: 600 14px/1.5 var(--qm-ui-font), sans-serif; white-space: nowrap; cursor: pointer; box-shadow: 0 3px 14px #0003; }
   .ws-view-switch:focus-visible { outline: 3px solid #49a981; outline-offset: 3px; }
-  .ws-shell[data-desktop-view="true"] .ws-view-switch { display: block; font-size: 22px; padding: 14px 24px; }
+  .ws-shell[data-desktop-view="true"] .ws-view-switch { display: block; font-size: 44px; padding: 24px 40px; }
 }
 @media screen and (max-width: 1023px) {
   .ws-view-switch { display: block; }

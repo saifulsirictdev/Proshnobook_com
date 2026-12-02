@@ -63,17 +63,22 @@ export default function DesktopShell({
     // Next can refresh head metadata after client-side navigation. Reapply
     // only this tab's explicit choice, without changing server metadata.
     function applyViewport() {
-      let meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-      if (!meta) {
-        meta = document.createElement("meta");
+      let metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="viewport"]'));
+      if (!metas.length) {
+        const meta = document.createElement("meta");
         meta.name = "viewport";
         created = meta;
         document.head.appendChild(meta);
+        metas = [meta];
       }
-      if (meta.content !== "width=1280") {
-        originals.set(meta, meta.getAttribute("content"));
-        // A real viewport activates existing media queries, not PDF scaling.
-        meta.content = "width=1280";
+      // Streaming navigation can briefly render more than one viewport tag.
+      // Browsers may honor the last one, so update and restore every tag.
+      for (const meta of metas) {
+        if (meta.content !== "width=1280") {
+          originals.set(meta, meta.getAttribute("content"));
+          // A real viewport activates media queries, not PDF scaling.
+          meta.content = "width=1280";
+        }
       }
     }
     applyViewport();
