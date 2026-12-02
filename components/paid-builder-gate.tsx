@@ -7,6 +7,9 @@ import {
   purchaseQuestions,
   checkQuestionAccess,
 } from "@/app/actions/wallet";
+import AdWatch from "@/components/ads/ad-watch";
+import { ADS_ENABLED } from "@/lib/ads-config";
+import { hasAdUnlock } from "@/lib/ad-unlock";
 import "./paid-builder-gate.css";
 const money = (n: number) => `৳${(n / 100).toFixed(2)}`;
 export default function PaidBuilderGate({ children }: { children: ReactNode }) {
@@ -16,7 +19,8 @@ export default function PaidBuilderGate({ children }: { children: ReactNode }) {
       ReturnType<typeof quoteQuestions>
     > | null>(null),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [view, setView] = useState<"pay" | "watch">("pay");
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let live = true;
@@ -26,6 +30,11 @@ export default function PaidBuilderGate({ children }: { children: ReactNode }) {
         if (!Array.isArray(raw) || !raw.length)
           throw Error("আগে প্রশ্ন নির্বাচন করুন।");
         setIds(raw);
+        // এই প্রশ্নপত্রের জন্য ad দেখা হয়ে থাকলে সরাসরি সেটআপে যান
+        if (hasAdUnlock(raw)) {
+          setAllowed(true);
+          return;
+        }
         const q = await quoteQuestions(raw);
         if (!live) return;
         setQuote(q);
@@ -70,7 +79,33 @@ export default function PaidBuilderGate({ children }: { children: ReactNode }) {
       setBusy(false);
     }
   }
+  // প্যাকেজ/ADMIN ছাড়া ফ্রি ইউজারদের জন্য “ad দেখুন” অপশন (ads চালু থাকলে)
+  const adEligible =
+    ADS_ENABLED && quote !== null && quote.ok && !quote.packageCovered && !quote.admin;
   if (allowed) return children;
+  if (view === "watch") {
+    return (
+      <div className="payment-gate-background">
+        <p>আপনার নির্বাচিত প্রশ্নপত্র প্রস্তুত হচ্ছে…</p>
+        <dialog
+          ref={dialog}
+          className="payment-dialog"
+          aria-labelledby="payment-title"
+          aria-describedby="payment-description"
+          onCancel={(e) => {
+            e.preventDefault();
+            setView("pay");
+          }}
+        >
+          <AdWatch
+            ids={ids}
+            onUnlocked={() => setAllowed(true)}
+            onBack={() => setView("pay")}
+          />
+        </dialog>
+      </div>
+    );
+  }
   return (
     <div className="payment-gate-background">
       <p>আপনার নির্বাচিত প্রশ্নপত্র প্রস্তুত হচ্ছে…</p>
@@ -152,21 +187,46 @@ export default function PaidBuilderGate({ children }: { children: ReactNode }) {
                       ? "সম্মতি দিলে balance থেকে মূল্য কেটে ব্যবহারাধিকার দেওয়া হবে।"
                       : "আপনার balance পর্যাপ্ত নয়। Recharge অনুমোদিত হলে আবার এখানে এসে চালিয়ে যান।"}
             </p>
-            <div className="payment-buttons">
-              <Link href="/wallet">ওয়ালেটে টাকা যোগ করুন</Link>
-              {quote.canAfford && (
-                <button type="button" disabled={busy} onClick={proceed}>
-                  {busy
-                    ? "যাচাই হচ্ছে…"
-                    : quote.total > 0
-                      ? `${money(quote.total)} দিয়ে সেটআপে যান`
-                      : "সেটআপে যান"}
-                </button>
-              )}
-            </div>
-            <Link className="payment-package" href="/packages">
-              প্যাকেজ দেখুন
-            </Link>
+            {adEligible ? (
+              <>
+                <div className="payment-buttons ad-options">
+                  <Link href="/packages">প্যাকেজ কিনুন</Link>
+                  <button type="button" onClick={() => setView("watch")}>
+                    ad দেখুন — ফ্রি
+                  </button>
+                </div>
+                <div className="payment-buttons">
+                  <Link href="/wallet">ওয়ালেটে টাকা যোগ করুন</Link>
+                  {quote.canAfford && (
+                    <button type="button" disabled={busy} onClick={proceed}>
+                      {busy
+                        ? "যাচাই হচ্ছে…"
+                        : quote.total > 0
+                          ? `${money(quote.total)} দিয়ে সেটআপে যান`
+                          : "সেটআপে যান"}
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="payment-buttons">
+                  <Link href="/wallet">ওয়ালেটে টাকা যোগ করুন</Link>
+                  {quote.canAfford && (
+                    <button type="button" disabled={busy} onClick={proceed}>
+                      {busy
+                        ? "যাচাই হচ্ছে…"
+                        : quote.total > 0
+                          ? `${money(quote.total)} দিয়ে সেটআপে যান`
+                          : "সেটআপে যান"}
+                    </button>
+                  )}
+                </div>
+                <Link className="payment-package" href="/packages">
+                  প্যাকেজ দেখুন
+                </Link>
+              </>
+            )}
           </>
         ) : (
           <p role="status">

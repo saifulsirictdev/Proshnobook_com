@@ -2,7 +2,7 @@ name: Security regression checks
 on:
   pull_request:
   push:
-    branches: [main, arena/ef11ce66-questionmaker-com]
+    branches: [main, arena/ef11ce66-questionmaker-com, arena/25610643-proshnobook-com]
 permissions:
   contents: read
 jobs:
