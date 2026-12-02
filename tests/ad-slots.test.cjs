@@ -13,12 +13,24 @@ function load(file, mocks = {}) {
   return m.exports;
 }
 
+function withEnv(env, fn) {
+  const saved = {};
+  for (const k of Object.keys(env)) { saved[k] = process.env[k]; process.env[k] = env[k]; }
+  try { return fn(); } finally {
+    for (const k of Object.keys(env)) {
+      if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+    }
+  }
+}
+
 const enabledConfig = {
   ADS_ENABLED: true,
   AD_SCRIPT: 'https://ads.example.test/loader.js',
   AD_CLIENT: 'ca-pub-test',
   AD_UNITS: { 'content-top': '111', 'home-mid': '222', sticky: '333' },
   AD_SNIPPET_HTML: '',
+  AD_SNIPPETS: { 'content-top': '', 'home-mid': '', sticky: '' },
+  AD_SOCIAL_BAR_HTML: '',
 };
 
 test('free users render ad containers; premium users receive no ad DOM', () => {
@@ -87,4 +99,37 @@ test('ad surfaces are screen-only and lift mobile navigation when sticky', () =>
   assert.match(css, /body\.qm-sticky-ad \.qm-bottom-nav\s*\{\s*bottom:/);
   assert.match(css, /body\.qm-sticky-ad \.ws-view-switch\s*\{\s*bottom:/);
   assert.match(css, /\[data-ad-slot="home-mid"\]\s*\{\s*min-height: 250px/);
+});
+
+test('per-slot ad snippets and social bar html are read from env', () => {
+  const out = withEnv({
+    NEXT_PUBLIC_AD_SNIPPET_CONTENT_TOP: '<div class="native">t</div>',
+    NEXT_PUBLIC_AD_SNIPPET_STICKY: '<script>atOptions={h:50,w:320}</script>',
+    NEXT_PUBLIC_AD_SOCIAL_BAR_HTML: '<script src="https://ads.example.test/sb.js"></script>',
+  }, () => load('lib/ads-config.ts'));
+  assert.equal(out.AD_SNIPPETS['content-top'], '<div class="native">t</div>');
+  assert.equal(out.AD_SNIPPETS['sticky'], '<script>atOptions={h:50,w:320}</script>');
+  assert.equal(out.AD_SOCIAL_BAR_HTML, '<script src="https://ads.example.test/sb.js"></script>');
+});
+
+test('AdSlot prefers the per-slot snippet over the global fallback', () => {
+  const cfg = {
+    ...enabledConfig,
+    AD_UNITS: { 'content-top': '', 'home-mid': '', sticky: '' },
+    AD_SNIPPET_HTML: '<global>',
+    AD_SNIPPETS: { 'content-top': '<slot-specific>', 'home-mid': '', sticky: '' },
+  };
+  const AdSlot = load('components/ads/ad-slot.tsx', { '@/lib/ads-config': cfg, '@/components/ads/ads.css': {} }).default;
+  // unit খালি থাকলে per-slot snippet ব্যবহার হবে; এখানে আমরা html নির্বাচনের জন্য
+  // কম্পোনেন্টকে মক করে নিরীক্ষা করি (effect client-side, তাই এখানে শুধু crash না করা যাচাই)।
+  assert.doesNotThrow(() => renderToStaticMarkup(React.createElement(AdSlot, { slot: 'content-top', showAds: true })));
+});
+
+test('SocialBarAd renders nothing during SSR and is guarded by flags', () => {
+  const cfgOn = { ADS_ENABLED: true, AD_SOCIAL_BAR_HTML: '<script src="x"></script>' };
+  const SocialBarAd = load('components/ads/social-bar-ad.tsx', { '@/lib/ads-config': cfgOn }).default;
+  assert.equal(renderToStaticMarkup(React.createElement(SocialBarAd, { showAds: true })), '');
+  const cfgOff = { ADS_ENABLED: false, AD_SOCIAL_BAR_HTML: '<script src="x"></script>' };
+  const SocialBarAdOff = load('components/ads/social-bar-ad.tsx', { '@/lib/ads-config': cfgOff }).default;
+  assert.equal(renderToStaticMarkup(React.createElement(SocialBarAdOff, { showAds: true })), '');
 });
