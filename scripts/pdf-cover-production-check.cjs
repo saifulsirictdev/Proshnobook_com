@@ -52,10 +52,26 @@ async function main() {
         await page.goto(ORIGIN, {waitUntil: 'domcontentloaded'});
         await page.locator('.rp-book-library').scrollIntoViewIfNeeded();
         await page.waitForFunction(() => [...document.querySelectorAll('.rp-book-cover img')].slice(0, 2).every(i => i.complete && i.naturalWidth > 0), null, {timeout: 55000});
-        const metrics = await page.evaluate(() => ({columns: getComputedStyle(document.querySelector('.rp-book-library')).gridTemplateColumns.split(' ').length, overflow: document.documentElement.scrollWidth > innerWidth, loaded: [...document.querySelectorAll('.rp-book-cover img')].filter(i => i.complete && i.naturalWidth > 0).length, typeScale: getComputedStyle(document.body).getPropertyValue('--qm-desktop-type-scale').trim(), minimumType: getComputedStyle(document.body).getPropertyValue('--qm-desktop-min-type').trim()}));
-        assert.equal(metrics.columns, width === 390 ? 2 : width >= 1440 ? 5 : 4);
-        assert.equal(metrics.typeScale, width >= 1024 ? '0.9' : '1', 'deployed reference typography');
-        assert.equal(metrics.minimumType, width >= 1024 ? '12px' : '0px', 'mobile/desktop type floors');
+        const metrics = await page.evaluate(() => {
+          const grid = document.querySelector('.rp-book-library');
+          const workspace = document.querySelector('.ws-shell');
+          const scope = workspace || document.body;
+          return {workspace: !!workspace, gridWidth: grid.getBoundingClientRect().width, gap: parseFloat(getComputedStyle(grid).columnGap), columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length, overflow: document.documentElement.scrollWidth > innerWidth, loaded: [...document.querySelectorAll('.rp-book-cover img')].filter(i => i.complete && i.naturalWidth > 0).length, typeScale: getComputedStyle(scope).getPropertyValue('--qm-desktop-type-scale').trim(), minimumType: getComputedStyle(scope).getPropertyValue('--qm-desktop-min-type').trim()};
+        });
+        console.log(JSON.stringify({width, metrics}));
+        if (metrics.workspace) {
+          // Approved sidebar consumes real space; cards use a 248px minimum
+          // rather than the superseded full-window five-column reference.
+          const expected = width < 1024 ? 2 : Math.max(1, Math.floor((metrics.gridWidth + metrics.gap + 1) / (248 + metrics.gap)));
+          assert.equal(metrics.columns, expected, 'approved workspace card density');
+          assert.equal(metrics.typeScale, '1', 'workspace-local typography');
+          assert.equal(metrics.minimumType, '0px', 'workspace-local type floor');
+        } else {
+          // Retain the legacy baseline for non-workspace deployments/rollback.
+          assert.equal(metrics.columns, width === 390 ? 2 : width >= 1440 ? 5 : 4);
+          assert.equal(metrics.typeScale, width >= 1024 ? '0.9' : '1', 'deployed reference typography');
+          assert.equal(metrics.minimumType, width >= 1024 ? '12px' : '0px', 'mobile/desktop type floors');
+        }
         assert.equal(metrics.overflow, false); assert.deepEqual(errors, []); assert.deepEqual(pdfRequests, []);
         await page.screenshot({path: `.cache/pdf-cover-production/live-${width}.png`});
         browserChecks.push({width, ...metrics, errors, pdfRequests}); await page.close();

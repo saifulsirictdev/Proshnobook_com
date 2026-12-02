@@ -15,7 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ThemeToggle from "@/components/theme-toggle";
 
 export function isDesktopWorkspace(path: string) {
@@ -51,7 +51,54 @@ export default function DesktopShell({
 }) {
   const path = usePathname() ?? "";
   const [compact, setCompact] = useState(false);
-  if (!isDesktopWorkspace(path)) return <>{children}</>;
+  const [desktopView, setDesktopView] = useState(false);
+  const workspace = isDesktopWorkspace(path);
+  useEffect(() => {
+    try { setDesktopView(sessionStorage.getItem("qm-desktop-view") === "1"); } catch {}
+  }, []);
+  useEffect(() => {
+    if (!workspace || !desktopView) return;
+    const originals = new Map<HTMLMetaElement, string | null>();
+    let created: HTMLMetaElement | null = null;
+    // Next can refresh head metadata after client-side navigation. Reapply
+    // only this tab's explicit choice, without changing server metadata.
+    function applyViewport() {
+      let metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="viewport"]'));
+      if (!metas.length) {
+        const meta = document.createElement("meta");
+        meta.name = "viewport";
+        created = meta;
+        document.head.appendChild(meta);
+        metas = [meta];
+      }
+      // Streaming navigation can briefly render more than one viewport tag.
+      // Browsers may honor the last one, so update and restore every tag.
+      for (const meta of metas) {
+        if (meta.content !== "width=1280") {
+          originals.set(meta, meta.getAttribute("content"));
+          // A real viewport activates media queries, not PDF scaling.
+          meta.content = "width=1280";
+        }
+      }
+    }
+    applyViewport();
+    const observer = new MutationObserver(applyViewport);
+    observer.observe(document.head, { subtree: true, childList: true, attributes: true, attributeFilter: ["content"] });
+    return () => {
+      observer.disconnect();
+      for (const [meta, original] of originals) {
+        if (original === null) meta.removeAttribute("content");
+        else meta.content = original;
+      }
+      created?.remove();
+    };
+  }, [workspace, desktopView, path]);
+  function toggleDesktopView() {
+    const next = !desktopView;
+    setDesktopView(next);
+    try { sessionStorage.setItem("qm-desktop-view", next ? "1" : "0"); } catch {}
+  }
+  if (!workspace) return <>{children}</>;
   const section = path.startsWith("/question-builder")
     ? "ডাটাবেজ থেকে প্রশ্ন"
     : path.startsWith("/ready-papers")
@@ -68,7 +115,15 @@ export default function DesktopShell({
       : path === href || path.startsWith(href + "/");
   }
   return (
-    <div className={`ws-shell${compact ? " ws-shell-compact" : ""}`}>
+    <div className={`ws-shell${compact ? " ws-shell-compact" : ""}`} data-desktop-view={desktopView ? "true" : undefined}>
+      <button
+        type="button"
+        className="ws-view-switch"
+        aria-pressed={desktopView}
+        onClick={toggleDesktopView}
+      >
+        {desktopView ? "Mobile view-তে ফিরুন" : "Desktop view দেখুন"}
+      </button>
       <a href="#workspace-content" className="ws-skip ws-chrome">
         মূল কনটেন্টে যান
       </a>

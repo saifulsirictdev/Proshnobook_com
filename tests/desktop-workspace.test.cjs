@@ -45,7 +45,11 @@ test('desktop CSS stays inside desktop screen rules, with independent print rese
     let parent = rule.parent;
     while (parent && parent.type !== 'atrule') parent = parent.parent;
     assert.ok(parent, rule.selector);
-    assert.match(parent.params, /min-width: 1024px|prefers-reduced-motion|print/, rule.selector);
+    if (rule.selector.includes('.ws-view-switch')) {
+      assert.match(parent.params, /screen|print/, rule.selector);
+    } else {
+      assert.match(parent.params, /min-width: 1024px|prefers-reduced-motion|print/, rule.selector);
+    }
   });
   const css = root.toString();
   assert.ok(!css.includes('zoom:'));
