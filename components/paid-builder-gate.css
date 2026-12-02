@@ -110,6 +110,13 @@
   text-decoration: underline;
   margin-bottom: 12px;
 }
+.ad-options > a {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+  text-align: center;
+  text-decoration: none;
+}
 .payment-dialog small {
   display: block;
   font-size: 0.75rem;
