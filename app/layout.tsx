@@ -27,6 +27,7 @@ import InstallPrompt from "@/components/InstallPrompt";
 import { SessionProvider } from "next-auth/react";
 import DesktopShell from "@/components/workspace/desktop-shell";
 import StickyAd from "@/components/ads/sticky-ad";
+import SocialBarAd from "@/components/ads/social-bar-ad";
 import { getShowAds } from "@/lib/ads";
 import "@/components/workspace/desktop-workspace.css";
 
@@ -172,6 +173,9 @@ export default async function RootLayout({
 
           {/* ফ্রি ইউজারের জন্য নিচে স্থায়ী বিজ্ঞাপন; প্রিমিয়ামে লুকানো */}
           <StickyAd showAds={showAds} />
+
+          {/* ফ্রি ইউজারের জন্য সাইটওয়াইড ফ্লোটিং Social bar (Adsterra ইত্যাদি) */}
+          <SocialBarAd showAds={showAds} />
 
           {wa && (
             <PathGate>

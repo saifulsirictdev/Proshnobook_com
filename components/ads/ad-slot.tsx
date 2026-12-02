@@ -7,6 +7,7 @@ import {
   AD_CLIENT,
   AD_SCRIPT,
   AD_SNIPPET_HTML,
+  AD_SNIPPETS,
   AD_UNITS,
   type AdSlotName,
 } from "@/lib/ads-config";
@@ -28,7 +29,7 @@ export default function AdSlot({
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const unit = AD_UNITS[slot];
-  const html = !unit ? AD_SNIPPET_HTML : "";
+  const html = !unit ? (AD_SNIPPETS[slot] || AD_SNIPPET_HTML) : "";
   const show = ADS_ENABLED && showAds;
 
   useEffect(() => {
