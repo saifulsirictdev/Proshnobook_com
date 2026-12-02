@@ -1,13 +1,80 @@
 name: Encrypted Blob backup (manual)
 on:
   workflow_dispatch:
+    inputs:
+      drive_backup_run_id:
+        description: Existing verified Blob run to copy to private Drive; skips source backup
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
 concurrency:
   group: encrypted-blob-backup
   cancel-in-progress: false
 jobs:
+  drive-transfer:
+    if: github.repository == 'saifulsirictdev/Proshnobook_com' && github.ref == 'refs/heads/arena/25610643-proshnobook-com' && github.actor == 'saifulsirictdev' && inputs.drive_backup_run_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify existing fresh encrypted backup and Blob encryption verification
+        id: gate
+        uses: actions/github-script@v7
+        env:
+          BACKUP_RUN_ID: ${{ inputs.drive_backup_run_id }}
+        with:
+          script: |
+            try {
+              const {verifyBackup}=require('./scripts/verified-blob-backup-gate.cjs');
+              const proof=await verifyBackup({github,repo:context.repo,runId:process.env.BACKUP_RUN_ID});
+              await exec.exec('git',['merge-base','--is-ancestor',proof.commit,'HEAD']);
+              core.setOutput('proof',JSON.stringify(proof));
+            } catch {core.setFailed('Verified fresh encrypted backup with encryption roundtrip and available artifact required.');}
+      - name: Download only the verified encrypted artifact on the runner
+        uses: actions/download-artifact@v4
+        with:
+          name: encrypted-blob-backup-${{ inputs.drive_backup_run_id }}
+          run-id: ${{ inputs.drive_backup_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/drive-backup-transfer
+      - name: Prepare ephemeral public key (publish only after step completion)
+        uses: actions/github-script@v7
+        env:
+          VERIFIED_BACKUP_PROOF: ${{ steps.gate.outputs.proof }}
+        with:
+          script: |
+            try {
+              const {prepare}=require('./scripts/drive-backup-transfer.cjs');
+              await prepare({github,context,core,directory:process.env.RUNNER_TEMP+'/drive-backup-transfer',proof:JSON.parse(process.env.VERIFIED_BACKUP_PROOF),keyFile:process.env.RUNNER_TEMP+'/drive-transfer-key.json'});
+            } catch {core.setFailed('Could not prepare bounded encrypted archive transfer. Sensitive details suppressed.');}
+      - name: Exchange ephemeral encrypted upload capability and stream ciphertext to Drive
+        uses: actions/github-script@v7
+        env:
+          VERIFIED_BACKUP_PROOF: ${{ steps.gate.outputs.proof }}
+        with:
+          script: |
+            try {
+              const {transfer}=require('./scripts/drive-backup-transfer.cjs');
+              await transfer({github,context,core,directory:process.env.RUNNER_TEMP+'/drive-backup-transfer',proof:JSON.parse(process.env.VERIFIED_BACKUP_PROOF),keyFile:process.env.RUNNER_TEMP+'/drive-transfer-key.json'});
+            } catch {core.setFailed('Encrypted transfer failed or completion is uncertain. Inspect Drive metadata before retrying. Session URI, raw errors and archive bytes suppressed.');}
+      - name: Remove temporary encrypted download
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/drive-backup-transfer"
+          rm -f "$RUNNER_TEMP/drive-transfer-key.json"
   backup:
+    if: ${{ inputs.drive_backup_run_id == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
