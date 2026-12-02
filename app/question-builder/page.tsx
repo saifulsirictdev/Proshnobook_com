@@ -25,7 +25,7 @@ export default async function QuestionBuilderStart() {
   const pairs = rows.map((r) => ({ category: r.category, subject: r.subject }));
 
   return (
-    <main className="mx-auto max-w-xl px-4 py-10">
+    <main className="ws-builder-start mx-auto max-w-xl px-4 py-10">
       <h1 className="text-center text-2xl font-bold">
         অনলাইনে প্রশ্নপত্র তৈরি করুন
       </h1>
@@ -36,7 +36,8 @@ export default async function QuestionBuilderStart() {
       {userId ? (
         <QbStart pairs={pairs} />
       ) : (
-        <div className="my-6 text-center">
+        <div className="ws-login-panel my-6 text-center">
+          <div className="ws-login-intro"><span aria-hidden="true">০১ — ০৩</span><h2>আপনার প্রশ্নপত্রের প্রস্তুতি শুরু করুন</h2><p>শ্রেণি ও বিষয় নির্বাচন থেকে প্রিন্ট—সব এক জায়গায়। নিজের প্রশ্নপত্র তৈরি ও সংরক্ষণ করতে প্রথমে লগইন করুন।</p></div>
           <Link
             className="inline-flex min-h-12 items-center rounded-xl bg-indigo-700 px-6 py-3 font-bold text-white"
             href="/login?next=%2Fquestion-builder"

@@ -174,7 +174,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
   }
 
   return (
-    <div className="qbs-panel mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="ws-builder-form qbs-panel mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="qbs-heading">
         <span className="qbs-heading-icon" aria-hidden="true"><Layers3 size={24} /></span>
         <div><span className="qbs-eyebrow">আপনার প্রশ্নপত্র, আপনার পছন্দে</span><h2>প্রশ্নপত্রের সেটআপ</h2></div>

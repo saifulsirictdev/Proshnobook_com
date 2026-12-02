@@ -64,7 +64,7 @@ export default async function ReadyLibrary({
     }),
   );
   return (
-    <main className="rp-root">
+    <main className="rp-root ws-pdf-library">
       <section className="rp-hero">
         <span>READY PAPER STUDIO</span>
         <h1>রেডি প্রশ্নপত্র</h1>

@@ -28,7 +28,8 @@ function operator(context){
  if(context.repo.owner!=='saifulsirictdev'||context.repo.repo!=='Proshnobook_com'||context.ref!==`refs/heads/${BRANCH}`||context.actor!=='saifulsirictdev')throw Error('EXACT_TRANSFER_OPERATOR_REQUIRED');
 }
 async function archive(directory,proof){
- const files=fs.readdirSync(directory).filter(n=>/^site-data-\d+\.tar\.enc$/.test(n));if(files.length!==1)throw Error('ONE_ENCRYPTED_ARCHIVE_REQUIRED');
+ const pattern=proof.kind==='verified-blob'?/^blob-\d+\.tar\.enc$/:/^site-data-\d+\.tar\.enc$/;
+ const files=fs.readdirSync(directory).filter(n=>pattern.test(n));if(files.length!==1)throw Error('ONE_ENCRYPTED_ARCHIVE_REQUIRED');
  const file=path.join(directory,files[0]),stat=fs.lstatSync(file);
  if(!stat.isFile()||stat.isSymbolicLink()||stat.size<52||stat.size>5*1024**3||stat.size!==proof.encryptedBytes)throw Error('BACKUP_SIZE_REQUIRED');
  const header=Buffer.alloc(8),fd=fs.openSync(file,'r');try{fs.readSync(fd,header,0,8,0);}finally{fs.closeSync(fd);}
