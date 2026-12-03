@@ -10,9 +10,10 @@ import { revalidatePath } from "next/cache";
 export type AdToggleKey = "contentTop" | "sticky" | "socialBar" | "adWatch";
 export type AdToggles = Record<AdToggleKey, boolean>;
 
-export const AD_TOGGLE_KEY = "ad_toggles";
+// Setting টেবিলে toggle state JSON আকারে থাকে এই key-এ।
+const AD_TOGGLE_KEY = "ad_toggles";
 
-// 默认 সব বিজ্ঞাপন on — কোনো সেটিং না থাকলে আগের ব্যবহার (ADS_ENABLED + showAds) বজায় থাকে।
+// সব বিজ্ঞাপন default on — কোনো সেটিং না থাকলে আগের ব্যবহার (ADS_ENABLED + showAds) বজায় থাকে।
 const defaultAdToggles: AdToggles = {
   contentTop: true,
   sticky: true,
