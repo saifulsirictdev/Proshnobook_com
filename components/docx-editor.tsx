@@ -49,6 +49,25 @@ const PAGE_THEMES = [
   { name: "নীলচে", bg: "#eef4ff", color: "#000000" },
 ];
 
+// পেজের মাপ (96dpi: 1 ইঞ্চি = 96px) ও মার্জিন
+const PAGE_SIZES = [
+  { name: "A4", w: 794, h: 1123 },
+  { name: "Letter", w: 816, h: 1056 },
+  { name: "Legal", w: 816, h: 1344 },
+];
+const MARGINS = [
+  { name: "Narrow", px: 48 },
+  { name: "Normal", px: 96 },
+  { name: "Wide", px: 144 },
+];
+// Text Effects: 0=None, 1=Shadow, 2=Outline, 3=Small Caps
+const TEXT_FX = [
+  { name: "None", style: "" },
+  { name: "Shadow", style: "text-shadow:2px 2px 3px rgba(0,0,0,0.45);" },
+  { name: "Outline", style: "-webkit-text-stroke:1px #000;color:transparent;" },
+  { name: "Small Caps", style: "font-variant:small-caps;" },
+];
+
 export default function DocxEditor({
   initialText,
   initialHeader,
@@ -62,7 +81,7 @@ export default function DocxEditor({
   const [menuOpen, setMenuOpen] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const [font, setFont] = useState("Times New Roman");
-  const [size, setSize] = useState("14");
+  const [size, setSize] = useState("11");
   const [zoom, setZoom] = useState(1);
   const [wordCount, setWordCount] = useState(0);
   const [header, setHeader] = useState<Record<string, string>>(
@@ -83,6 +102,36 @@ export default function DocxEditor({
   const [themeIdx, setThemeIdx] = useState(0);
   const [lineHeightIdx, setLineHeightIdx] = useState(0);
   const [colorVal, setColorVal] = useState("#000000");
+  // পেজ জ্যামিতি (Layout): সাইজ / ওরিয়েন্টেশন / মার্জিন / কলাম
+  const [pageSizeIdx, setPageSizeIdx] = useState(0);
+  const [landscape, setLandscape] = useState(false);
+  const [marginIdx, setMarginIdx] = useState(0);
+  const [colCount, setColCount] = useState(1);
+  // Page Setup প্যানেল (অস্থায়ী মান — Apply চাপলে তবেই বদলায়)
+  const [showPageSetup, setShowPageSetup] = useState(false);
+  const [psSizeIdx, setPsSizeIdx] = useState(0);
+  const [psLandscape, setPsLandscape] = useState(false);
+  const [psMarginIdx, setPsMarginIdx] = useState(0);
+  // Paragraph প্যানেল
+  const [showParaPanel, setShowParaPanel] = useState(false);
+  const [paraLineHeight, setParaLineHeight] = useState("1.6");
+  const [paraBefore, setParaBefore] = useState(0);
+  const [paraAfter, setParaAfter] = useState(15);
+  // Text Effects চক্র: 0=None, 1=Shadow, 2=Outline, 3=Small Caps
+  const [fxIdx, setFxIdx] = useState(0);
+  // Free Draw / Pen ক্যানভাস
+  const [drawActive, setDrawActive] = useState(false);
+  const [drawMode, setDrawMode] = useState<"free" | "pen">("free");
+  const [drawColor, setDrawColor] = useState("#1f6fd9");
+  const [drawMounted, setDrawMounted] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawingRef = useRef<{ x: number; y: number } | null>(null);
+
+  // বর্তমান পেজের মাপ বের করি (landscape হলে প্রস্থ/উচ্চতা উল্টে যায়)
+  const pg = PAGE_SIZES[pageSizeIdx];
+  const pageW = landscape ? pg.h : pg.w;
+  const pageH = landscape ? pg.w : pg.h;
+  const marginPx = MARGINS[marginIdx].px;
 
   // আগে থেকে দেওয়া টেক্সট বা docx থেকে আনা টেক্সট HTML করে পেজে বসাই
   useEffect(() => {
@@ -94,6 +143,13 @@ export default function DocxEditor({
     updateWordCount();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialText]);
+
+  // ড্র ক্যানভাস পেজের মাপে বসাই — আগের আঁকা থাকলে তা ধরে রেখে
+  useEffect(() => {
+    if (!drawMounted) return;
+    sizeDrawCanvas();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawMounted, drawActive, pageW, pageH, marginPx, zoom]);
 
   function updateWordCount() {
     const el = pageRef.current;
@@ -183,7 +239,7 @@ export default function DocxEditor({
   function applyNormalStyle() {
     exec("removeFormat");
     setFont("Times New Roman");
-    setSize("14");
+    setSize("11");
     setMsg("Normal style প্রয়োগ হয়েছে।");
   }
 
@@ -207,37 +263,66 @@ export default function DocxEditor({
     setMsg(el.dir === "rtl" ? "Text Direction: ডান থেকে বাম।" : "Text Direction: বাম থেকে ডান।");
   }
 
-  // Find & Replace (প্রথম মিল খুঁজে বদলাই)
+  // Find & Replace — DOM ভিত্তিক খোঁজা (সব আধুনিক ব্রাউজারে চলে)
+  type TextMatch = { node: Text; index: number; length: number };
+  function findMatches(el: HTMLElement, q: string): TextMatch[] {
+    const out: TextMatch[] = [];
+    const lower = q.toLowerCase();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node: Text | null;
+    while ((node = walker.nextNode() as Text | null)) {
+      const low = node.data.toLowerCase();
+      let i = low.indexOf(lower);
+      while (i !== -1) {
+        out.push({ node, index: i, length: q.length });
+        i = low.indexOf(lower, i + q.length);
+      }
+    }
+    return out;
+  }
+  function selectMatch(m: TextMatch) {
+    const el = pageRef.current;
+    if (!el) return;
+    const range = document.createRange();
+    range.setStart(m.node, m.index);
+    range.setEnd(m.node, m.index + m.length);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    el.focus();
+    (m.node.parentElement as HTMLElement | null)?.scrollIntoView({ block: "nearest" });
+  }
   function findReplace() {
     const el = pageRef.current;
     if (!el) return;
     const q = window.prompt("খুঁজুন:");
     if (!q) return;
-    el.focus();
-    let found = false;
-    try {
-      // window.find ব্রাউজার-নির্ভর (non-standard) — না থাকলে false
-      const win = window as unknown as { find?: (q: string) => boolean };
-      found = win.find ? win.find(q) : false;
-    } catch {
-      found = false;
-    }
-    if (!found) {
-      setMsg(`"${q}" পাওয়া যায়নি।`);
+    const matches = findMatches(el, q);
+    if (!matches.length) {
+      setMsg(`"${q}" পাওয়া যায়নি।`);
       return;
     }
+    selectMatch(matches[0]);
+    setMsg(`"${q}" — ${bn(matches.length)}টি মিল পাওয়া গেছে।`);
     const r = window.prompt(`"${q}" এর বদলে কী লিখবেন? (খালি রাখলে শুধু খোঁজা হবে)`);
-    if (r) {
-      try {
-        document.execCommand("insertText", false, r);
-      } catch {
-        /* noop */
+    if (r === null || r === "") return;
+    // Replace-one: প্রথম মিলটি DOM দিয়ে বদলাই
+    const first = matches[0];
+    first.node.replaceData(first.index, first.length, r);
+    let replaced = 1;
+    // আবার খুঁজি; এইমাত্র বসানো টেক্সট যেন আবার না মেলে তা বাদ দিই
+    const rest = findMatches(el, q).filter(
+      (m) => !(m.node === first.node && m.index >= first.index && m.index < first.index + r.length),
+    );
+    if (rest.length > 0 && window.confirm(`আরও ${bn(rest.length)}টি মিল আছে — সবগুলো বদলাবেন? (Replace All)`)) {
+      for (let i = rest.length - 1; i >= 0; i--) {
+        const m = rest[i];
+        m.node.replaceData(m.index, m.length, r);
       }
-      setMsg("বদলানো হয়েছে।");
-    } else {
-      setMsg("পাওয়া গেছে।");
+      replaced += rest.length;
     }
     updateWordCount();
+    setMsg(`${bn(replaced)}টি বদলানো হয়েছে।`);
   }
   // Text-To-Speech (সিলেকশন বা পুরো পেজ পড়ে শোনাই)
   function speak() {
@@ -263,14 +348,60 @@ export default function DocxEditor({
   }
 
   // Insert helpers
+  // ডকুমেন্টের শিরোনাম (h1/h2/h3 বা বোল্ড শুরুর লাইন) খুঁজে বের করি
+  function collectHeadings(el: HTMLElement): string[] {
+    const heads: string[] = [];
+    el.querySelectorAll("h1,h2,h3,p").forEach((node) => {
+      const t = (node.textContent || "").trim();
+      if (!t) return;
+      const htmlEl = node as HTMLElement;
+      // সূচিপত্র/টীকা ব্লক ও হেডার-ফুটারের ভেতরের লাইন শিরোনাম নয়
+      if (htmlEl.closest("[data-toc],[data-notes],[data-page-header],[data-page-footer],.de-page-break")) return;
+      const tag = node.tagName;
+      if (tag === "H1" || tag === "H2" || tag === "H3") {
+        heads.push(t);
+        return;
+      }
+      if (tag === "P" && t.length <= 80) {
+        const first = node.firstElementChild;
+        if (first && (first.tagName === "B" || first.tagName === "STRONG") && (first.textContent || "").trim() === t) {
+          heads.push(t);
+        }
+      }
+    });
+    return heads;
+  }
   function insertToc() {
-    runCommand("insertHTML", "<p><b>সূচিপত্র</b></p><p>১. </p><p>২. </p><p>৩. </p>");
+    const el = pageRef.current;
+    if (!el) return;
+    const heads = collectHeadings(el);
+    if (heads.length === 0) {
+      runCommand(
+        "insertHTML",
+        `<div data-toc><p><b>সূচিপত্র</b></p><p>১. </p><p>২. </p><p>৩. </p></div>`,
+      );
+      setMsg("কোনো শিরোনাম পাওয়া যায়নি — খালি সূচিপত্র বসানো হয়েছে।");
+      return;
+    }
+    const items = heads.map((h, i) => `<p>${bn(i + 1)}. ${esc(h)}</p>`).join("");
+    runCommand("insertHTML", `<div data-toc><p><b>সূচিপত্র</b></p>${items}</div>`);
+    setMsg(`সূচিপত্র: ${bn(heads.length)}টি শিরোনাম পাওয়া গেছে।`);
   }
   function insertShape() {
-    runCommand(
-      "insertHTML",
-      `<span style="display:inline-block;width:120px;height:60px;border:2px solid #1f6fd9;border-radius:10px;">&nbsp;</span><p></p>`,
-    );
+    const choice = window.prompt("আকৃতি বেছে নিন:\n1 = আয়তক্ষেত্র\n2 = বৃত্ত\n3 = ত্রিভুজ\n4 = রেখা");
+    // বাতিল করলে আগের ডিফল্ট আয়তক্ষেত্রটাই বসাই
+    const c = (choice || "1").trim();
+    let html: string;
+    if (c === "2" || /বৃত্ত|circle/i.test(c)) {
+      html = `<span style="display:inline-block;width:80px;height:80px;border:2px solid #1f6fd9;border-radius:50%;">&nbsp;</span><p></p>`;
+    } else if (c === "3" || /ত্রিভুজ|triangle/i.test(c)) {
+      html = `<span style="display:inline-block;width:0;height:0;border-left:60px solid transparent;border-right:60px solid transparent;border-bottom:100px solid #1f6fd9;"></span><p></p>`;
+    } else if (c === "4" || /রেখা|line/i.test(c)) {
+      html = `<span style="display:inline-block;width:160px;border-top:3px solid #1f6fd9;"></span><p></p>`;
+    } else {
+      html = `<span style="display:inline-block;width:120px;height:60px;border:2px solid #1f6fd9;border-radius:10px;">&nbsp;</span><p></p>`;
+    }
+    runCommand("insertHTML", html);
   }
   function insertLink() {
     const url = window.prompt("লিংক URL দিন:");
@@ -281,19 +412,77 @@ export default function DocxEditor({
     if (name) runCommand("insertHTML", `<a name="${esc(name)}">🔖 ${esc(name)}</a>`);
   }
   function insertComment() {
-    runCommand("insertHTML", `<span style="background:#fef08a;">[মন্তব্য] </span>`);
+    const text = window.prompt("মন্তব্য লিখুন:");
+    if (text === null || text.trim() === "") return;
+    runCommand(
+      "insertHTML",
+      `<span style="background:#fef08a;" data-comment="1">[মন্তব্য: ${esc(text)}]</span>`,
+    );
+    setMsg("মন্তব্য যোগ হয়েছে।");
+  }
+  // টীকা নম্বর: পেজে আগের যতগুলো আছে তার পরেরটি
+  function noteNumber(kind: "footnote" | "endnote"): number {
+    const el = pageRef.current;
+    if (!el) return 1;
+    return el.querySelectorAll(`sup[data-${kind}]`).length + 1;
+  }
+  // টীকার লেখা পেজের শেষে টীকা ব্লকে জমা করি
+  function appendNote(kind: "footnote" | "endnote", n: number, text: string) {
+    const el = pageRef.current;
+    if (!el) return;
+    const title = kind === "footnote" ? "টীকা:" : "শেষ টীকা:";
+    let block = el.querySelector(`div[data-notes="${kind}"]`);
+    if (!block) {
+      block = document.createElement("div");
+      block.setAttribute("data-notes", kind);
+      block.innerHTML = `<hr/><p><b>${title}</b></p>`;
+      el.appendChild(block);
+    }
+    const p = document.createElement("p");
+    p.innerHTML = `<sup>[${bn(n)}]</sup> ${esc(text)}`;
+    block.appendChild(p);
   }
   function insertFootnote() {
-    runCommand("insertHTML", "<sup>[১]</sup>");
+    const el = pageRef.current;
+    if (!el) return;
+    const text = window.prompt("Footnote-এ কী লিখবেন?");
+    if (text === null) return;
+    const n = noteNumber("footnote");
+    el.focus();
+    document.execCommand("insertHTML", false, `<sup data-footnote="${n}">[${bn(n)}]</sup>`);
+    appendNote("footnote", n, text);
+    setMsg(`Footnote ${bn(n)} যোগ হয়েছে।`);
   }
   function insertEndnote() {
-    runCommand("insertHTML", "<sup>[টীকা]</sup>");
+    const el = pageRef.current;
+    if (!el) return;
+    const text = window.prompt("Endnote-এ কী লিখবেন?");
+    if (text === null) return;
+    const n = noteNumber("endnote");
+    el.focus();
+    document.execCommand("insertHTML", false, `<sup data-endnote="${n}">[${bn(n)}]</sup>`);
+    appendNote("endnote", n, text);
+    setMsg(`Endnote ${bn(n)} যোগ হয়েছে।`);
   }
   function insertHeaderLine() {
-    runCommand("insertHTML", `<p style="text-align:center"><b>শিরোনাম</b></p>`);
+    const el = pageRef.current;
+    if (!el) return;
+    if (el.querySelector("[data-page-header]")) {
+      setMsg("হেডার ইতিমধ্যে দেওয়া আছে।");
+      return;
+    }
+    el.insertAdjacentHTML("afterbegin", `<p data-page-header style="text-align:center"><b>শিরোনাম</b></p>`);
+    setMsg("হেডার পেজের ওপরে যোগ হয়েছে।");
   }
   function insertFooterLine() {
-    runCommand("insertHTML", `<p style="text-align:center;color:#666">— পৃষ্ঠা শেষ —</p>`);
+    const el = pageRef.current;
+    if (!el) return;
+    if (el.querySelector("[data-page-footer]")) {
+      setMsg("ফুটার ইতিমধ্যে দেওয়া আছে।");
+      return;
+    }
+    el.insertAdjacentHTML("beforeend", `<p data-page-footer style="text-align:center;color:#666">— পৃষ্ঠা শেষ —</p>`);
+    setMsg("ফুটার পেজের নিচে যোগ হয়েছে।");
   }
   function insertSectionBreak() {
     runCommand("insertHTML", "<hr/>");
@@ -317,6 +506,236 @@ export default function DocxEditor({
   function toggleWatermark() {
     setWatermark((w) => !w);
     setMsg(watermark ? "Watermark বন্ধ।" : "Watermark চালু।");
+  }
+
+  // ---- Layout: Margins / Orientation / Size / Columns ----
+  function cycleMargins() {
+    const next = (marginIdx + 1) % MARGINS.length;
+    setMarginIdx(next);
+    setMsg(`Margins: ${MARGINS[next].name} (${MARGINS[next].px}px)।`);
+  }
+  function toggleOrientation() {
+    const next = !landscape;
+    setLandscape(next);
+    setMsg(next ? "Orientation: Landscape।" : "Orientation: Portrait।");
+  }
+  function cyclePageSize() {
+    const next = (pageSizeIdx + 1) % PAGE_SIZES.length;
+    setPageSizeIdx(next);
+    setMsg(`Size: ${PAGE_SIZES[next].name} (${PAGE_SIZES[next].w}×${PAGE_SIZES[next].h})।`);
+  }
+  function cycleColumns() {
+    const next = colCount >= 3 ? 1 : colCount + 1;
+    setColCount(next);
+    setMsg(`Columns: ${bn(next)}।`);
+  }
+  // Page Setup প্যানেল খুলি (বর্তমান মান দিয়ে ভরে)
+  function openPageSetup() {
+    setPsSizeIdx(pageSizeIdx);
+    setPsLandscape(landscape);
+    setPsMarginIdx(marginIdx);
+    setShowParaPanel(false);
+    setShowPageSetup(true);
+  }
+  function applyPageSetup() {
+    setPageSizeIdx(psSizeIdx);
+    setLandscape(psLandscape);
+    setMarginIdx(psMarginIdx);
+    setShowPageSetup(false);
+    setMsg(
+      `Page Setup: ${PAGE_SIZES[psSizeIdx].name}, ${psLandscape ? "Landscape" : "Portrait"}, ${MARGINS[psMarginIdx].name}।`,
+    );
+  }
+
+  // ---- Text Effects: Shadow → Outline → Small Caps → None ----
+  function unwrapFxSpans(root: HTMLElement) {
+    root.querySelectorAll("span[data-fx]").forEach((s) => {
+      const parent = s.parentNode;
+      if (!parent) return;
+      while (s.firstChild) parent.insertBefore(s.firstChild, s);
+      parent.removeChild(s);
+    });
+  }
+  function wrapSelectionFx(style: string, name: string) {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return false;
+    const range = sel.getRangeAt(0);
+    const span = document.createElement("span");
+    span.setAttribute("data-fx", name);
+    span.setAttribute("style", style);
+    try {
+      span.appendChild(range.extractContents());
+      range.insertNode(span);
+      sel.removeAllRanges();
+      const r2 = document.createRange();
+      r2.selectNodeContents(span);
+      sel.addRange(r2);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function cycleTextFx() {
+    const el = pageRef.current;
+    if (!el) return;
+    const next = (fxIdx + 1) % TEXT_FX.length;
+    setFxIdx(next);
+    if (next === 0) {
+      unwrapFxSpans(el);
+      setMsg("Text Effects: None।");
+      return;
+    }
+    const fx = TEXT_FX[next];
+    const sel = window.getSelection();
+    const hasSelection =
+      !!sel && sel.rangeCount > 0 && !sel.isCollapsed && el.contains(sel.getRangeAt(0).commonAncestorContainer);
+    if (hasSelection) {
+      // সিলেকশনের ভেতরের পুরনো effect সরিয়ে নতুনটা বসাই
+      const range = sel.getRangeAt(0);
+      el.querySelectorAll("span[data-fx]").forEach((s) => {
+        try {
+          if (range.intersectsNode(s)) {
+            const parent = s.parentNode;
+            if (!parent) return;
+            while (s.firstChild) parent.insertBefore(s.firstChild, s);
+            parent.removeChild(s);
+          }
+        } catch {
+          /* noop */
+        }
+      });
+      wrapSelectionFx(fx.style, fx.name);
+    } else {
+      // কিছু সিলেক্ট করা নেই — পুরো পেজে প্রয়োগ করি
+      unwrapFxSpans(el);
+      const span = document.createElement("span");
+      span.setAttribute("data-fx", fx.name);
+      span.setAttribute("style", fx.style);
+      while (el.firstChild) span.appendChild(el.firstChild);
+      el.appendChild(span);
+    }
+    setMsg(`Text Effects: ${fx.name}।`);
+  }
+
+  // ---- Paragraph সেটিংস ----
+  function currentBlock(): HTMLElement | null {
+    const el = pageRef.current;
+    if (!el) return null;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      let node: Node | null = sel.getRangeAt(0).startContainer;
+      if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+      const block = (node as HTMLElement | null)?.closest?.("p,h1,h2,h3,li,div");
+      if (block && block !== el && el.contains(block)) return block as HTMLElement;
+    }
+    return el.querySelector("p,h1,h2,h3,li") as HTMLElement | null;
+  }
+  function openParaPanel() {
+    const b = currentBlock();
+    if (b) {
+      try {
+        const cs = window.getComputedStyle(b);
+        const lh = parseFloat(cs.lineHeight);
+        const fs = parseFloat(cs.fontSize);
+        if (lh > 0 && fs > 0) {
+          const ratio = lh / fs;
+          const opts = [1, 1.15, 1.5, 1.6, 2];
+          const nearest = opts.reduce((a, c) => (Math.abs(c - ratio) < Math.abs(a - ratio) ? c : a));
+          setParaLineHeight(String(nearest));
+        }
+        setParaBefore(Math.max(0, Math.min(48, Math.round(parseFloat(cs.marginTop) || 0))));
+        setParaAfter(Math.max(0, Math.min(48, Math.round(parseFloat(cs.marginBottom) || 0))));
+      } catch {
+        /* ডিফল্ট মানই থাকবে */
+      }
+    }
+    setShowPageSetup(false);
+    setShowParaPanel(true);
+  }
+  function applyParaSettings() {
+    const b = currentBlock();
+    if (!b) {
+      setMsg("Paragraph পাওয়া যায়নি।");
+      return;
+    }
+    b.style.lineHeight = paraLineHeight;
+    b.style.marginTop = `${paraBefore}px`;
+    b.style.marginBottom = `${paraAfter}px`;
+    setShowParaPanel(false);
+    setMsg("Paragraph সেটিংস প্রয়োগ হয়েছে।");
+  }
+
+  // ---- Free Draw / Pen: পেজের ওপরে স্বচ্ছ ক্যানভাস ----
+  function sizeDrawCanvas() {
+    const c = canvasRef.current;
+    const el = pageRef.current;
+    if (!c || !el) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    if (w <= 0 || h <= 0) return;
+    if (c.width === Math.round(w * dpr) && c.height === Math.round(h * dpr)) return;
+    // মাপ বদলালে আগের আঁকা মুছে যায় — তাই আগে কপি করে রাখি
+    let saved: HTMLCanvasElement | null = null;
+    if (c.width > 0 && c.height > 0) {
+      saved = document.createElement("canvas");
+      saved.width = c.width;
+      saved.height = c.height;
+      saved.getContext("2d")?.drawImage(c, 0, 0);
+    }
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      ctx.scale(dpr, dpr);
+      if (saved) ctx.drawImage(saved, 0, 0, w, h);
+    }
+  }
+  function toggleDraw(mode: "free" | "pen") {
+    if (drawActive && drawMode === mode) {
+      setDrawActive(false);
+      setMsg("আঁকা বন্ধ — আঁকাটি পেজেই থাকবে, তবে টেক্সটের সাথে সেভ হবে না।");
+      return;
+    }
+    setDrawMode(mode);
+    setDrawMounted(true);
+    setDrawActive(true);
+    setMsg(
+      mode === "pen"
+        ? "Pen চালু — পেজের ওপর আঁকুন। আঁকাটি টেক্সটের সাথে সেভ হবে না।"
+        : "Free Draw চালু — পেজের ওপর আঁকুন। আঁকাটি টেক্সটের সাথে সেভ হবে না।",
+    );
+  }
+  function drawStart(e: React.PointerEvent<HTMLCanvasElement>) {
+    const c = canvasRef.current;
+    if (!c) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* noop */
+    }
+    drawingRef.current = { x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY };
+  }
+  function drawMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    const c = canvasRef.current;
+    const p = drawingRef.current;
+    if (!c || !p) return;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    const x = e.nativeEvent.offsetX;
+    const y = e.nativeEvent.offsetY;
+    ctx.strokeStyle = drawColor;
+    ctx.lineWidth = drawMode === "pen" ? 1.5 : 3;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    drawingRef.current = { x, y };
+  }
+  function drawEnd() {
+    drawingRef.current = null;
   }
 
   // আপলোড docx
@@ -571,9 +990,9 @@ export default function DocxEditor({
                 />
               </label>
               <button
-                className="de-tool-btn"
-                onClick={() => setMsg("Text Effects: এই এডিটরে এখনো নেই।")}
-                title="Text Effects"
+                className={`de-tool-btn ${fxIdx > 0 ? "active" : ""}`}
+                onClick={cycleTextFx}
+                title={`Text Effects: ${TEXT_FX[fxIdx].name}`}
               >
                 <span className="de-textfx">
                   A<span className="de-gear">⚙</span>
@@ -623,8 +1042,8 @@ export default function DocxEditor({
                 <Pilcrow size={20} />
               </button>
               <button
-                className="de-tool-btn"
-                onClick={() => setMsg("Paragraph সেটিংস: পেজ padding স্টাইলে নিয়ে নেওয়া হয়েছে।")}
+                className={`de-tool-btn ${showParaPanel ? "active" : ""}`}
+                onClick={openParaPanel}
                 title="Paragraph settings"
               >
                 ⚙️
@@ -674,8 +1093,9 @@ export default function DocxEditor({
                 <span>Shape</span>
               </button>
               <button
-                className="de-tool-btn"
-                onClick={() => setMsg("Free Draw: বর্তমানে টেক্সট ডকুমেন্টে অনুপযোগ্য।")}
+                className={`de-tool-btn ${drawActive && drawMode === "free" ? "active" : ""}`}
+                onClick={() => toggleDraw("free")}
+                title="Free Draw"
               >
                 ✏️
                 <span>Free Draw</span>
@@ -737,7 +1157,11 @@ export default function DocxEditor({
         {tab === "draw" && (
           <div className="de-toolbar-content active">
             <div className="de-tool-group">
-              <button className="de-tool-btn" onClick={() => setMsg("Pen: বর্তমানে টেক্সট ডকুমেন্টে অনুপযোগ্য।")}>
+              <button
+                className={`de-tool-btn ${drawActive && drawMode === "pen" ? "active" : ""}`}
+                onClick={() => toggleDraw("pen")}
+                title="Pen"
+              >
                 ✏️
                 <span>Pen</span>
               </button>
@@ -751,10 +1175,19 @@ export default function DocxEditor({
               </button>
             </div>
             <div className="de-tool-group">
-              <button className="de-tool-btn" onClick={() => setColor("blue")}>
+              <label className="de-tool-btn de-color-tool" title="আঁকার রং">
                 🎨
+                <span className="de-draw-dot" style={{ backgroundColor: drawColor }} />
                 <span>Color</span>
-              </button>
+                <input
+                  type="color"
+                  value={drawColor}
+                  onChange={(e) => {
+                    setDrawColor(e.target.value);
+                    setMsg("আঁকার রং বদলানো হয়েছে।");
+                  }}
+                />
+              </label>
             </div>
           </div>
         )}
@@ -763,19 +1196,19 @@ export default function DocxEditor({
         {tab === "layout" && (
           <div className="de-toolbar-content active">
             <div className="de-tool-group">
-              <button className="de-tool-btn" onClick={() => setMsg("Margins: পেজ padding স্টাইলে নিয়ে নেওয়া হয়েছে।")}>
+              <button className="de-tool-btn" onClick={cycleMargins} title="Margins">
                 📏
                 <span>Margins</span>
               </button>
-              <button className="de-tool-btn" onClick={() => setMsg("Orientation: প্রশ্নপত্রে A4 portrait ব্যবহার হয়।")}>
+              <button className="de-tool-btn" onClick={toggleOrientation} title="Orientation">
                 🔄
                 <span>Orientation</span>
               </button>
-              <button className="de-tool-btn" onClick={() => setMsg("Size: A4 স্ট্যান্ডার্ড।")}>
+              <button className="de-tool-btn" onClick={cyclePageSize} title="Size">
                 📄
                 <span>Size</span>
               </button>
-              <button className="de-tool-btn" onClick={() => setMsg("Columns: প্রশ্নপত্রে এক কলাম ব্যবহার হয়।")}>
+              <button className="de-tool-btn" onClick={cycleColumns} title="Columns">
                 📰
                 <span>Columns</span>
               </button>
@@ -783,7 +1216,11 @@ export default function DocxEditor({
                 ↔️
                 <span>Text Direction</span>
               </button>
-              <button className="de-tool-btn" onClick={() => setMsg("Page Setup: A4 portrait স্ট্যান্ডার্ড।")}>
+              <button
+                className={`de-tool-btn ${showPageSetup ? "active" : ""}`}
+                onClick={openPageSetup}
+                title="Page Setup"
+              >
                 ⚙️
                 <span>Page Setup</span>
               </button>
@@ -866,11 +1303,97 @@ export default function DocxEditor({
               </button>
             </div>
             <div className="de-tool-group">
-              <button className="de-tool-btn" onClick={() => exec("print")}>
+              <button className="de-tool-btn" onClick={() => window.print()}>
                 🖨️
                 <span>Print</span>
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Page Setup প্যানেল (Layout) */}
+        {showPageSetup && (
+          <div className="de-panel">
+            <strong>Page Setup</strong>
+            <label>
+              Size:
+              <select value={psSizeIdx} onChange={(e) => setPsSizeIdx(Number(e.target.value))}>
+                {PAGE_SIZES.map((s, i) => (
+                  <option key={s.name} value={i}>
+                    {s.name} ({s.w}×{s.h})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Orientation:
+              <select
+                value={psLandscape ? "landscape" : "portrait"}
+                onChange={(e) => setPsLandscape(e.target.value === "landscape")}
+              >
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </label>
+            <label>
+              Margins:
+              <select value={psMarginIdx} onChange={(e) => setPsMarginIdx(Number(e.target.value))}>
+                {MARGINS.map((m, i) => (
+                  <option key={m.name} value={i}>
+                    {m.name} ({m.px}px)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="de-panel-btn" onClick={applyPageSetup}>
+              Apply
+            </button>
+            <button className="de-panel-btn ghost" onClick={() => setShowPageSetup(false)}>
+              বন্ধ করুন
+            </button>
+          </div>
+        )}
+
+        {/* Paragraph প্যানেল (Home) */}
+        {showParaPanel && (
+          <div className="de-panel">
+            <strong>Paragraph</strong>
+            <label>
+              Line spacing:
+              <select value={paraLineHeight} onChange={(e) => setParaLineHeight(e.target.value)}>
+                <option value="1">1.0</option>
+                <option value="1.15">1.15</option>
+                <option value="1.5">1.5</option>
+                <option value="1.6">1.6</option>
+                <option value="2">2.0</option>
+              </select>
+            </label>
+            <label>
+              Space before (px):
+              <input
+                type="number"
+                min={0}
+                max={48}
+                value={paraBefore}
+                onChange={(e) => setParaBefore(Math.max(0, Math.min(48, Number(e.target.value) || 0)))}
+              />
+            </label>
+            <label>
+              Space after (px):
+              <input
+                type="number"
+                min={0}
+                max={48}
+                value={paraAfter}
+                onChange={(e) => setParaAfter(Math.max(0, Math.min(48, Number(e.target.value) || 0)))}
+              />
+            </label>
+            <button className="de-panel-btn" onClick={applyParaSettings}>
+              Apply
+            </button>
+            <button className="de-panel-btn ghost" onClick={() => setShowParaPanel(false)}>
+              বন্ধ করুন
+            </button>
           </div>
         )}
       </div>
@@ -878,15 +1401,37 @@ export default function DocxEditor({
       {/* ৩. ডকুমেন্ট এরিয়া (A4 পেজ) */}
       <main className="de-document-area">
         <div
-          ref={pageRef}
-          className={`de-page${showMarks ? " show-marks" : ""}${watermark ? " has-watermark" : ""}`}
-          contentEditable
-          suppressContentEditableWarning
-          onInput={updateWordCount}
-          onMouseUp={refreshFmt}
-          onKeyUp={refreshFmt}
-          style={{ transform: `scale(${zoom})`, transformOrigin: "top center" }}
-        />
+          className="de-page-wrap"
+          style={{ transform: `scale(${zoom})`, transformOrigin: "top center", width: pageW, maxWidth: "100%" }}
+        >
+          <div
+            ref={pageRef}
+            className={`de-page${showMarks ? " show-marks" : ""}${watermark ? " has-watermark" : ""}`}
+            contentEditable
+            suppressContentEditableWarning
+            onInput={updateWordCount}
+            onMouseUp={refreshFmt}
+            onKeyUp={refreshFmt}
+            style={{
+              width: "100%",
+              maxWidth: "none",
+              minHeight: pageH,
+              padding: marginPx,
+              columnCount: colCount,
+            }}
+          />
+          {drawMounted && (
+            <canvas
+              ref={canvasRef}
+              className="de-draw-canvas"
+              style={{ pointerEvents: drawActive ? "auto" : "none" }}
+              onPointerDown={drawStart}
+              onPointerMove={drawMove}
+              onPointerUp={drawEnd}
+              onPointerLeave={drawEnd}
+            />
+          )}
+        </div>
       </main>
 
       {/* এক্সপোর্ট/কনভার্ট বার */}
@@ -906,7 +1451,12 @@ export default function DocxEditor({
     const el = pageRef.current;
     if (!el) return;
     el.focus();
-    document.execCommand("insertHTML", false, "<div><br/><br/><br/><br/></div>");
+    document.execCommand(
+      "insertHTML",
+      false,
+      `<div class="de-page-break" contenteditable="false"><p>— নতুন পৃষ্ঠা —</p></div><p><br/></p>`,
+    );
+    setMsg("নতুন পৃষ্ঠা যোগ হয়েছে।");
   }
   function insertTable() {
     const el = pageRef.current;
@@ -930,8 +1480,10 @@ export default function DocxEditor({
   function insertPageNo() {
     const el = pageRef.current;
     if (!el) return;
+    const n = el.querySelectorAll("[data-page-no]").length + 1;
     el.focus();
-    document.execCommand("insertHTML", false, "<p style='text-align:center'>পৃষ্ঠা 1</p>");
+    document.execCommand("insertHTML", false, `<p data-page-no style="text-align:center">পৃষ্ঠা ${bn(n)}</p>`);
+    setMsg(`পৃষ্ঠা নম্বর ${bn(n)} যোগ হয়েছে।`);
   }
   function pasteFromClipboard() {
     navigator.clipboard
@@ -960,6 +1512,15 @@ function textToHtml(text: string): string {
       if (t.length < 40 && t.endsWith(":")) return `<h3>${esc(t)}</h3>`;
       return `<p>${esc(t)}</p>`;
     })
+    .join("");
+}
+
+// সংখ্যা বাংলায় (১, ২, ৩…)
+const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+function bn(n: number): string {
+  return String(n)
+    .split("")
+    .map((d) => BN_DIGITS[Number(d)] ?? d)
     .join("");
 }
 
