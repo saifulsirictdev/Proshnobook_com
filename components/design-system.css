@@ -239,7 +239,7 @@
 }
 .hm-creation-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
 }
 .qk-home .hm-path-card {
@@ -267,6 +267,11 @@
   background:
     radial-gradient(ellipse at top right, #a78bfa40, transparent 65%),
     linear-gradient(130deg, #382167, #5d39b2 65%, #4944a5);
+}
+.hm-path-docx {
+  background:
+    radial-gradient(ellipse at top right, #38bdf840, transparent 65%),
+    linear-gradient(130deg, #0f3b4d, #0b6b6b 65%, #0e5e7e);
 }
 .qk-home .hm-path-card:hover {
   transform: translateY(-3px);

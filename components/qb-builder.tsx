@@ -27,9 +27,10 @@ import {
 } from "react";
 import { deckSignature, slideQuestion } from "@/lib/question-slides";
 const QuestionDownloads = lazy(() => import("./question-slides/studio"));
-import { Download, Shuffle, Plus, AlertCircle } from "lucide-react";
+import { Download, Shuffle, Plus, AlertCircle, FileUp } from "lucide-react";
 import HeaderManager from "@/components/paper-builder/header-manager";
 import DefaultHeaderEditor from "@/components/paper-builder/default-header-editor";
+import DocxQuestionImport from "@/components/docx-question-import";
 import {
   resolveDefaultHeader,
   withDefaultHeader,
@@ -107,6 +108,8 @@ export default function QbBuilder({
     }[];
   } | null>(null);
   const [checkoutAlternative, setCheckoutAlternative] = useState("");
+  // নিজের docx/লেখা থেকে প্রশ্ন import মোডাল খোলা রাখার state
+  const [importOpen, setImportOpen] = useState(false);
   const alternativesRef = useRef<HTMLElement>(null);
   function chooseAlternative(originalId: string, replacement: PaperItem) {
     if (
@@ -311,6 +314,25 @@ export default function QbBuilder({
       setStorageError(true);
     }
   }, []);
+  // নিজের docx/লেখা থেকে import করা প্রশ্নগুলো প্রশ্নপত্রে যুক্ত করা।
+  // ডাটাবেজ প্রশ্নের সাথে id দ্বন্দ্ব না হয় — নতুন id গুলো আগে থেকে নেওয়া হয়।
+  function addImportedItems(incoming: PaperItem[]) {
+    if (!incoming.length) return;
+    const existingIds = new Set(items.map((q) => q.id));
+    const fresh = incoming.filter((q) => !existingIds.has(q.id));
+    if (!fresh.length) return;
+    history.current.past.push({
+      settings: liveSettings.current,
+      items: liveItems.current,
+    });
+    if (history.current.past.length > 60) history.current.past.shift();
+    history.current.future = [];
+    setItems((prev) => [...prev, ...fresh]);
+    setHistoryTick((v) => v + 1);
+    setActionMessage(
+      `নিজের docx/লেখা থেকে ${fresh.length}টি প্রশ্ন প্রশ্নপত্রে যুক্ত হয়েছে।`,
+    );
+  }
   async function saveDefaultHeader(next: PaperSettings) {
     if (english) {
       if (!english.saveSettings)
@@ -477,7 +499,11 @@ export default function QbBuilder({
           }
         : purchased
           ? await checkPurchasedPaperAccess(purchased.id)
-          : await checkQuestionAccess(data.map((q) => q.id));
+          : await checkQuestionAccess(
+              data
+                .filter((q) => q.source !== "docx_import")
+                .map((q) => q.id),
+            );
       if (!access.ok) {
         setActionMessage(access.error);
         return false;
@@ -1028,6 +1054,13 @@ export default function QbBuilder({
             >
               <Plus size={16} /> আরও প্রশ্ন যুক্ত করুন
             </Link>
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100"
+            >
+              <FileUp size={16} /> নিজের docx/লেখা থেকে প্রশ্ন যুক্ত করুন
+            </button>
             {(["ক", "খ"] as const).map((name) => (
               <button
                 key={name}
@@ -1134,6 +1167,11 @@ export default function QbBuilder({
             scale: 100%, margins: None, browser headers/footers: Off।
           </p>
         </div>
+        <DocxQuestionImport
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          onAdd={addImportedItems}
+        />
       </div>
     </div>
   );

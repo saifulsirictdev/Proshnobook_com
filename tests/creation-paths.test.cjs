@@ -28,16 +28,19 @@ test("creation cards render accessible native links to the existing workflows", 
     "creation-paths",
   );
   const html = renderToStaticMarkup(React.createElement(mod.exports.default));
-  assert.equal((html.match(/<a /g) || []).length, 2);
+  assert.equal((html.match(/<a /g) || []).length, 3);
   for (const text of [
     "রেডি প্রশ্নপত্র",
     "বিভিন্ন বোর্ড প্রশ্ন থেকে প্রশ্নপত্র তৈরি করুন",
     "ডাটাবেজ থেকে প্রশ্নপত্র",
     "ডাটাবেজ থেকে বিষয় অধ্যায় টপিক নির্বাচন করে প্রশ্নপত্র তৈরি করুন",
+    "নিজের docx থেকে প্রশ্ন বানান",
+    "প্রশ্নপত্র সরাসরি তৈরি করুন",
   ])
     assert.ok(html.includes(text));
   assert.match(html, /href="\/ready-papers"/);
   assert.match(html, /href="\/question-builder"/);
+  assert.match(html, /href="\/question-builder\/build"/);
   assert.match(html, /aria-labelledby="creation-heading"/);
   assert.equal((html.match(/<h1/g) || []).length, 1);
 });

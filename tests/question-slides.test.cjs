@@ -379,7 +379,7 @@ test("builder routes both download entries to choices and every export retains s
   assert.match(builder, /onPrint=\{\(\) => setDownloadChoices\(true\)\}/);
   assert.match(builder, /if \(!\(await authorizeDownload\(\)\)\) return/);
   assert.match(studio, /await authorize\(\)/);
-  assert.match(builder, /checkQuestionAccess\(data.map/);
+  assert.match(builder, /checkQuestionAccess\([\s\S]*?\.filter\([\s\S]*?source !== "docx_import"[\s\S]*?\.map\(/);
   assert.match(builder, /Passage-সহ English গ্রুপ/);
   assert.doesNotMatch(
     studio,

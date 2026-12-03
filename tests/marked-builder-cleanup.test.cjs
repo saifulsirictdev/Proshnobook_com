@@ -8,7 +8,7 @@ test('marked balance panel and model warning are removed, not replaced with noti
   assert.doesNotMatch(source, /সম্পাদিত মডেলের কাঠামো বদলেছে|পূর্ণ practice model হিসেবে|autoModelIssues/);
   // A locked replacement still has its own explicit checkout; no access gate is removed.
   assert.match(source, /key=\{checkoutAlternative\}/);
-  assert.match(source, /checkQuestionAccess\(data\.map/);
+  assert.match(source, /checkQuestionAccess\([\s\S]*?\.filter\([\s\S]*?source !== "docx_import"[\s\S]*?\.map\(/);
   assert.match(source, /checkPurchasedPaperAccess\(purchased.id\)/);
   const route = fs.readFileSync('app/question-builder/build/page.tsx', 'utf8');
   assert.match(route, /<PaidBuilderGate\b/);
