@@ -76,7 +76,7 @@ export default function CreationPaths() {
           </div>
         </Link>
         <Link
-          href="/question-builder/build"
+          href="/question-builder/docx"
           className="hm-path-card hm-path-docx"
           aria-labelledby="docx-path-title"
           aria-describedby="docx-path-description"
