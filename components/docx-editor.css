@@ -1,3 +1,18 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;700&family=Noto+Sans+Bengali:wght@400;700&family=Hind+Siliguri:wght@400;700&family=Baloo+Da+2:wght@400;700&family=Tiro+Bangla&family=Anek+Bangla:wght@400;700&family=Atma:wght@400;700&family=Galada&family=Mina:wght@400;700&family=Roboto:wght@400;700&family=Open+Sans:wght@400;700&family=Lato:wght@400;700&family=Montserrat:wght@400;700&family=Poppins:wght@400;700&family=Playfair+Display:wght@400;700&family=Merriweather:wght@400;700&display=swap");
+@import url("https://fonts.maateen.me/kalpurush/font.css");
+@import url("https://fonts.maateen.me/nikosh/font.css");
+
+/* NikoshBan — Nikosh ফন্টেরই আরেক নাম (ব্যবহারকারীর চাওয়া নাম) */
+@font-face {
+  font-family: "NikoshBan";
+  font-display: swap;
+  font-style: normal;
+  font-weight: 100 900;
+  src:
+    url("https://fonts.maateen.me/nikosh/nikosh-v1.0.woff2") format("woff2"),
+    url("https://fonts.maateen.me/nikosh/nikosh-v1.0.ttf") format("truetype");
+}
+
 /* WPS মোবাইল এডিটরের মতো docx editor — নীল টপ বার + সাদা রিবন + ধূসর ক্যানভাস */
 * {
   margin: 0;
@@ -395,6 +410,11 @@
 }
 .de-page:focus {
   outline: none;
+}
+/* পেজের ভেতরের লিংক যেন লিংক দেখায় (নীল + আন্ডারলাইন) */
+.de-page a {
+  color: #1f6fd9;
+  text-decoration: underline;
 }
 .de-page h2 {
   text-align: center;

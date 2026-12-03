@@ -40,7 +40,37 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "view", label: "View" },
 ];
 
-const FONTS = ["Times New Roman", "Arial", "Kalpurush", "Georgia"];
+const FONTS = [
+  "Times New Roman",
+  // বাংলা
+  "Kalpurush",
+  "Nikosh",
+  "NikoshBan",
+  "Noto Serif Bengali",
+  "Noto Sans Bengali",
+  "Hind Siliguri",
+  "Baloo Da 2",
+  "Tiro Bangla",
+  "Anek Bangla",
+  "Atma",
+  "Galada",
+  "Mina",
+  // লাতিন
+  "Arial",
+  "Georgia",
+  "Verdana",
+  "Tahoma",
+  "Trebuchet MS",
+  "Courier New",
+  "Palatino Linotype",
+  "Roboto",
+  "Open Sans",
+  "Lato",
+  "Montserrat",
+  "Poppins",
+  "Playfair Display",
+  "Merriweather",
+];
 const SIZES = ["11", "12", "14", "16", "18"];
 const LINE_HEIGHTS = [1.6, 1.15, 1.5, 2];
 const PAGE_THEMES = [
@@ -63,8 +93,8 @@ const MARGINS = [
 // Text Effects: 0=None, 1=Shadow, 2=Outline, 3=Spaced
 const TEXT_FX = [
   { name: "None", style: "" },
-  { name: "Shadow", style: "text-shadow:3px 3px 4px rgba(0,0,0,0.5);" },
-  { name: "Outline", style: "-webkit-text-stroke:1px #000;color:transparent;" },
+  { name: "Shadow", style: "text-shadow:4px 4px 6px rgba(0,0,0,0.7);" },
+  { name: "Outline", style: "-webkit-text-stroke:2px #000;color:transparent;" },
   { name: "Spaced", style: "letter-spacing:2px;" },
 ];
 
@@ -651,30 +681,45 @@ export default function DocxEditor({
       setMsg("লিংক URL দিন।");
       return;
     }
-    focusPage();
+    const el = pageRef.current;
+    if (!el) return;
+    // DOM দিয়ে সরাসরি wrap করি — execCommand("createLink") কোলাপ্সড
+    // সিলেকশনে খালি <a> বসাতো, সেটাই আগের বাগ (লিংকের টেক্সট হারাতো)
+    let range: Range | null = null;
     const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed && el.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      range = sel.getRangeAt(0).cloneRange();
+    } else if (
+      savedRangeRef.current &&
+      !savedRangeRef.current.collapsed &&
+      el.contains(savedRangeRef.current.commonAncestorContainer)
+    ) {
+      range = savedRangeRef.current.cloneRange();
+    }
+    if (!range || range.toString().trim() === "") {
       setMsg("প্রথমে লিংকের টেক্সট সিলেক্ট করুন।");
       return;
     }
-    runCommand("createLink", url);
-    // createLink সিলেকশনটি লিংকের ওপরেই রেখে যায় — পরের insert যাতে
-    // লিংকের টেক্সটকে না বদলায়, ক্যারেট লিংকের ঠিক পরে বসাই
-    const sel2 = window.getSelection();
-    if (sel2 && sel2.rangeCount > 0) {
-      const r = sel2.getRangeAt(0);
-      const c = r.commonAncestorContainer as HTMLElement;
-      const anchor = (c.nodeType === Node.TEXT_NODE ? c.parentElement : c)?.closest?.("a") ?? null;
-      if (anchor) {
-        collapseAfter(anchor);
-      } else {
-        const r2 = r.cloneRange();
-        r2.collapse(false);
-        sel2.removeAllRanges();
-        sel2.addRange(r2);
-        savedRangeRef.current = r2.cloneRange();
-      }
+    const anchor = document.createElement("a");
+    anchor.setAttribute("href", url);
+    el.focus();
+    try {
+      anchor.appendChild(range.extractContents());
+      range.insertNode(anchor);
+    } catch {
+      setMsg("লিংক যোগ হয়নি — টেক্সট আবার সিলেক্ট করে চেষ্টা করুন।");
+      return;
     }
+    // যাচাই: anchor-এ আসল কন্টেন্ট গেল কি না — একদম খালি হলে সরিয়ে ফেলি,
+    // সাফল্যের মেসেজ দেখাই না (খালি anchor-ই ছিল আগের বাগ)
+    if (anchor.childNodes.length === 0) {
+      anchor.remove();
+      setMsg("প্রথমে লিংকের টেক্সট সিলেক্ট করুন।");
+      return;
+    }
+    // ক্যারেট লিংকের ঠিক পরে বসাই — পরের insert যাতে লিংকের
+    // টেক্সটকে না বদলায়
+    collapseAfter(anchor);
     setLinkUrl("");
     setShowLinkPanel(false);
     setMsg("লিংক যোগ হয়েছে।");
@@ -884,24 +929,60 @@ export default function DocxEditor({
       parent.removeChild(s);
     });
   }
-  function wrapSelectionFx(style: string, name: string) {
+  // লেখা মেলাই — whitespace নরমালাইজ করে (ব্লক পেরিয়ে সিলেক্ট করলে
+  // range.toString() আর textContent-এর newline আলাদা হতে পারে)
+  function sameFxText(a: string, b: string): boolean {
+    const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+    const x = norm(a);
+    const y = norm(b);
+    return !!x && !!y && (x === y || x.includes(y) || y.includes(x));
+  }
+  // span-এ আসল লেখা গেল কি না আর computed style-এ effect দেখা
+  // যাচ্ছে কি না — দুটোই যাচাই করি (আগে খালি span থাকলেও
+  // self-check ভুল করে পাস করতো)
+  function fxApplied(span: HTMLSpanElement, fxName: string, expectedText: string): boolean {
+    if (!span.isConnected) return false;
+    if (!sameFxText(span.textContent || "", expectedText)) return false;
+    const cs = window.getComputedStyle(span);
+    if (fxName === "Shadow") return cs.textShadow !== "none" && cs.textShadow !== "";
+    if (fxName === "Outline") {
+      const w = (cs as CSSStyleDeclaration & { webkitTextStrokeWidth?: string }).webkitTextStrokeWidth;
+      return w === undefined || w === "" || w !== "0px";
+    }
+    if (fxName === "Spaced") {
+      return cs.letterSpacing !== "normal" && cs.letterSpacing !== "0px" && cs.letterSpacing !== "";
+    }
+    return true;
+  }
+  function wrapSelectionFx(style: string, name: string, expectedText: string) {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return false;
     const range = sel.getRangeAt(0);
+    if (range.collapsed) return false;
     const span = document.createElement("span");
     span.setAttribute("data-fx", name);
     span.setAttribute("style", style);
     try {
       span.appendChild(range.extractContents());
       range.insertNode(span);
-      sel.removeAllRanges();
-      const r2 = document.createRange();
-      r2.selectNodeContents(span);
-      sel.addRange(r2);
-      return true;
     } catch {
       return false;
     }
+    if (!fxApplied(span, name, expectedText)) {
+      // যাচাই পাস করেনি — span খুলে লেখা আগের জায়গায় ফিরিয়ে দিই
+      // (span.remove() করলে লেখাটাই হারাতো)
+      const parent = span.parentNode;
+      if (parent) {
+        while (span.firstChild) parent.insertBefore(span.firstChild, span);
+        parent.removeChild(span);
+      }
+      return false;
+    }
+    sel.removeAllRanges();
+    const r2 = document.createRange();
+    r2.selectNodeContents(span);
+    sel.addRange(r2);
+    return true;
   }
   // পুরো পেজের লেখায় effect বসাই (কিছু সিলেক্ট করা না থাকলে বা wrap ব্যর্থ হলে)
   function applyFxToWholePage(el: HTMLElement, fx: { name: string; style: string }) {
@@ -923,49 +1004,45 @@ export default function DocxEditor({
       return;
     }
     const fx = TEXT_FX[next];
-    // ১) লাইভ সিলেকশন (বোতামের mousedown preventDefault-এর জন্য ক্লিকেও
-    // টিকে থাকে — focusPage দিয়ে সংরক্ষিত স্ন্যাপশট দিয়ে ওভাররাইট করি না,
-    // সেটা পুরনো হতে পারে); ২) সংরক্ষিত ক্যারেট; ৩) কিছু না থাকলে পুরো পেজ
-    let range: Range | null = null;
+    // ১) আগের সব effect সরাই (শুধু intersecting গুলো নয় — আংশিক
+    // unwrap রেঞ্জ বদলে দিয়ে পরের wrap-কে খালি span বানাতো);
+    // ২) unwrap-এর পর রেঞ্জ আবার নিই — লাইভ সিলেকশন, নইলে সংরক্ষিত
+    // স্ন্যাপশট, নইলে পুরো পেজ
+    unwrapFxSpans(el);
+    let expectedText = "";
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0 && !sel.isCollapsed && el.contains(sel.getRangeAt(0).commonAncestorContainer)) {
-      range = sel.getRangeAt(0).cloneRange();
+      expectedText = sel.getRangeAt(0).toString();
     } else if (
       savedRangeRef.current &&
       !savedRangeRef.current.collapsed &&
       el.contains(savedRangeRef.current.commonAncestorContainer)
     ) {
-      focusPage();
+      restoreSelection();
       const sel2 = window.getSelection();
-      if (sel2 && sel2.rangeCount > 0 && !sel2.isCollapsed) range = sel2.getRangeAt(0).cloneRange();
+      if (sel2 && sel2.rangeCount > 0 && !sel2.isCollapsed) {
+        expectedText = sel2.getRangeAt(0).toString();
+      }
     }
-    if (range) {
-      // সিলেকশনের ভেতরের পুরনো effect সরিয়ে নতুনটা বসাই
-      const r = range;
-      el.querySelectorAll("span[data-fx]").forEach((s) => {
-        try {
-          if (r.intersectsNode(s)) {
-            const parent = s.parentNode;
-            if (!parent) return;
-            while (s.firstChild) parent.insertBefore(s.firstChild, s);
-            parent.removeChild(s);
-          }
-        } catch {
-          /* noop */
-        }
-      });
-      // unwrap-এর পর সিলেকশন আবার নিই — নোড সরানোতে রেঞ্জ বদলে যেতে পারে
-      const sel3 = window.getSelection();
-      const ok =
-        !!sel3 && sel3.rangeCount > 0 && !sel3.isCollapsed && wrapSelectionFx(fx.style, fx.name);
-      if (!ok) applyFxToWholePage(el, fx);
-    } else {
+    let ok = false;
+    if (expectedText.trim() !== "") {
+      ok = wrapSelectionFx(fx.style, fx.name, expectedText);
+    }
+    if (!ok) {
+      // সিলেকশনে বসেনি — পুরো পেজে বসাই, আবার যাচাই করি
       applyFxToWholePage(el, fx);
+      const whole = el.querySelector("span[data-fx]") as HTMLSpanElement | null;
+      ok = !!whole && fxApplied(whole, fx.name, el.textContent || "");
     }
-    // নিশ্চিত করি: span[data-fx] DOM-এ আছেই (না থাকলে পুরো পেজে বসাই)
-    if (!el.querySelector("span[data-fx]")) applyFxToWholePage(el, fx);
-    saveSelection();
-    setMsg(`Text Effects: ${fx.name}।`);
+    if (ok) {
+      saveSelection();
+      setMsg(`Text Effects: ${fx.name}।`);
+    } else {
+      // কিছুই বসেনি — ভুল span রেখে সাফল্য দেখাই না
+      unwrapFxSpans(el);
+      setFxIdx(0);
+      setMsg("Text Effects যোগ হয়নি — আবার চেষ্টা করুন।");
+    }
   }
 
   // ---- Paragraph সেটিংস ----
@@ -1288,7 +1365,9 @@ export default function DocxEditor({
             <div className="de-tool-group">
               <select className="de-tool-select de-font-select" value={font} onChange={(e) => setFontName(e.target.value)}>
                 {FONTS.map((f) => (
-                  <option key={f}>{f}</option>
+                  <option key={f} style={{ fontFamily: f }}>
+                    {f}
+                  </option>
                 ))}
               </select>
               <select className="de-tool-select de-size-select" value={size} onChange={(e) => setFontSize(e.target.value)}>
