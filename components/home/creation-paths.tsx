@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FileStack, Layers3, Check } from "lucide-react";
+import { ArrowUpRight, FileStack, Layers3, FileUp, Check } from "lucide-react";
 
 /** Server-rendered entry points: no new requests, timers or client state. */
 export default function CreationPaths() {
@@ -72,6 +72,35 @@ export default function CreationPaths() {
             <span>বিষয় · অধ্যায় · টপিক</span>
             <strong>
               বিষয় নির্বাচন করুন <span aria-hidden="true">→</span>
+            </strong>
+          </div>
+        </Link>
+        <Link
+          href="/question-builder/build"
+          className="hm-path-card hm-path-docx"
+          aria-labelledby="docx-path-title"
+          aria-describedby="docx-path-description"
+        >
+          <div className="hm-path-top">
+            <span className="hm-path-icon">
+              <FileUp size={29} strokeWidth={1.6} aria-hidden="true" />
+            </span>
+            <span className="hm-path-kind">OWN DOCX</span>
+            <ArrowUpRight
+              className="hm-path-arrow"
+              size={23}
+              aria-hidden="true"
+            />
+          </div>
+          <h2 id="docx-path-title">নিজের docx থেকে প্রশ্ন বানান</h2>
+          <p id="docx-path-description">
+            নিজের Word (.docx) ফাইল ইমপোর্ট করে বা লেখা পেস্ট করে
+            প্রশ্নপত্র সরাসরি তৈরি করুন
+          </p>
+          <div className="hm-path-bottom">
+            <span>docx আপলোড · লেখা পেস্ট</span>
+            <strong>
+              প্রশ্নপত্র তৈরি করুন <span aria-hidden="true">→</span>
             </strong>
           </div>
         </Link>

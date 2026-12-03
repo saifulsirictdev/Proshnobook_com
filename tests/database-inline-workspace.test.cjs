@@ -29,7 +29,7 @@ test("phone workspace keeps two columns, readable controls and native zoom", () 
 test("paper sizing, settings persistence, paid print guard and save entry remain", () => {
   assert.match(builder, /ResizeObserver/);
   assert.match(builder, /localStorage.setItem\("qb:settings"/);
-  assert.match(builder, /checkQuestionAccess\(data.map/);
+  assert.match(builder, /checkQuestionAccess\([\s\S]*?\.filter\([\s\S]*?source !== "docx_import"[\s\S]*?\.map\(/);
   assert.match(builder, /checkPurchasedPaperAccess\(purchased.id\)/);
   assert.match(builder, /window.print\(\)/);
   assert.match(panel, /getElementById\("paper-save-name"\)/);
