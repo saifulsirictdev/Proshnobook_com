@@ -8,8 +8,14 @@ import { ADS_ENABLED, AD_SOCIAL_BAR_HTML } from "@/lib/ads-config";
 // না মেশে রাখতে top/side সেট করার পরামর্শ দেওয়া হয়েছে।
 const ROOT_ID = "qm-social-bar-root";
 
-export default function SocialBarAd({ showAds }: { showAds: boolean }) {
-  const show = ADS_ENABLED && showAds;
+export default function SocialBarAd({
+  showAds,
+  socialBarEnabled = true,
+}: {
+  showAds: boolean;
+  socialBarEnabled?: boolean;
+}) {
+  const show = ADS_ENABLED && showAds && socialBarEnabled;
 
   useEffect(() => {
     if (!show || !AD_SOCIAL_BAR_HTML) return;

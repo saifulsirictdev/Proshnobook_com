@@ -48,9 +48,11 @@ const secondary = [
 export default function DesktopShell({
   children,
   showAds = false,
+  adTopEnabled = true,
 }: {
   children: React.ReactNode;
   showAds?: boolean;
+  adTopEnabled?: boolean;
 }) {
   const path = usePathname() ?? "";
   const [compact, setCompact] = useState(false);
@@ -231,7 +233,7 @@ export default function DesktopShell({
           </div>
         </header>
         <div id="workspace-content" className="ws-content" tabIndex={-1}>
-          {workspace ? <AdSlot slot="content-top" showAds={showAds} /> : null}
+          {workspace ? <AdSlot slot="content-top" showAds={showAds && adTopEnabled} /> : null}
           {children}
         </div>
         <footer className="ws-footer ws-chrome">

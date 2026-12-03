@@ -11,7 +11,7 @@ test('marked balance panel and model warning are removed, not replaced with noti
   assert.match(source, /checkQuestionAccess\(data\.map/);
   assert.match(source, /checkPurchasedPaperAccess\(purchased.id\)/);
   const route = fs.readFileSync('app/question-builder/build/page.tsx', 'utf8');
-  assert.match(route, /<PaidBuilderGate>/);
+  assert.match(route, /<PaidBuilderGate\b/);
 });
 
 test('marked setup/navigation stay absent across all subjects', () => {
