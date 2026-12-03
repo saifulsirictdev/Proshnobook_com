@@ -35,7 +35,7 @@ import {
   resolveDefaultHeader,
   withDefaultHeader,
 } from "@/lib/default-paper-header";
-import { currentHeader } from "@/lib/paper-header";
+import { currentHeader, applyHeader, type PaperHeaderConfig } from "@/lib/paper-header";
 import PaperSettingsPanel from "@/components/paper-builder/settings";
 import PaperPreview, {
   type PreviewQuestion,
@@ -60,6 +60,8 @@ export default function QbBuilder({
   tutorialHref,
   purchased,
   english,
+  initialItems,
+  initialHeader,
 }: {
   english?: {
     key: string;
@@ -75,6 +77,8 @@ export default function QbBuilder({
   purchased?: { id: string; items: PaperItem[]; settings: PaperSettings };
   supportHref?: string;
   tutorialHref?: string;
+  initialItems?: PaperItem[];
+  initialHeader?: PaperHeaderConfig;
 }) {
   const [items, setItems] = useState<PaperItem[]>([]),
     [s, setSettings] = useState<PaperSettings>(() =>
@@ -187,6 +191,23 @@ export default function QbBuilder({
     }
   }
   useEffect(() => {
+    // docx editor থেকে আনা প্রশ্ন সরাসরি বসাই (ডাটাবেজ load করব না)
+    if (initialItems && initialItems.length) {
+      setItems(initialItems);
+      let baseSettings = withDefaultHeader(defaults());
+      if (initialHeader) {
+        try {
+          baseSettings = applyHeader(baseSettings, initialHeader);
+        } catch {
+          /* হেডার অবৈধ হলে default রাখি */
+        }
+      }
+      setSettings(baseSettings);
+      setDivision(baseSettings.cfg.divisionFilter);
+      setReady(true);
+      setLoading(false);
+      return;
+    }
     if (english) {
       setItems(english.items);
       setSettings(

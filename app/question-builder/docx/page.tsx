@@ -1,6 +1,6 @@
 import { getSite } from "@/lib/site";
-import QbBuilder from "@/components/qb-builder";
 import QbSavePaper from "@/components/qb-save-paper";
+import DocxBuildFlow from "@/components/docx-build-flow";
 
 // নিজের docx/লেখা থেকে প্রশ্ন যুক্ত করার নিজস্ব সেটআপ পেজ।
 // ডাটাবেজ প্রশ্ন-সেটআপ (PaidBuilderGate-gated) থেকে আলাদা: এখানে কোনো
@@ -18,7 +18,7 @@ export default async function DocxBuildPage() {
       <div data-noprint className="mb-4">
         <QbSavePaper />
       </div>
-      <QbBuilder
+      <DocxBuildFlow
         supportHref={
           support?.startsWith("https://") ? support : "/contact-us"
         }
