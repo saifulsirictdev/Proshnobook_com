@@ -4,6 +4,7 @@ import { loadEnglishPaper } from "@/app/actions/english-paper";
 import EnglishLegacyBuilder from "@/components/english-legacy-builder";
 import { notFound } from "next/navigation";
 import { getSite } from "@/lib/site";
+import { getAdToggles } from "@/app/actions/ads-control";
 import QbBuilder from "@/components/qb-builder";
 import QbSavePaper from "@/components/qb-save-paper";
 
@@ -25,8 +26,9 @@ export default async function BuildPage({
   const site = await getSite();
   const support = site.social.find((s) => s.name === "WhatsApp")?.url;
   const tutorial = site.social.find((s) => s.name === "YouTube")?.url;
+  const adToggles = await getAdToggles();
   return (
-    <PaidBuilderGate>
+    <PaidBuilderGate adWatchEnabled={adToggles.adWatch}>
       <main className="mx-auto max-w-[1440px] px-4 py-6">
         <div data-noprint className="mb-4">
           <QbSavePaper />

@@ -29,6 +29,7 @@ import DesktopShell from "@/components/workspace/desktop-shell";
 import StickyAd from "@/components/ads/sticky-ad";
 import SocialBarAd from "@/components/ads/social-bar-ad";
 import { getShowAds } from "@/lib/ads";
+import { getAdToggles } from "@/app/actions/ads-control";
 import "@/components/workspace/desktop-workspace.css";
 
 // Search metadata uses the canonical public domain, not deployment or OAuth URLs.
@@ -94,11 +95,12 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [n, u, site, showAds] = await Promise.all([
+  const [n, u, site, showAds, adToggles] = await Promise.all([
     publicNotice(),
     auth().then((s) => s?.user),
     getSite(),
     getShowAds(),
+    getAdToggles(),
   ]);
   const wa = site.social.find((s) => s.name === "WhatsApp")?.url;
 
@@ -162,7 +164,7 @@ export default async function RootLayout({
             />
           </PathGate>
 
-          <main><DesktopShell showAds={showAds}>{children}</DesktopShell></main>
+          <main><DesktopShell showAds={showAds} adTopEnabled={adToggles.contentTop}>{children}</DesktopShell></main>
 
           <PathGate>
             <SiteFooter />
@@ -172,10 +174,10 @@ export default async function RootLayout({
           <MobileBottomNav user={u ? { name: u.name, role: u.role } : null} />
 
           {/* ফ্রি ইউজারের জন্য নিচে স্থায়ী বিজ্ঞাপন; প্রিমিয়ামে লুকানো */}
-          <StickyAd showAds={showAds} />
+          <StickyAd showAds={showAds} stickyEnabled={adToggles.sticky} />
 
           {/* ফ্রি ইউজারের জন্য সাইটওয়াইড ফ্লোটিং Social bar (Adsterra ইত্যাদি) */}
-          <SocialBarAd showAds={showAds} />
+          <SocialBarAd showAds={showAds} socialBarEnabled={adToggles.socialBar} />
 
           {wa && (
             <PathGate>

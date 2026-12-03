@@ -12,7 +12,13 @@ import { ADS_ENABLED } from "@/lib/ads-config";
 import { hasAdUnlock } from "@/lib/ad-unlock";
 import "./paid-builder-gate.css";
 const money = (n: number) => `৳${(n / 100).toFixed(2)}`;
-export default function PaidBuilderGate({ children }: { children: ReactNode }) {
+export default function PaidBuilderGate({
+  children,
+  adWatchEnabled = true,
+}: {
+  children: ReactNode;
+  adWatchEnabled?: boolean;
+}) {
   const [ids, setIds] = useState<string[]>([]),
     [allowed, setAllowed] = useState(false),
     [quote, setQuote] = useState<Awaited<
@@ -81,7 +87,11 @@ export default function PaidBuilderGate({ children }: { children: ReactNode }) {
   }
   // প্যাকেজ/ADMIN ছাড়া ফ্রি ইউজারদের জন্য “ad দেখুন” অপশন (ads চালু থাকলে)
   const adEligible =
-    ADS_ENABLED && quote !== null && quote.ok && !quote.packageCovered && !quote.admin;
+    ADS_ENABLED &&
+    adWatchEnabled &&
+    quote !== null &&
+    quote.ok &&
+    !quote.packageCovered && !quote.admin;
   if (allowed) return children;
   if (view === "watch") {
     return (
