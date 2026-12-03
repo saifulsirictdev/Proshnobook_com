@@ -56,6 +56,7 @@ export default function DocxBuildFlow({
       <QbBuilder
         initialItems={items}
         initialHeader={header}
+        skipSelectionLoad
         supportHref={supportHref}
         tutorialHref={tutorialHref}
       />
