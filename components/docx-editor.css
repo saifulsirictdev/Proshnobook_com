@@ -1,4 +1,4 @@
-/* Word-মতো docx editor — design reference অনুযায়ী (Mobile Office Suite UI) */
+/* WPS মোবাইল এডিটরের মতো docx editor — নীল টপ বার + সাদা রিবন + ধূসর ক্যানভাস */
 * {
   margin: 0;
   padding: 0;
@@ -8,7 +8,7 @@
 }
 
 .de-root {
-  background-color: #f3f2f1;
+  background-color: #e9e9e9;
   display: flex;
   flex-direction: column;
   height: calc(100vh - 0px);
@@ -16,107 +16,154 @@
   overflow: hidden;
 }
 
-/* ১. টপ নেভিগেশন বার (dynamic / smart header) */
+/* ১. টপ নেভিগেশন বার — WPS নীল */
 .de-top-navbar {
-  background-color: #185abd;
-  height: 50px;
+  background-color: #1f6fd9;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 15px;
+  padding: 0 12px;
   color: white;
   flex-shrink: 0;
 }
 .de-nav-left {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 14px;
   min-width: 0;
 }
 .de-menu-icon {
-  font-size: 24px;
+  font-size: 26px;
   cursor: pointer;
   user-select: none;
+  line-height: 1;
+}
+.de-tab-picker {
+  position: relative;
 }
 .de-tab-selector {
   background-color: white;
-  color: #185abd;
-  padding: 6px 12px;
-  border-radius: 4px;
-  font-weight: 600;
-  font-size: 16px;
+  color: #1f6fd9;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 17px;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   white-space: nowrap;
+  font-family: inherit;
 }
 .de-tab-selector .caret {
   font-size: 11px;
 }
+.de-tab-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  border: none;
+  cursor: default;
+  z-index: 40;
+}
+.de-tab-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  padding: 6px;
+  min-width: 150px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+}
+.de-tab-menu-item {
+  background: none;
+  border: none;
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 15px;
+  color: #323130;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.de-tab-menu-item:hover {
+  background: #f3f4f6;
+}
+.de-tab-menu-item.active {
+  color: #1f6fd9;
+  font-weight: 700;
+  background: #dbeafe;
+}
 .de-nav-right {
   display: flex;
-  gap: 18px;
-  font-size: 20px;
+  gap: 20px;
+  align-items: center;
 }
 .de-nav-right button {
   background: none;
   border: none;
   color: white;
   cursor: pointer;
-  font-size: 20px;
   padding: 4px;
   line-height: 1;
+  display: flex;
 }
 .de-nav-right button:hover {
   opacity: 0.8;
 }
 
-/* ২. ডাইনামিক টুলবার (ট্যাব ভিত্তিক) */
-.de-toolbar-container {
-  background-color: #f3f2f1;
-  border-bottom: 1px solid #e1dfdd;
+/* স্মার্ট হেডার (প্রশ্নপত্রের হেডার ফিল্ড) */
+.de-smart-header {
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 8px 15px;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
   flex-shrink: 0;
 }
-.de-tabs {
+.de-smart-header label {
+  font-size: 12px;
+  color: #444;
   display: flex;
-  overflow-x: auto;
-  background-color: #f3f2f1;
-  padding: 0 10px;
-  scrollbar-width: none;
+  align-items: center;
+  gap: 4px;
 }
-.de-tabs::-webkit-scrollbar {
-  display: none;
+.de-smart-header input {
+  border: 1px solid #d0d0d0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 13px;
+  min-width: 120px;
 }
-.de-tab-item {
-  padding: 10px 15px;
-  font-size: 14px;
-  color: #323130;
-  cursor: pointer;
-  white-space: nowrap;
-  border-bottom: 2px solid transparent;
-  background: none;
-  border-top: none;
-  border-left: none;
-  border-right: none;
-}
-.de-tab-item.active {
-  color: #185abd;
+.de-smart-header .de-smart-title {
   font-weight: 600;
-  border-bottom: 2px solid #185abd;
+  color: #1f6fd9;
+}
+
+/* ২. রিবন টুলবার — সাদা, আইকন + লেবেল, গ্রুপ ডিভাইডার */
+.de-toolbar-container {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
 }
 .de-toolbar-content {
   display: none;
-  padding: 10px 15px;
-  background-color: #faf9f8;
-  border-bottom: 1px solid #e1dfdd;
+  padding: 8px 10px;
+  background-color: #ffffff;
   overflow-x: auto;
   align-items: center;
-  gap: 15px;
-  min-height: 60px;
+  gap: 0;
+  min-height: 76px;
+  scrollbar-width: thin;
 }
 .de-toolbar-content.active {
   display: flex;
@@ -124,61 +171,127 @@
 .de-tool-group {
   display: flex;
   align-items: center;
-  gap: 12px;
-  border-right: 1px solid #e1dfdd;
-  padding-right: 15px;
+  gap: 4px;
+  border-right: 1px solid #e5e7eb;
+  padding: 2px 12px;
   flex-shrink: 0;
 }
 .de-tool-group:last-child {
   border-right: none;
 }
+.de-tool-group:first-child {
+  padding-left: 2px;
+}
 .de-tool-btn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
-  color: #444;
+  font-size: 20px;
+  color: #333;
   cursor: pointer;
-  padding: 5px;
-  border-radius: 4px;
-  min-width: 30px;
+  padding: 6px 6px;
+  border-radius: 8px;
+  min-width: 44px;
   background: none;
   border: none;
+  font-family: inherit;
+  line-height: 1.2;
 }
 .de-tool-btn span {
-  font-size: 10px;
+  font-size: 11px;
   margin-top: 3px;
-  color: #605e5c;
+  color: #444;
+  white-space: nowrap;
 }
-.de-tool-btn:hover,
+.de-tool-btn:hover {
+  background-color: #f3f4f6;
+}
 .de-tool-btn.active {
-  background-color: #e1dfdd;
+  background-color: #dbeafe;
+}
+.de-tool-btn input[type="color"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
 }
 .de-tool-select {
-  border: 1px solid #ccc;
+  border: none;
+  border-bottom: 1px solid #9ca3af;
   background: white;
-  padding: 5px;
-  border-radius: 4px;
-  font-size: 13px;
+  padding: 5px 2px;
+  border-radius: 0;
+  font-size: 14px;
   outline: none;
+  font-family: "Times New Roman", Times, serif;
+}
+.de-font-select {
+  min-width: 150px;
+}
+.de-size-select {
+  min-width: 62px;
+  text-align: center;
+}
+.de-step-btn {
+  font-size: 22px;
+  min-width: 32px;
+}
+.de-tool-btn .de-aa {
+  font-size: 20px;
+  font-weight: 600;
+  margin-top: 0;
+}
+.de-tool-btn .de-color-a {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  border-bottom: 3px solid #000;
+  padding: 0 3px;
+  margin-top: 0;
+}
+.de-tool-btn .de-textfx {
+  font-size: 22px;
+  font-weight: 700;
+  position: relative;
+  line-height: 1;
+  margin-top: 0;
+}
+.de-tool-btn .de-textfx .de-gear {
+  font-size: 11px;
+  position: absolute;
+  right: -8px;
+  bottom: -2px;
+  margin-top: 0;
+}
+.de-tool-btn .de-style-a {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  margin-top: 0;
 }
 
-/* ৩. ডকুমেন্ট এরিয়া (A4 পেজ) */
+/* ৩. ডকুমেন্ট এরিয়া — ধূসর ক্যানভাস, সাদা পেজ */
 .de-document-area {
   flex: 1;
   overflow-y: auto;
-  padding: 15px;
+  padding: 16px 12px;
   display: flex;
   justify-content: center;
+  background-color: #e9e9e9;
 }
 .de-page {
+  position: relative;
   background-color: white;
   width: 100%;
   max-width: 800px;
   min-height: 100%;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-  padding: 40px 30px;
+  border: 1px solid #d4d4d4;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  padding: 48px 40px;
   outline: none;
   font-family: "Times New Roman", Times, serif;
   font-size: 15px;
@@ -209,47 +322,38 @@
 }
 .de-footer {
   text-align: center;
-  color: #185abd;
+  color: #1f6fd9;
   font-family: Arial, sans-serif;
   font-size: 14px;
   margin-top: 40px;
   font-weight: bold;
 }
-
-/* স্মার্ট হেডার (প্রশ্নপত্রের হেডার ফিল্ଡ) */
-.de-smart-header {
-  background: #fff;
-  border-bottom: 1px solid #e1dfdd;
-  padding: 8px 15px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  flex-shrink: 0;
-}
-.de-smart-header label {
-  font-size: 12px;
-  color: #444;
+/* Watermark (Design ট্যাব) */
+.de-page.has-watermark::before {
+  content: "প্রশ্নবুক";
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  font-size: 64px;
+  font-weight: 700;
+  color: rgba(0, 0, 0, 0.05);
+  transform: rotate(-30deg);
+  pointer-events: none;
+  font-family: "Kalpurush", sans-serif;
 }
-.de-smart-header input {
-  border: 1px solid #d0d0d0;
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 13px;
-  min-width: 120px;
-}
-.de-smart-header .de-smart-title {
-  font-weight: 600;
-  color: #185abd;
+/* ¶ চিহ্ন দেখান (Home ট্যাব) */
+.de-page.show-marks p::after,
+.de-page.show-marks h3::after {
+  content: " ¶";
+  color: #9ca3af;
 }
 
 /* এক্সপোর্ট/কনভার্ট বাটন */
 .de-convert-bar {
   padding: 10px 15px;
-  background: #185abd;
+  background: #1f6fd9;
   color: white;
   display: flex;
   gap: 10px;
@@ -259,7 +363,7 @@
 }
 .de-convert-bar button {
   background: white;
-  color: #185abd;
+  color: #1f6fd9;
   border: none;
   border-radius: 4px;
   padding: 8px 16px;
@@ -277,11 +381,28 @@
 }
 
 @media (max-width: 640px) {
+  .de-top-navbar {
+    height: 52px;
+    padding: 0 10px;
+  }
+  .de-tab-selector {
+    font-size: 16px;
+    padding: 7px 12px;
+  }
+  .de-nav-right {
+    gap: 16px;
+  }
   .de-page {
     padding: 24px 18px;
     font-size: 14px;
   }
   .de-smart-header input {
     min-width: 100px;
+  }
+  .de-tool-btn {
+    min-width: 40px;
+  }
+  .de-font-select {
+    min-width: 120px;
   }
 }
