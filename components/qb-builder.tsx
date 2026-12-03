@@ -62,6 +62,7 @@ export default function QbBuilder({
   english,
   initialItems,
   initialHeader,
+  skipSelectionLoad,
 }: {
   english?: {
     key: string;
@@ -79,6 +80,8 @@ export default function QbBuilder({
   tutorialHref?: string;
   initialItems?: PaperItem[];
   initialHeader?: PaperHeaderConfig;
+  /** docx editor পথে DB selection load বাদ (কোনো error আসবে না) */
+  skipSelectionLoad?: boolean;
 }) {
   const [items, setItems] = useState<PaperItem[]>([]),
     [s, setSettings] = useState<PaperSettings>(() =>
@@ -237,6 +240,11 @@ export default function QbBuilder({
       setDivision(restored.cfg.divisionFilter);
     } catch {}
     setReady(true);
+    if (skipSelectionLoad) {
+      setReady(true);
+      setLoading(false);
+      return;
+    }
     let ids: unknown = [];
     try {
       ids = JSON.parse(localStorage.getItem("qb:selected") || "[]");
