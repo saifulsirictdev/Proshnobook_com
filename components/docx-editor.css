@@ -335,7 +335,9 @@
   color: #444;
 }
 .de-panel select,
-.de-panel input[type="number"] {
+.de-panel input[type="number"],
+.de-panel input[type="text"],
+.de-panel input[type="url"] {
   border: 1px solid #d0d0d0;
   border-radius: 6px;
   padding: 6px 8px;
@@ -345,7 +347,9 @@
   font-family: inherit;
 }
 .de-panel select:focus,
-.de-panel input[type="number"]:focus {
+.de-panel input[type="number"]:focus,
+.de-panel input[type="text"]:focus,
+.de-panel input[type="url"]:focus {
   border-color: #1f6fd9;
 }
 .de-panel-btn {
