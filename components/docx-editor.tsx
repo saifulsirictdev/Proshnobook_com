@@ -25,7 +25,12 @@ import {
 } from "lucide-react";
 import { docxFileToText } from "@/lib/docx-to-text";
 import { parseQuestionsEngine, toPaperItems } from "@/lib/question-parse";
-import type { PaperItem } from "@/lib/paper-builder";
+import { defaults, type PaperItem, type PaperSettings } from "@/lib/paper-builder";
+import { withDefaultHeader } from "@/lib/default-paper-header";
+import type { PaperHeaderConfig } from "@/lib/paper-header";
+import { docxHeaderRepository } from "@/lib/docx-paper-headers";
+import HeaderManager from "@/components/paper-builder/header-manager";
+import "@/components/paper-builder/header.css";
 import "./docx-editor.css";
 
 type TabId = "home" | "insert" | "draw" | "layout" | "design" | "review" | "view";
@@ -100,12 +105,10 @@ const TEXT_FX = [
 
 export default function DocxEditor({
   initialText,
-  initialHeader,
   onConvert,
 }: {
   initialText?: string;
-  initialHeader?: Record<string, string>;
-  onConvert: (items: PaperItem[], header: Record<string, string>) => void;
+  onConvert: (items: PaperItem[], header: PaperHeaderConfig | null) => void;
 }) {
   const [tab, setTab] = useState<TabId>("home");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -114,15 +117,11 @@ export default function DocxEditor({
   const [size, setSize] = useState("11");
   const [zoom, setZoom] = useState(1);
   const [wordCount, setWordCount] = useState(0);
-  const [header, setHeader] = useState<Record<string, string>>(
-    initialHeader ?? {
-      title: "",
-      institution: "",
-      exam: "",
-      class: "",
-      subject: "",
-      date: "",
-    },
+  // প্রশ্নের হেডার — মূল builder-এর Smart/Dynamic Header সিস্টেম।
+  // HeaderManager-এর settings: ডিফল্ট হেডার দিয়ে শুরু; নির্বাচিত
+  // হেডারটি settings.header-এ থাকে, convert-এ সেটিই প্রশ্নপত্রে যায়।
+  const [hbSettings, setHbSettings] = useState<PaperSettings>(() =>
+    withDefaultHeader(defaults()),
   );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -1212,7 +1211,10 @@ export default function DocxEditor({
     if (!el) return;
     try {
       localStorage.setItem("docx:content", el.innerHTML);
-      localStorage.setItem("docx:header", JSON.stringify(header));
+      localStorage.setItem(
+        "docx:header",
+        JSON.stringify(hbSettings.header.enabled ? hbSettings.header : null),
+      );
       setMsg("সেভ হয়েছে।");
     } catch {
       setMsg("সেভ হয়নি।");
@@ -1238,9 +1240,10 @@ export default function DocxEditor({
         setBusy(false);
         return;
       }
-      // হেডার সেভ করে রাখি, প্রশ্নপত্রে পাঠাই
+      // নির্বাচিত হেডার সেভ করে রাখি, প্রশ্নপত্রে পাঠাই — কিছু না
+      // বাছা থাকলে null যায়, builder তখন অটো ডিফল্ট হেডার বসায়
       save();
-      onConvert(items, header);
+      onConvert(items, hbSettings.header.enabled ? hbSettings.header : null);
     } catch (err: any) {
       setMsg("রূপান্তর ত্রুটি: " + (err?.message || "অজানা"));
     } finally {
@@ -1305,56 +1308,14 @@ export default function DocxEditor({
         </div>
       </header>
 
-      {/* স্মার্ট হেডার (প্রশ্নপত্র হেডার ফিল্ড) */}
-      <div className="de-smart-header">
-        <label className="de-smart-title">
-          হেডার:
-          <input
-            value={header.title}
-            onChange={(e) => setHeader((h) => ({ ...h, title: e.target.value }))}
-            placeholder="প্রশ্নপত্রের নাম"
-          />
-        </label>
-        <label>
-          প্রতিষ্ঠান:
-          <input
-            value={header.institution}
-            onChange={(e) => setHeader((h) => ({ ...h, institution: e.target.value }))}
-            placeholder="স্কুল/কলেজ"
-          />
-        </label>
-        <label>
-          পরীক্ষা:
-          <input
-            value={header.exam}
-            onChange={(e) => setHeader((h) => ({ ...h, exam: e.target.value }))}
-            placeholder="পরীক্ষার নাম"
-          />
-        </label>
-        <label>
-          শ্রেণি:
-          <input
-            value={header.class}
-            onChange={(e) => setHeader((h) => ({ ...h, class: e.target.value }))}
-            placeholder="শ্রেণি"
-          />
-        </label>
-        <label>
-          বিষয়:
-          <input
-            value={header.subject}
-            onChange={(e) => setHeader((h) => ({ ...h, subject: e.target.value }))}
-            placeholder="বিষয়"
-          />
-        </label>
-        <label>
-          তারিখ:
-          <input
-            value={header.date}
-            onChange={(e) => setHeader((h) => ({ ...h, date: e.target.value }))}
-            placeholder="তারিখ"
-          />
-        </label>
+      {/* প্রশ্নের হেডার — Smart / Dynamic Header (মূল builder-এর সিস্টেম) */}
+      <div className="de-header-manager">
+        <HeaderManager
+          settings={hbSettings}
+          update={setHbSettings}
+          compact
+          repository={docxHeaderRepository}
+        />
       </div>
 
       {/* ২. ডাইনামিক টুলবার (ট্যাব ভিত্তিক রিবন) */}

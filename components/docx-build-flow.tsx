@@ -3,13 +3,14 @@
 import { useState } from "react";
 import DocxEditor from "@/components/docx-editor";
 import QbBuilder from "@/components/qb-builder";
-import { newHeader, type PaperHeaderConfig } from "@/lib/paper-header";
+import type { PaperHeaderConfig } from "@/lib/paper-header";
 import type { PaperItem } from "@/lib/paper-builder";
 
 /**
  * docx editor → প্রশ্নপত্র builder ফ্লো।
  * Editor-এ Word-মতো ডকুমেন্ট সম্পাদনা, তারপর "প্রশ্নপত্র বানান" বাটনে
- * parsed items + smart header নিয়ে builder খুলে দেয়।
+ * parsed items + নির্বাচিত Smart/Dynamic হেডার নিয়ে builder খুলে দেয়।
+ * হেডার কিছু না বাছা থাকলে null যায় — builder তখন অটো ডিফল্ট হেডার বসায়।
  */
 export default function DocxBuildFlow({
   supportHref,
@@ -21,41 +22,16 @@ export default function DocxBuildFlow({
   const [items, setItems] = useState<PaperItem[] | null>(null);
   const [header, setHeader] = useState<PaperHeaderConfig | null>(null);
 
-  // editor-এর header field গুলো → PaperHeaderConfig তে ম্যাপ
-  function buildHeader(h: Record<string, string>): PaperHeaderConfig {
-    const base = newHeader();
-    const fields = { ...base.fields };
-    if (h.institution) fields.institute = { ...fields.institute, value: h.institution, enabled: true };
-    if (h.exam) fields.program = { ...fields.program, value: h.exam, enabled: true };
-    if (h.class) fields.class = { ...fields.class, value: h.class, enabled: true };
-    if (h.subject) fields.subject = { ...fields.subject, value: h.subject, enabled: true };
-    if (h.date) {
-      fields.extraInfo = {
-        ...fields.extraInfo,
-        value: fields.extraInfo.value ? `${fields.extraInfo.value} | তারিখ: ${h.date}` : `তারিখ: ${h.date}`,
-        enabled: true,
-      };
-    }
-    return {
-      ...base,
-      enabled: true,
-      mode: "smart",
-      layout: "header",
-      name: h.title || "",
-      fields,
-    };
-  }
-
-  function handleConvert(converted: PaperItem[], h: Record<string, string>) {
+  function handleConvert(converted: PaperItem[], h: PaperHeaderConfig | null) {
     setItems(converted);
-    setHeader(buildHeader(h));
+    setHeader(h);
   }
 
-  if (items && header) {
+  if (items) {
     return (
       <QbBuilder
         initialItems={items}
-        initialHeader={header}
+        initialHeader={header ?? undefined}
         skipSelectionLoad
         supportHref={supportHref}
         tutorialHref={tutorialHref}

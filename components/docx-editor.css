@@ -134,34 +134,15 @@
   opacity: 0.8;
 }
 
-/* স্মার্ট হেডার (প্রশ্নপত্রের হেডার ফিল্ড) */
-.de-smart-header {
+/* প্রশ্নের হেডার — Smart/Dynamic Header ম্যানেজার (compact) */
+.de-header-manager {
   background: #fff;
   border-bottom: 1px solid #e5e7eb;
   padding: 8px 15px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
   flex-shrink: 0;
 }
-.de-smart-header label {
-  font-size: 12px;
-  color: #444;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.de-smart-header input {
-  border: 1px solid #d0d0d0;
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 13px;
-  min-width: 120px;
-}
-.de-smart-header .de-smart-title {
-  font-weight: 600;
-  color: #1f6fd9;
+.de-header-manager .qb-header-cards {
+  margin-bottom: 0;
 }
 
 /* ২. রিবন টুলবার — সাদা, আইকন + লেবেল, গ্রুপ ডিভাইডার */
@@ -510,9 +491,6 @@
   .de-page {
     padding: 24px 18px;
     font-size: 14px;
-  }
-  .de-smart-header input {
-    min-width: 100px;
   }
   .de-tool-btn {
     min-width: 40px;
