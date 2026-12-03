@@ -63,7 +63,7 @@ const MARGINS = [
 // Text Effects: 0=None, 1=Shadow, 2=Outline, 3=Spaced
 const TEXT_FX = [
   { name: "None", style: "" },
-  { name: "Shadow", style: "text-shadow:2px 2px 3px rgba(0,0,0,0.45);" },
+  { name: "Shadow", style: "text-shadow:3px 3px 4px rgba(0,0,0,0.5);" },
   { name: "Outline", style: "-webkit-text-stroke:1px #000;color:transparent;" },
   { name: "Spaced", style: "letter-spacing:2px;" },
 ];
@@ -125,7 +125,8 @@ export default function DocxEditor({
   const [showFindPanel, setShowFindPanel] = useState(false);
   const [findQuery, setFindQuery] = useState("");
   const [findReplaceText, setFindReplaceText] = useState("");
-  const [findIdx, setFindIdx] = useState(0);
+  // বর্তমানে সিলেক্ট করা মিলের নম্বর (-1 = এখনো কোনো মিল সিলেক্ট হয়নি)
+  const [currentMatchIdx, setCurrentMatchIdx] = useState(-1);
   const [showShapePanel, setShowShapePanel] = useState(false);
   const [showFootnotePanel, setShowFootnotePanel] = useState(false);
   const [footnoteText, setFootnoteText] = useState("");
@@ -213,11 +214,74 @@ export default function DocxEditor({
       return false;
     }
   }
-  // পেজে ফোকাস — সংরক্ষিত ক্যারেট থাকলে সেটাই, নইলে শুধু ফোকাস
+  // পেজে ফোকাস — লাইভ সিলেকশন পেজের ভেতরে থাকলে সেটাই রাখি (সংরক্ষিত
+  // স্ন্যাপশট দিয়ে ওভাররাইট করি না, সেটা পুরনো হতে পারে); নইলে সংরক্ষিত
+  // ক্যারেট ফিরিয়ে আনি
   function focusPage() {
     const el = pageRef.current;
     if (!el) return;
+    const sel = window.getSelection();
+    const liveInPage =
+      !!sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).commonAncestorContainer);
+    if (liveInPage) {
+      el.focus();
+      return;
+    }
     if (!restoreSelection()) el.focus();
+  }
+  // প্যানেল খোলার মুহূর্তে ক্যারেটের স্ন্যাপশট নিই — Apply চাপার সময়
+  // সিলেকশন আর পেজে থাকে না, তাই খোলার সময়েরটাই ভরসা
+  function snapshotCaret() {
+    saveSelection();
+  }
+  // ক্যারেটের ঠিক পরে ক্যারেট বসাই — নির্বাচন যেন নোডটিকে না ঢাকে
+  function collapseAfter(node: Node) {
+    const after = document.createRange();
+    after.setStartAfter(node);
+    after.collapse(true);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(after);
+    savedRangeRef.current = after.cloneRange();
+  }
+  // ক্যারেটে DOM নোড সরাসরি বসাই (execCommand insertHTML নয় — এতে
+  // অ্যাট্রিবিউট হারায় না, আর নির্বাচিত লেখা বদলে যায় না): প্রথমে লাইভ
+  // সিলেকশন (পেজের ভেতরে থাকলে), তারপর সংরক্ষিত স্ন্যাপশট, নইলে পেজের শেষ।
+  // বসানোর পর ক্যারেট নোডের ঠিক পরে বসিয়ে সংরক্ষণ করি, যাতে পরের insert
+  // আগেরটিকে বদলে দিতে না পারে।
+  function insertNodeAtCaret(node: Node): boolean {
+    const el = pageRef.current;
+    if (!el) return false;
+    let range: Range | null = null;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const r = sel.getRangeAt(0);
+      if (el.contains(r.commonAncestorContainer)) range = r.cloneRange();
+    }
+    if (!range && savedRangeRef.current && el.contains(savedRangeRef.current.commonAncestorContainer)) {
+      range = savedRangeRef.current.cloneRange();
+    }
+    el.focus();
+    try {
+      if (range) {
+        range.collapse(false);
+        range.insertNode(node);
+      } else {
+        el.appendChild(node);
+      }
+      collapseAfter(node);
+      updateWordCount();
+      return true;
+    } catch {
+      try {
+        el.appendChild(node);
+        collapseAfter(node);
+        updateWordCount();
+        return true;
+      } catch {
+        return false;
+      }
+    }
   }
   // পেজে সিলেকশন বদলালে ফরম্যাট চিহ্ন + সংরক্ষণ দুটোই
   function handlePageSelect() {
@@ -229,8 +293,11 @@ export default function DocxEditor({
     const t = e.target as HTMLElement;
     if (t.closest("button")) e.preventDefault();
   }
-  // সব ইনলাইন প্যানেল একসাথে বন্ধ করি
+  // সব ইনলাইন প্যানেল একসাথে বন্ধ করি। প্যানেল খোলার বোতামগুলোও এটাই ডাকে,
+  // তাই খোলার মুহূর্তে ক্যারেটের স্ন্যাপশট এখানেই নিয়ে নিই — Apply চাপার
+  // সময় সিলেকশন আর পেজে থাকে না।
   function closeAllPanels() {
+    snapshotCaret();
     setShowPageSetup(false);
     setShowParaPanel(false);
     setShowFindPanel(false);
@@ -391,11 +458,13 @@ export default function DocxEditor({
     const matches = findMatches(el, q);
     if (!matches.length) {
       setMsg(`"${q}" পাওয়া যায়নি।`);
+      setCurrentMatchIdx(-1);
       return;
     }
-    const idx = findIdx % matches.length;
+    const idx = (currentMatchIdx + 1) % matches.length;
     selectMatch(matches[idx]);
-    setFindIdx(idx + 1);
+    setCurrentMatchIdx(idx);
+    saveSelection();
     setMsg(`"${q}" — ${bn(matches.length)}টি মিল, ${bn(idx + 1)} নম্বরটি দেখানো হচ্ছে।`);
   }
   function replaceCurrent() {
@@ -411,22 +480,39 @@ export default function DocxEditor({
       setMsg("বদলে কী লিখবেন?");
       return;
     }
-    const matches = findMatches(el, q);
+    let matches = findMatches(el, q);
     if (!matches.length) {
       setMsg(`"${q}" পাওয়া যায়নি।`);
+      setCurrentMatchIdx(-1);
       return;
     }
-    // এখন সিলেক্ট করা মিলটাই বদলাই; সিলেকশন না থাকলে প্রথমটি
-    const sel = window.getSelection();
+    // খুঁজুন দিয়ে যেটি সিলেক্ট করা হয়েছে সেটাই বদলাই — সবসময় প্রথমটি নয়
     let target: TextMatch | null = null;
-    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-      const range = sel.getRangeAt(0);
-      target =
-        matches.find((m) => m.node === range.startContainer && m.index === range.startOffset) ?? null;
+    if (currentMatchIdx >= 0 && currentMatchIdx < matches.length) {
+      target = matches[currentMatchIdx];
+    } else {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        const range = sel.getRangeAt(0);
+        target =
+          matches.find((m) => m.node === range.startContainer && m.index === range.startOffset) ?? null;
+      }
+      if (!target) target = matches[0];
     }
-    if (!target) target = matches[0];
+    const replacedIdx = matches.indexOf(target);
     target.node.replaceData(target.index, target.length, r);
     updateWordCount();
+    // আবার খুঁজি; বদলানো জায়গার পরের মিলটিই এখন বর্তমান মিল
+    matches = findMatches(el, q);
+    if (!matches.length) {
+      setCurrentMatchIdx(-1);
+      setMsg("১টি বদলানো হয়েছে — আর মিল নেই।");
+      return;
+    }
+    const nextIdx = Math.min(replacedIdx, matches.length - 1);
+    selectMatch(matches[nextIdx]);
+    setCurrentMatchIdx(nextIdx);
+    saveSelection();
     setMsg("১টি বদলানো হয়েছে।");
   }
   function replaceAll() {
@@ -445,12 +531,14 @@ export default function DocxEditor({
     const matches = findMatches(el, q);
     if (!matches.length) {
       setMsg(`"${q}" পাওয়া যায়নি।`);
+      setCurrentMatchIdx(-1);
       return;
     }
     for (let i = matches.length - 1; i >= 0; i--) {
       matches[i].node.replaceData(matches[i].index, matches[i].length, r);
     }
     updateWordCount();
+    setCurrentMatchIdx(-1);
     setMsg(`${bn(matches.length)}টি বদলানো হয়েছে।`);
   }
   // Text-To-Speech (সিলেকশন বা পুরো পেজ পড়ে শোনাই)
@@ -503,33 +591,59 @@ export default function DocxEditor({
   function insertToc() {
     const el = pageRef.current;
     if (!el) return;
+    // শিরোনাম আগে সংগ্রহ করি — বসানোর পরে নয়
     const heads = collectHeadings(el);
+    const toc = document.createElement("div");
+    toc.setAttribute("data-toc", "");
     if (heads.length === 0) {
-      runCommand(
-        "insertHTML",
-        `<div data-toc><p><b>সূচিপত্র</b></p><p>১. </p><p>২. </p><p>৩. </p></div>`,
-      );
-      setMsg("কোনো শিরোনাম পাওয়া যায়নি — খালি সূচিপত্র বসানো হয়েছে।");
-      return;
+      toc.innerHTML = `<p><b>সূচিপত্র</b></p><p>১. </p><p>২. </p><p>৩. </p>`;
+    } else {
+      const items = heads.map((h, i) => `<p>${bn(i + 1)}. ${esc(h)}</p>`).join("");
+      toc.innerHTML = `<p><b>সূচিপত্র</b></p>${items}`;
     }
-    const items = heads.map((h, i) => `<p>${bn(i + 1)}. ${esc(h)}</p>`).join("");
-    runCommand("insertHTML", `<div data-toc><p><b>সূচিপত্র</b></p>${items}</div>`);
-    setMsg(`সূচিপত্র: ${bn(heads.length)}টি শিরোনাম পাওয়া গেছে।`);
+    // ক্যারেটের ব্লকের পরে বসাই — শিরোনামের ভেতরে কখনো নয় (নইলে শিরোনাম
+    // নষ্ট হয়ে "বাংলাদেশেসূচিপত্র" হয়ে যায়)
+    const block = currentBlock();
+    if (block) {
+      block.insertAdjacentElement("afterend", toc);
+    } else {
+      el.insertAdjacentElement("afterbegin", toc);
+    }
+    collapseAfter(toc);
+    el.focus();
+    updateWordCount();
+    setMsg(
+      heads.length === 0
+        ? "কোনো শিরোনাম পাওয়া যায়নি — খালি সূচিপত্র বসানো হয়েছে।"
+        : `সূচিপত্র: ${bn(heads.length)}টি শিরোনাম পাওয়া গেছে।`,
+    );
   }
   function insertShapeKind(kind: "rect" | "circle" | "triangle" | "line") {
-    let html: string;
+    const span = document.createElement("span");
+    span.setAttribute("data-shape", kind);
     if (kind === "circle") {
-      html = `<span style="display:inline-block;width:80px;height:80px;border:2px solid #1f6fd9;border-radius:50%;">&nbsp;</span><p></p>`;
+      span.setAttribute(
+        "style",
+        "display:inline-block;width:80px;height:80px;border:2px solid #1f6fd9;border-radius:50%;",
+      );
+      span.innerHTML = "&nbsp;";
     } else if (kind === "triangle") {
-      html = `<span style="display:inline-block;width:0;height:0;border-left:60px solid transparent;border-right:60px solid transparent;border-bottom:100px solid #1f6fd9;"></span><p></p>`;
+      span.setAttribute(
+        "style",
+        "display:inline-block;width:0;height:0;border-left:60px solid transparent;border-right:60px solid transparent;border-bottom:100px solid #1f6fd9;",
+      );
     } else if (kind === "line") {
-      html = `<span style="display:inline-block;width:160px;border-top:3px solid #1f6fd9;"></span><p></p>`;
+      span.setAttribute("style", "display:inline-block;width:160px;border-top:3px solid #1f6fd9;");
     } else {
-      html = `<span style="display:inline-block;width:120px;height:60px;border:2px solid #1f6fd9;border-radius:10px;">&nbsp;</span><p></p>`;
+      span.setAttribute(
+        "style",
+        "display:inline-block;width:120px;height:60px;border:2px solid #1f6fd9;border-radius:10px;",
+      );
+      span.innerHTML = "&nbsp;";
     }
-    runCommand("insertHTML", html);
+    const ok = insertNodeAtCaret(span);
     setShowShapePanel(false);
-    setMsg("আকৃতি যোগ হয়েছে।");
+    setMsg(ok ? "আকৃতি যোগ হয়েছে।" : "আকৃতি যোগ হয়নি — পেজে ক্যারেট বসিয়ে আবার চেষ্টা করুন।");
   }
   function addLink() {
     const url = linkUrl.trim();
@@ -544,6 +658,23 @@ export default function DocxEditor({
       return;
     }
     runCommand("createLink", url);
+    // createLink সিলেকশনটি লিংকের ওপরেই রেখে যায় — পরের insert যাতে
+    // লিংকের টেক্সটকে না বদলায়, ক্যারেট লিংকের ঠিক পরে বসাই
+    const sel2 = window.getSelection();
+    if (sel2 && sel2.rangeCount > 0) {
+      const r = sel2.getRangeAt(0);
+      const c = r.commonAncestorContainer as HTMLElement;
+      const anchor = (c.nodeType === Node.TEXT_NODE ? c.parentElement : c)?.closest?.("a") ?? null;
+      if (anchor) {
+        collapseAfter(anchor);
+      } else {
+        const r2 = r.cloneRange();
+        r2.collapse(false);
+        sel2.removeAllRanges();
+        sel2.addRange(r2);
+        savedRangeRef.current = r2.cloneRange();
+      }
+    }
     setLinkUrl("");
     setShowLinkPanel(false);
     setMsg("লিংক যোগ হয়েছে।");
@@ -554,10 +685,13 @@ export default function DocxEditor({
       setMsg("বুকমার্কের নাম দিন।");
       return;
     }
-    runCommand("insertHTML", `<a name="${esc(name)}">🔖 ${esc(name)}</a>`);
+    const a = document.createElement("a");
+    a.setAttribute("name", name);
+    a.textContent = `🔖 ${name}`;
+    const ok = insertNodeAtCaret(a);
     setBookmarkName("");
     setShowBookmarkPanel(false);
-    setMsg("বুকমার্ক যোগ হয়েছে।");
+    setMsg(ok ? "বুকমার্ক যোগ হয়েছে।" : "বুকমার্ক যোগ হয়নি — পেজে ক্যারেট বসিয়ে আবার চেষ্টা করুন।");
   }
   function addComment() {
     const text = commentText.trim();
@@ -565,13 +699,14 @@ export default function DocxEditor({
       setMsg("মন্তব্য লিখুন।");
       return;
     }
-    runCommand(
-      "insertHTML",
-      `<span style="background:#fef08a;" data-comment="1">[মন্তব্য: ${esc(text)}]</span>`,
-    );
+    const span = document.createElement("span");
+    span.setAttribute("style", "background:#fef08a;");
+    span.setAttribute("data-comment", "1");
+    span.textContent = `[মন্তব্য: ${text}]`;
+    const ok = insertNodeAtCaret(span);
     setCommentText("");
     setShowCommentPanel(false);
-    setMsg("মন্তব্য যোগ হয়েছে।");
+    setMsg(ok ? "মন্তব্য যোগ হয়েছে।" : "মন্তব্য যোগ হয়নি — পেজে ক্যারেট বসিয়ে আবার চেষ্টা করুন।");
   }
   // টীকা নম্বর: পেজে আগের যতগুলো আছে তার পরেরটি
   function noteNumber(kind: "footnote" | "endnote"): number {
@@ -604,12 +739,17 @@ export default function DocxEditor({
       return;
     }
     const n = noteNumber("footnote");
-    focusPage();
-    document.execCommand("insertHTML", false, `<sup data-footnote="${n}">[${bn(n)}]</sup>`);
+    const sup = document.createElement("sup");
+    sup.setAttribute("data-footnote", String(n));
+    sup.textContent = `[${bn(n)}]`;
+    const ok = insertNodeAtCaret(sup);
+    if (!ok) {
+      setMsg("Footnote যোগ হয়নি — পেজে ক্যারেট বসিয়ে আবার চেষ্টা করুন।");
+      return;
+    }
     appendNote("footnote", n, text);
     setFootnoteText("");
     setShowFootnotePanel(false);
-    updateWordCount();
     setMsg(`Footnote ${bn(n)} যোগ হয়েছে।`);
   }
   function addEndnote() {
@@ -621,12 +761,17 @@ export default function DocxEditor({
       return;
     }
     const n = noteNumber("endnote");
-    focusPage();
-    document.execCommand("insertHTML", false, `<sup data-endnote="${n}">[${bn(n)}]</sup>`);
+    const sup = document.createElement("sup");
+    sup.setAttribute("data-endnote", String(n));
+    sup.textContent = `[${bn(n)}]`;
+    const ok = insertNodeAtCaret(sup);
+    if (!ok) {
+      setMsg("Endnote যোগ হয়নি — পেজে ক্যারেট বসিয়ে আবার চেষ্টা করুন।");
+      return;
+    }
     appendNote("endnote", n, text);
     setEndnoteText("");
     setShowEndnotePanel(false);
-    updateWordCount();
     setMsg(`Endnote ${bn(n)} যোগ হয়েছে।`);
   }
   function insertHeaderLine() {
@@ -654,40 +799,20 @@ export default function DocxEditor({
   function insertSectionBreak() {
     const el = pageRef.current;
     if (!el) return;
-    const breakHtml = `<div class="de-page-break" contenteditable="false"><p>— নতুন পৃষ্ঠা —</p></div><p><br/></p>`;
-    const range = savedRangeRef.current;
-    if (range && el.contains(range.commonAncestorContainer)) {
-      try {
-        const tmp = document.createElement("div");
-        tmp.innerHTML = breakHtml;
-        const nodes = Array.from(tmp.childNodes);
-        const r = range.cloneRange();
-        r.collapse(false);
-        let last: Node | null = null;
-        for (const n of nodes) {
-          r.insertNode(n);
-          r.setStartAfter(n);
-          last = n;
-        }
-        if (last) {
-          const sel = window.getSelection();
-          const r2 = document.createRange();
-          r2.setStartAfter(last);
-          r2.collapse(true);
-          sel?.removeAllRanges();
-          sel?.addRange(r2);
-          savedRangeRef.current = r2.cloneRange();
-        }
-        el.focus();
-        updateWordCount();
-        setMsg("Section Break যোগ হয়েছে।");
-        return;
-      } catch {
-        /* নিচের fallback-এ যাই */
-      }
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<div class="de-page-break" contenteditable="false"><p>— নতুন পৃষ্ঠা —</p></div><p><br/></p>`;
+    const nodes = Array.from(wrap.childNodes);
+    let ok = false;
+    for (const n of nodes) {
+      if (insertNodeAtCaret(n)) ok = true;
     }
-    el.insertAdjacentHTML("beforeend", breakHtml);
-    updateWordCount();
+    if (!ok) {
+      el.insertAdjacentHTML(
+        "beforeend",
+        `<div class="de-page-break" contenteditable="false"><p>— নতুন পৃষ্ঠা —</p></div><p><br/></p>`,
+      );
+      updateWordCount();
+    }
     setMsg("Section Break যোগ হয়েছে।");
   }
 
@@ -778,10 +903,18 @@ export default function DocxEditor({
       return false;
     }
   }
+  // পুরো পেজের লেখায় effect বসাই (কিছু সিলেক্ট করা না থাকলে বা wrap ব্যর্থ হলে)
+  function applyFxToWholePage(el: HTMLElement, fx: { name: string; style: string }) {
+    unwrapFxSpans(el);
+    const span = document.createElement("span");
+    span.setAttribute("data-fx", fx.name);
+    span.setAttribute("style", fx.style);
+    while (el.firstChild) span.appendChild(el.firstChild);
+    el.appendChild(span);
+  }
   function cycleTextFx() {
     const el = pageRef.current;
     if (!el) return;
-    focusPage();
     const next = (fxIdx + 1) % TEXT_FX.length;
     setFxIdx(next);
     if (next === 0) {
@@ -790,15 +923,28 @@ export default function DocxEditor({
       return;
     }
     const fx = TEXT_FX[next];
+    // ১) লাইভ সিলেকশন (বোতামের mousedown preventDefault-এর জন্য ক্লিকেও
+    // টিকে থাকে — focusPage দিয়ে সংরক্ষিত স্ন্যাপশট দিয়ে ওভাররাইট করি না,
+    // সেটা পুরনো হতে পারে); ২) সংরক্ষিত ক্যারেট; ৩) কিছু না থাকলে পুরো পেজ
+    let range: Range | null = null;
     const sel = window.getSelection();
-    const hasSelection =
-      !!sel && sel.rangeCount > 0 && !sel.isCollapsed && el.contains(sel.getRangeAt(0).commonAncestorContainer);
-    if (hasSelection) {
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed && el.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      range = sel.getRangeAt(0).cloneRange();
+    } else if (
+      savedRangeRef.current &&
+      !savedRangeRef.current.collapsed &&
+      el.contains(savedRangeRef.current.commonAncestorContainer)
+    ) {
+      focusPage();
+      const sel2 = window.getSelection();
+      if (sel2 && sel2.rangeCount > 0 && !sel2.isCollapsed) range = sel2.getRangeAt(0).cloneRange();
+    }
+    if (range) {
       // সিলেকশনের ভেতরের পুরনো effect সরিয়ে নতুনটা বসাই
-      const range = sel.getRangeAt(0);
+      const r = range;
       el.querySelectorAll("span[data-fx]").forEach((s) => {
         try {
-          if (range.intersectsNode(s)) {
+          if (r.intersectsNode(s)) {
             const parent = s.parentNode;
             if (!parent) return;
             while (s.firstChild) parent.insertBefore(s.firstChild, s);
@@ -808,16 +954,17 @@ export default function DocxEditor({
           /* noop */
         }
       });
-      wrapSelectionFx(fx.style, fx.name);
+      // unwrap-এর পর সিলেকশন আবার নিই — নোড সরানোতে রেঞ্জ বদলে যেতে পারে
+      const sel3 = window.getSelection();
+      const ok =
+        !!sel3 && sel3.rangeCount > 0 && !sel3.isCollapsed && wrapSelectionFx(fx.style, fx.name);
+      if (!ok) applyFxToWholePage(el, fx);
     } else {
-      // কিছু সিলেক্ট করা নেই — পুরো পেজে প্রয়োগ করি
-      unwrapFxSpans(el);
-      const span = document.createElement("span");
-      span.setAttribute("data-fx", fx.name);
-      span.setAttribute("style", fx.style);
-      while (el.firstChild) span.appendChild(el.firstChild);
-      el.appendChild(span);
+      applyFxToWholePage(el, fx);
     }
+    // নিশ্চিত করি: span[data-fx] DOM-এ আছেই (না থাকলে পুরো পেজে বসাই)
+    if (!el.querySelector("span[data-fx]")) applyFxToWholePage(el, fx);
+    saveSelection();
     setMsg(`Text Effects: ${fx.name}।`);
   }
 
@@ -1685,7 +1832,7 @@ export default function DocxEditor({
                 value={findQuery}
                 onChange={(e) => {
                   setFindQuery(e.target.value);
-                  setFindIdx(0);
+                  setCurrentMatchIdx(-1);
                 }}
                 placeholder="যা খুঁজবেন"
               />
@@ -1921,23 +2068,40 @@ export default function DocxEditor({
   function insertBlankPage() {
     const el = pageRef.current;
     if (!el) return;
-    focusPage();
-    document.execCommand(
-      "insertHTML",
-      false,
-      `<div class="de-page-break" contenteditable="false"><p>— নতুন পৃষ্ঠা —</p></div><p><br/></p>`,
-    );
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<div class="de-page-break" contenteditable="false"><p>— নতুন পৃষ্ঠা —</p></div><p><br/></p>`;
+    const nodes = Array.from(wrap.childNodes);
+    let ok = false;
+    for (const n of nodes) {
+      if (insertNodeAtCaret(n)) ok = true;
+    }
+    if (!ok) {
+      el.insertAdjacentHTML(
+        "beforeend",
+        `<div class="de-page-break" contenteditable="false"><p>— নতুন পৃষ্ঠা —</p></div><p><br/></p>`,
+      );
+      updateWordCount();
+    }
     setMsg("নতুন পৃষ্ঠা যোগ হয়েছে।");
   }
   function insertTable() {
     const el = pageRef.current;
     if (!el) return;
-    focusPage();
-    document.execCommand(
-      "insertHTML",
-      false,
-      "<table border='1' style='border-collapse:collapse;width:100%'><tr><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td></tr></table>",
-    );
+    const table = document.createElement("table");
+    table.setAttribute("border", "1");
+    table.setAttribute("style", "border-collapse:collapse;width:100%");
+    table.innerHTML = "<tr><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td></tr>";
+    // টেবিল ব্লক এলিমেন্ট — ক্যারেটের ব্লকের পরে বসাই
+    const block = currentBlock();
+    if (block) {
+      block.insertAdjacentElement("afterend", table);
+    } else {
+      el.insertAdjacentElement("afterbegin", table);
+    }
+    collapseAfter(table);
+    el.focus();
+    updateWordCount();
+    setMsg("টেবিল যোগ হয়েছে।");
   }
   function addImage() {
     const el = pageRef.current;
@@ -1947,25 +2111,24 @@ export default function DocxEditor({
       setMsg("ইমেজ URL দিন।");
       return;
     }
-    focusPage();
-    document.execCommand("insertHTML", false, `<img src="${esc(url)}" style="max-width:100%"/>`);
+    const img = document.createElement("img");
+    img.setAttribute("src", url);
+    img.setAttribute("style", "max-width:100%");
+    const ok = insertNodeAtCaret(img);
     setImageUrl("");
     setShowImagePanel(false);
-    updateWordCount();
-    setMsg("ছবি যোগ হয়েছে।");
+    setMsg(ok ? "ছবি যোগ হয়েছে।" : "ছবি যোগ হয়নি — পেজে ক্যারেট বসিয়ে আবার চেষ্টা করুন।");
   }
   function insertPageNo() {
     const el = pageRef.current;
     if (!el) return;
     const n = el.querySelectorAll("[data-page-no]").length + 1;
-    focusPage();
-    document.execCommand(
-      "insertHTML",
-      false,
-      `<span data-page-no style="display:block;text-align:center">পৃষ্ঠা ${bn(n)}</span>`,
-    );
-    updateWordCount();
-    setMsg(`পৃষ্ঠা নম্বর ${bn(n)} যোগ হয়েছে।`);
+    const span = document.createElement("span");
+    span.setAttribute("data-page-no", "");
+    span.setAttribute("style", "display:block;text-align:center");
+    span.textContent = `পৃষ্ঠা ${bn(n)}`;
+    const ok = insertNodeAtCaret(span);
+    setMsg(ok ? `পৃষ্ঠা নম্বর ${bn(n)} যোগ হয়েছে।` : "পৃষ্ঠা নম্বর যোগ হয়নি।");
   }
   function pasteFromClipboard() {
     navigator.clipboard
