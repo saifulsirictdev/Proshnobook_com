@@ -3,13 +3,11 @@ import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, Fil
 import LibraryBrowser from "@/components/ready-papers/library-browser";
 import type { LibraryFilters, LibraryPaper } from "@/lib/ready-library-search";
 import type { ReadyCatalog } from "@/components/ready-papers/class-subject";
-import AdSlot from "@/components/ads/ad-slot";
 
-export default function PdfLibraryHome({ papers, catalog, initial, showAds = false }: {
+export default function PdfLibraryHome({ papers, catalog, initial }: {
   papers: LibraryPaper[] | null;
   catalog: ReadyCatalog;
   initial: LibraryFilters;
-  showAds?: boolean;
 }) {
   return (
     <div className="rp-root ph-home">
@@ -47,8 +45,6 @@ export default function PdfLibraryHome({ papers, catalog, initial, showAds = fal
           <ArrowUpRight className="ph-create-arrow" size={23} aria-hidden="true" />
         </Link>
       </section>
-
-      <AdSlot slot="home-mid" showAds={showAds} />
 
       <section className="ph-library-section" id="paper-library" aria-labelledby="ph-library-title">
         <div className="ph-section-heading">
