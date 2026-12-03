@@ -3,7 +3,6 @@ import { readyLibrary } from "@/lib/ready-paper-data";
 import { libraryFilters } from "@/lib/ready-library-search";
 import { readyPaperCatalog, readyGrade } from "@/lib/ready-paper-catalog";
 import PdfLibraryHome from "@/components/home/pdf-library-home";
-import { getShowAds } from "@/lib/ads";
 import "@/components/ready-papers/ready.css";
 import "@/components/home/pdf-library-home.css";
 
@@ -18,15 +17,12 @@ export default async function Home({ searchParams }: {
 }) {
   const initial = libraryFilters((await searchParams) ?? {});
   if (initial.grade) initial.grade = readyGrade(initial.grade);
-  const [records, showAds] = await Promise.all([
-    readyLibrary().catch(() => null),
-    getShowAds(),
-  ]);
+  const records = await readyLibrary().catch(() => null);
   // Pass public card metadata only; never serialize PDFs, answers or paid snapshots.
   const papers = records?.map((r) => ({ ...r, grade: readyGrade(r.grade) }))
     .filter((r) => readyPaperCatalog.some((c) => c.grade === r.grade))
     .map(({ id, title, kind, grade, subject, year, source, groupId, groupTitle, partIndex, pageStart, pageEnd }) => ({
       id, title, kind, grade, subject, year, source, groupId, groupTitle, partIndex, pageStart, pageEnd,
     })) ?? null;
-  return <PdfLibraryHome papers={papers} catalog={readyPaperCatalog} initial={initial} showAds={showAds} />;
+  return <PdfLibraryHome papers={papers} catalog={readyPaperCatalog} initial={initial} />;
 }
