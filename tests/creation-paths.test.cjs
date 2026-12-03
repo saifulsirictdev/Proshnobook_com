@@ -40,7 +40,7 @@ test("creation cards render accessible native links to the existing workflows", 
     assert.ok(html.includes(text));
   assert.match(html, /href="\/ready-papers"/);
   assert.match(html, /href="\/question-builder"/);
-  assert.match(html, /href="\/question-builder\/build"/);
+  assert.match(html, /href="\/question-builder\/docx"/);
   assert.match(html, /aria-labelledby="creation-heading"/);
   assert.equal((html.match(/<h1/g) || []).length, 1);
 });
