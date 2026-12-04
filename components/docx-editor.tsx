@@ -30,6 +30,7 @@ import { withDefaultHeader } from "@/lib/default-paper-header";
 import type { PaperHeaderConfig } from "@/lib/paper-header";
 import { docxHeaderRepository } from "@/lib/docx-paper-headers";
 import HeaderManager from "@/components/paper-builder/header-manager";
+import HeaderPreview from "@/components/paper-builder/header-preview";
 import "@/components/paper-builder/header.css";
 import "./docx-editor.css";
 
@@ -111,7 +112,6 @@ export default function DocxEditor({
   onConvert: (items: PaperItem[], header: PaperHeaderConfig | null) => void;
 }) {
   const [tab, setTab] = useState<TabId>("home");
-  const [menuOpen, setMenuOpen] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const [font, setFont] = useState("Times New Roman");
   const [size, setSize] = useState("11");
@@ -123,6 +123,9 @@ export default function DocxEditor({
   const [hbSettings, setHbSettings] = useState<PaperSettings>(() =>
     withDefaultHeader(defaults()),
   );
+  // লাইভ হেডার প্রিভিউ — convert-এ যে হেডার যাবে, পেজের ওপরেও সেটিই দেখাই
+  // (কিছু না বাছা থাকলে null — তখন শুধু হালকা হিন্ট দেখাই)
+  const liveHeader = hbSettings.header.enabled ? hbSettings.header : null;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [fmt, setFmt] = useState({ bold: false, italic: false, underline: false });
@@ -210,6 +213,12 @@ export default function DocxEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // আনমাউন্টে ফোকাস-জুম লক খুলে দিই (ফ্ল্যাগ আটকে থাকলে pinch-zoom বন্ধ থাকত)
+  useEffect(() => {
+    return () => unlockFocusZoom();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function updateWordCount() {
     const el = pageRef.current;
     if (!el) return;
@@ -262,6 +271,59 @@ export default function DocxEditor({
   // সিলেকশন আর পেজে থাকে না, তাই খোলার সময়েরটাই ভরসা
   function snapshotCaret() {
     saveSelection();
+  }
+  // ---- Desktop view-তে টাইপের সময় Chrome-এর auto-zoom ঠেকানো ----
+  // width=1280 viewport-এ ফোনের স্ক্রিনে পেজ ~0.31 স্কেলে রেন্ডার হয়, তাই
+  // এডিটেবল পেজে ট্যাপ করে টাইপ করতে গেলে Chrome নিজে থেকে জুম করে ফেলে
+  // (Bvcc-র স্ক্রিনশটের মতো)। ফোকাস পড়ার আগেই (pointerdown) বর্তমান
+  // স্কেলে maximum-scale লক করি; ফোকাস পেজ ছাড়লেই খুলে দিই। মোবাইল
+  // view-এ কিছুই করি না। pinch-zoom শুধু টাইপের সময়টুকু লক থাকে।
+  function isDesktopViewActive() {
+    try {
+      return sessionStorage.getItem("qm-desktop-view") === "1";
+    } catch {
+      return false;
+    }
+  }
+  function lockFocusZoom() {
+    if (!isDesktopViewActive()) return;
+    const scale = window.visualViewport?.scale ?? 1;
+    const safe =
+      Number.isFinite(scale) && scale > 0
+        ? Math.round(scale * 10000) / 10000
+        : 1;
+    const root = document.documentElement;
+    root.dataset.preventFocusZoom = "1";
+    root.dataset.preventFocusZoomScale = String(safe);
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (meta) meta.content = `width=1280, maximum-scale=${safe}`;
+  }
+  function unlockFocusZoom() {
+    const root = document.documentElement;
+    if (root.dataset.preventFocusZoom !== "1") return;
+    root.removeAttribute("data-prevent-focus-zoom");
+    root.removeAttribute("data-prevent-focus-zoom-scale");
+    // Desktop view এখনো চালু থাকলে shell-এর মান ফিরিয়ে দিই (shell-এর
+    // observer-ও একই কাজ করবে); বন্ধ থাকলে cleanup আসল viewport ফেরাবে।
+    if (isDesktopViewActive()) {
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+      if (meta) meta.content = "width=1280";
+    }
+  }
+  // পেজের লেখায় ট্যাপ/স্পর্শ হলেই লক করি (ফোকাস পড়ার আগে pointerdown-ই
+  // আসে — focusin ততক্ষণে দেরি)। হেডার প্রিভিউ/ক্যানভাসে ট্যাপে লক করি
+  // না — ওখানে ফোকাস যায় না, লক আটকে যেত।
+  function handlePagePointerDown(e: React.PointerEvent | React.TouchEvent) {
+    const el = pageRef.current;
+    if (!el) return;
+    if (el.contains(e.target as Node)) lockFocusZoom();
+  }
+  // ফোকাস পুরো পেজ ছাড়লেই আনলক (বাইরে ট্যাপ করে pinch-zoom করা যায়)
+  // React-এ onBlur বাবল করে (DOM-এর focusout-ই) — তাই wrap-এ একটাই
+  // হ্যান্ডলার যথেষ্ট
+  function handlePageBlur(e: React.FocusEvent) {
+    const next = e.relatedTarget as unknown as Node | null;
+    if (!next || !e.currentTarget.contains(next)) unlockFocusZoom();
   }
   // ক্যারেটের ঠিক পরে ক্যারেট বসাই — নির্বাচন যেন নোডটিকে না ঢাকে
   function collapseAfter(node: Node) {
@@ -1253,43 +1315,22 @@ export default function DocxEditor({
 
   return (
     <div className="de-root" onMouseDown={keepPageFocus}>
-      {/* ১. টপ নেভিগেশন বার — WPS নীল বার, ট্যাব পিল ড্রপডাউন */}
+      {/* ১. টপ নেভিগেশন বার — WPS নীল বার, ট্যাব লাইন */}
       <header className="de-top-navbar">
         <div className="de-nav-left">
           <span className="de-menu-icon">☰</span>
-          <div className="de-tab-picker">
-            <button
-              className="de-tab-selector"
-              onClick={() => setMenuOpen((o) => !o)}
-              aria-haspopup="listbox"
-              aria-expanded={menuOpen}
-              title="ট্যাব বদলান"
-            >
-              {TABS.find((t) => t.id === tab)?.label} <span className="caret">▼</span>
-            </button>
-            {menuOpen && (
-              <>
-                <button
-                  className="de-tab-menu-backdrop"
-                  aria-label="মেনু বন্ধ করুন"
-                  onClick={() => setMenuOpen(false)}
-                />
-                <div className="de-tab-menu" role="listbox">
-                  {TABS.map((t) => (
-                    <button
-                      key={t.id}
-                      className={`de-tab-menu-item ${tab === t.id ? "active" : ""}`}
-                      onClick={() => {
-                        switchTab(t.id);
-                        setMenuOpen(false);
-                      }}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
+          <div className="de-tab-strip" role="tablist" aria-label="ট্যাব">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                className={`de-tab-strip-item ${tab === t.id ? "active" : ""}`}
+                onClick={() => switchTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
         </div>
         <div className="de-nav-right">
@@ -2061,23 +2102,45 @@ export default function DocxEditor({
         <div
           className="de-page-wrap"
           style={{ transform: `scale(${zoom})`, transformOrigin: "top center", width: pageW, maxWidth: "100%" }}
+          onPointerDown={handlePagePointerDown}
+          onTouchStart={handlePagePointerDown}
+          onBlur={handlePageBlur}
         >
-          <div
-            ref={pageRef}
-            className={`de-page${showMarks ? " show-marks" : ""}${watermark ? " has-watermark" : ""}`}
-            contentEditable
-            suppressContentEditableWarning
-            onInput={updateWordCount}
-            onMouseUp={handlePageSelect}
-            onKeyUp={handlePageSelect}
-            style={{
-              width: "100%",
-              maxWidth: "none",
-              minHeight: pageH,
-              padding: marginPx,
-              columnCount: colCount,
-            }}
-          />
+          <div className="de-page-sheet">
+            {liveHeader ? (
+              <div
+                className="de-live-header"
+                contentEditable={false}
+                style={{ padding: `${marginPx}px ${marginPx}px 0` }}
+              >
+                <HeaderPreview header={liveHeader} />
+              </div>
+            ) : (
+              <div
+                className="de-live-header-hint"
+                contentEditable={false}
+                style={{ padding: `24px ${marginPx}px 12px` }}
+              >
+                হেডার এখানে দেখা যাবে — উপরে Smart / Dynamic Header থেকে নির্বাচন করুন
+              </div>
+            )}
+            <div
+              ref={pageRef}
+              className={`de-page${showMarks ? " show-marks" : ""}${watermark ? " has-watermark" : ""}`}
+              contentEditable
+              suppressContentEditableWarning
+              onInput={updateWordCount}
+              onMouseUp={handlePageSelect}
+              onKeyUp={handlePageSelect}
+              style={{
+                width: "100%",
+                maxWidth: "none",
+                minHeight: pageH,
+                padding: marginPx,
+                columnCount: colCount,
+              }}
+            />
+          </div>
           {drawMounted && (
             <canvas
               ref={canvasRef}

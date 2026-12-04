@@ -67,6 +67,17 @@ export default function DesktopShell({
     let created: HTMLMetaElement | null = null;
     // Next can refresh head metadata after client-side navigation. Reapply
     // only this tab's explicit choice, without changing server metadata.
+    // টাইপের সময় auto-zoom ঠেকাতে docx এডিটর data-prevent-focus-zoom ফ্ল্যাগ
+    // বসায় — তখন shell-ও একই লক করা viewport লেখে (plain width=1280 লিখে
+    // ফ্ল্যাগের সঙ্গে লড়াই করে না)। স্কেলটা ফ্ল্যাগের সঙ্গেই dataset-এ থাকে।
+    function viewportContent() {
+      if (document.documentElement.dataset.preventFocusZoom === "1") {
+        const n = Number(document.documentElement.dataset.preventFocusZoomScale);
+        const scale = Number.isFinite(n) && n > 0 ? n : 1;
+        return `width=1280, maximum-scale=${scale}`;
+      }
+      return "width=1280";
+    }
     function applyViewport() {
       let metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="viewport"]'));
       if (!metas.length) {
@@ -78,11 +89,20 @@ export default function DesktopShell({
       }
       // Streaming navigation can briefly render more than one viewport tag.
       // Browsers may honor the last one, so update and restore every tag.
+      const content = viewportContent();
       for (const meta of metas) {
-        if (meta.content !== "width=1280") {
-          originals.set(meta, meta.getAttribute("content"));
+        if (meta.content !== content) {
+          const cur = meta.getAttribute("content");
+          // আমাদের নিজের viewport মানগুলো "আসল" হিসেবে সংরক্ষণ করি না —
+          // নইলে cleanup-এ width=1280-ই ফিরে যেত (mobile view-তে আটকে থাকত)।
+          if (
+            cur !== "width=1280" &&
+            !(cur && cur.startsWith("width=1280, maximum-scale="))
+          ) {
+            originals.set(meta, cur);
+          }
           // A real viewport activates media queries, not PDF scaling.
-          meta.content = "width=1280";
+          meta.content = content;
         }
       }
     }
