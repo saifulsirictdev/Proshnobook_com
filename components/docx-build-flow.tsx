@@ -50,7 +50,11 @@ export default function DocxBuildFlow({
       <DocxPrintPreview
         items={items}
         header={header}
-        onBack={() => setMode("editor")}
+        onBack={() => {
+          // এডিটরে ফিরলে উপরে তুলি — নইলে টুলবার ফোল্ডের নিচে থাকে
+          setMode("editor");
+          window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        }}
         onEditInBuilder={() => setMode("builder")}
       />
     );

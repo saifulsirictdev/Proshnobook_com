@@ -92,6 +92,13 @@ export default function DocxPrintPreview({
     setMounted(true);
   }, []);
 
+  // প্রিভিউ খুললেই কাগজটা চোখের সামনে আনি — convert-এর পর এডিটরে
+  // নিচে স্ক্রল করা থাকলে কাগজটা ফোল্ডের নিচে পড়ে যেত
+  useEffect(() => {
+    if (!mounted) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [mounted]);
+
   // ফোনের পর্দায় A4 কাগজটা পুরো দেখাতে builder-এর মতো স্কেল করি
   // (ছাপায় paper.css zoom:1 বাধ্যতামূলক, তাই স্কেল ছাপায় ধরে না)
   const [pw] = paperDimensions(s);
