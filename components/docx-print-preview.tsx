@@ -49,6 +49,7 @@ export default function DocxPrintPreview({
   onEditInBuilder: () => void;
 }) {
   const [previewScale, setPreviewScale] = useState(1);
+  const [hitInfo, setHitInfo] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -69,6 +70,25 @@ export default function DocxPrintPreview({
       builder?.removeEventListener("click", onEditInBuilder);
     };
   }, [onBack, onEditInBuilder]);
+
+  // ডিবাগ: ফেরার বোতামের মাঝখানে আসলে কোন এলিমেন্টটা ক্লিক পায়, সেটা
+  // মেপে দেখাই (ক্লিক কেন কাজ করছে না, তা ধরতে)। সাময়িক — কারণ পাওয়া
+  // গেলেই সরিয়ে ফেলা হবে।
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const b = backRef.current;
+      if (!b) return;
+      const r = b.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      const hitDesc = hit
+        ? `${hit.tagName}.${(hit.className || "").toString().split(" ")[0]}`
+        : "কিছুই না";
+      setHitInfo(
+        `ফেরার বোতামের মাঝে ক্লিক পায়: ${hitDesc} (বোতাম নিজে? ${hit === b ? "হ্যাঁ" : "না"})`
+      );
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, []);
 
   // builder-এর মতোই settings বানাই: ডিফল্ট + নির্বাচিত হেডার
   const s: PaperSettings = useMemo(() => {
@@ -170,6 +190,7 @@ export default function DocxPrintPreview({
           className="de-print-back"
           ref={backRef}
           onClick={onBack}
+          onPointerDown={onBack}
         >
           ← সম্পাদনায় ফিরুন
         </button>
@@ -178,10 +199,19 @@ export default function DocxPrintPreview({
           className="de-print-builder-link"
           ref={builderRef}
           onClick={onEditInBuilder}
+          onPointerDown={onEditInBuilder}
         >
           builder-এ সম্পাদনা করুন
         </button>
       </div>
+      {hitInfo ? (
+        <div
+          data-noprint
+          style={{ fontSize: 11, color: "#888", padding: "2px 12px" }}
+        >
+          ডিবাগ: {hitInfo}
+        </div>
+      ) : null}
       <div ref={previewRef}>
         <PaperPreview
           s={s}
