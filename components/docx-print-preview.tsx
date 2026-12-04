@@ -51,6 +51,24 @@ export default function DocxPrintPreview({
   const [previewScale, setPreviewScale] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const builderRef = useRef<HTMLButtonElement>(null);
+
+  // ফেরা/builder বোতামে React onClick-এর পাশাপাশি নেটিভ ক্লিক লিসনারও
+  // বসাই — live-এ React-এর synthetic ক্লিক এই প্রিভিউতে সাড়া না দেওয়ায়
+  // (৪ বার যাচাইয়ে দুটো বোতামই নিষ্ক্রিয় ছিল, কোড/CSS ঠিক থাকা সত্ত্বেও)
+  // নেটিভ লিসনার React-কে বাইপাস করে সরাসরি হ্যান্ডলার চালায়।
+  // দুটোই ফায়ার করলে setMode দুবার চলে — সেটা idempotent, ক্ষতি নেই।
+  useEffect(() => {
+    const back = backRef.current;
+    const builder = builderRef.current;
+    back?.addEventListener("click", onBack);
+    builder?.addEventListener("click", onEditInBuilder);
+    return () => {
+      back?.removeEventListener("click", onBack);
+      builder?.removeEventListener("click", onEditInBuilder);
+    };
+  }, [onBack, onEditInBuilder]);
 
   // builder-এর মতোই settings বানাই: ডিফল্ট + নির্বাচিত হেডার
   const s: PaperSettings = useMemo(() => {
@@ -147,12 +165,18 @@ export default function DocxPrintPreview({
         >
           🖨️ প্রিন্ট করুন
         </button>
-        <button type="button" className="de-print-back" onClick={onBack}>
+        <button
+          type="button"
+          className="de-print-back"
+          ref={backRef}
+          onClick={onBack}
+        >
           ← সম্পাদনায় ফিরুন
         </button>
         <button
           type="button"
           className="de-print-builder-link"
+          ref={builderRef}
           onClick={onEditInBuilder}
         >
           builder-এ সম্পাদনা করুন
