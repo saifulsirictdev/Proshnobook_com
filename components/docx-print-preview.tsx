@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import PaperPreview, {
   type PreviewQuestion,
   type PreviewSection,
@@ -30,6 +29,13 @@ import "./paper-builder/paper.css";
  * প্রিন্ট শিট খুলি (window.print)। প্রিভিউ বসার পর প্রিন্ট নিজে থেকেই
  * খোলে; বাতিল করলে "প্রিন্ট করুন" বোতামে আবার খোলা যায়।
  * ডাটাবেজে কিছু সেভ হয় না। Builder-এ সম্পাদনা শুধু ছোট লিংক থেকে, চাইলে।
+ *
+ * প্রিভিউটা DocxBuildFlow-এর ভেতরে INLINE বসে (এডিটর যেখানে ছিল,
+ * সেখানে) — body-তে পোর্টাল নয়। পোর্টাল ডকুমেন্টের একদম নিচে
+ * (ফুটার/বিজ্ঞাপনের পরে) পড়ত বলে কাগজটা ফোল্ডের ~১০০০px নিচে
+ * থাকত আর window.scrollTo(0,0) তাকে উপরে আনতে পারত না।
+ * ইনলাইনে কাগজটা স্বাভাবিক ফ্লোতে উপরে থাকে, বোতামগুলোও
+ * একই React গাছের সাধারণ বোতাম — ফেরা/builder লিংক কাজ করে।
  */
 export default function DocxPrintPreview({
   items,
@@ -42,8 +48,8 @@ export default function DocxPrintPreview({
   onBack: () => void;
   onEditInBuilder: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
   const [previewScale, setPreviewScale] = useState(1);
+  const containerRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
   // builder-এর মতোই settings বানাই: ডিফল্ট + নির্বাচিত হেডার
@@ -87,23 +93,26 @@ export default function DocxPrintPreview({
     [items, s],
   );
 
-  // পোর্টাল শুধু ক্লায়েন্টে বসাই (SSR-এ document নেই)
+  // প্রিভিউ খোলা থাকলে body-তে ক্লাস বসাই — ছাপার CSS (শুধু কাগজ)
+  // আর ভাসমান বারগুলো লুকানো (sticky বিজ্ঞাপন, নিচের নেভ) এটার ওপর নির্ভর করে।
   useEffect(() => {
-    setMounted(true);
+    document.body.classList.add("de-print-preview-open");
+    return () => {
+      document.body.classList.remove("de-print-preview-open");
+    };
   }, []);
 
-  // প্রিভিউ খুললেই কাগজটা চোখের সামনে আনি — convert-এর পর এডিটরে
-  // নিচে স্ক্রল করা থাকলে কাগজটা ফোল্ডের নিচে পড়ে যেত
+  // প্রিভিউ বসার সঙ্গে সঙ্গে কাগজটা চোখের সামনে আনি — convert-এর সময়
+  // পেজ নিচে স্ক্রল করা থাকলে কাগজটা ফোল্ডের নিচে পড়ে যেত
   useEffect(() => {
-    if (!mounted) return;
+    containerRef.current?.scrollIntoView({ block: "start", behavior: "auto" });
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [mounted]);
+  }, []);
 
   // ফোনের পর্দায় A4 কাগজটা পুরো দেখাতে builder-এর মতো স্কেল করি
   // (ছাপায় paper.css zoom:1 বাধ্যতামূলক, তাই স্কেল ছাপায় ধরে না)
   const [pw] = paperDimensions(s);
   useEffect(() => {
-    if (!mounted) return;
     const el = previewRef.current;
     if (!el) return;
     const calculate = () =>
@@ -114,20 +123,19 @@ export default function DocxPrintPreview({
     observer.observe(el);
     calculate();
     return () => observer.disconnect();
-  }, [mounted, pw]);
+  }, [pw]);
 
   // প্রিভিউ বসার পর মোবাইল প্রিন্ট শিট নিজে থেকেই খুলে দিই
   useEffect(() => {
-    if (!mounted) return;
     const t = setTimeout(() => window.print(), 900);
     return () => clearTimeout(t);
-  }, [mounted]);
+  }, []);
 
   const first = parts[0];
-  if (!mounted || !first) return null;
+  if (!first) return null;
 
-  return createPortal(
-    <div className="de-print-portal">
+  return (
+    <div className="de-print-inline" ref={containerRef}>
       <div className="de-print-actions" data-noprint>
         <span className="de-print-count">
           {items.length}টি প্রশ্ন · A4 · প্রিন্ট-রেডি
@@ -165,7 +173,6 @@ export default function DocxPrintPreview({
           readOnly
         />
       </div>
-    </div>,
-    document.body,
+    </div>
   );
 }

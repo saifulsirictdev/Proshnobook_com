@@ -490,10 +490,12 @@
   }
 }
 
-/* প্রিন্ট প্রিভিউ — convert-এর পর কাগজ + প্রিন্ট বোতাম (body-র পোর্টাল) */
-.de-print-portal {
+/* প্রিন্ট প্রিভিউ — convert-এর পর কাগজ + প্রিন্ট বোতাম (এডিটরের জায়গায় ইনলাইন) */
+.de-print-inline {
   background: #fff;
   min-height: 100vh;
+  /* scrollIntoView-এ কাগজটা sticky topbar-এর (৭৬px) নিচে না ঢুকে যায় */
+  scroll-margin-top: 84px;
 }
 .de-print-actions {
   display: flex;
@@ -545,16 +547,54 @@
   padding: 6px 2px;
 }
 
-/* ছাপার সময় শুধু কাগজ — পোর্টাল ছাড়া আর কিছু নয় */
+/* ছাপার সময় শুধু কাগজ — শেলের কিছু নয়।
+   প্রিভিউ খোলা থাকলে body-তে de-print-preview-open ক্লাস থাকে।
+   paper.css-ও ছাপায় header/footer/nav/[data-noprint]/.fixed লুকায়;
+   এখানে শুধু সেগুলো ঢাকি যা paper.css ধরে না — fixed সাইডবার
+   (aside, .fixed ক্লাস নেই), .ws-main-এর ২২৪px বাম মার্জিন,
+   .ws-content-এর প্যাডিং। */
 @media print {
   @page {
     size: A4;
     margin: 0;
   }
-  body:has(> .de-print-portal) > *:not(.de-print-portal) {
+  body.de-print-preview-open .de-print-actions,
+  body.de-print-preview-open .ws-sidebar,
+  body.de-print-preview-open .ws-topbar,
+  body.de-print-preview-open .ws-footer,
+  body.de-print-preview-open .ws-view-switch,
+  body.de-print-preview-open .ws-skip,
+  body.de-print-preview-open .qm-site-header,
+  body.de-print-preview-open .qm-site-footer,
+  body.de-print-preview-open .qm-bottom-nav,
+  body.de-print-preview-open .qm-ad-sticky-bar,
+  body.de-print-preview-open .qm-whatsapp-float,
+  body.de-print-preview-open #qm-social-bar-root {
     display: none !important;
   }
-  .de-print-actions {
-    display: none !important;
+  /* সাইডবার লুকালে তার ২২৪px জায়গাটাও ছাড়তে হবে, নইলে কাগজ ডানে সরে যায় */
+  body.de-print-preview-open .ws-main {
+    margin-left: 0 !important;
   }
+  body.de-print-preview-open .ws-content {
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+  body.de-print-preview-open .ws-shell {
+    min-height: 0 !important;
+  }
+  body.de-print-preview-open .de-print-inline {
+    min-height: 0 !important;
+  }
+}
+
+/* প্রিভিউ খোলা থাকলে ভাসমান বারগুলো কাগজের ওপর পড়ে না —
+   খালি sticky বিজ্ঞাপন-বার (ডেস্কটপে ৭২৮px সাদা পিল, মোবাইলে নিচের
+   পুরো বার), নিচের নেভ, WhatsApp বোতাম, সোশ্যাল-বার। */
+body.de-print-preview-open .qm-ad-sticky-bar,
+body.de-print-preview-open .qm-bottom-nav,
+body.de-print-preview-open .qm-whatsapp-float,
+body.de-print-preview-open .ws-view-switch,
+body.de-print-preview-open #qm-social-bar-root {
+  display: none !important;
 }
