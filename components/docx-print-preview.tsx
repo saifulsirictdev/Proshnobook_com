@@ -49,7 +49,6 @@ export default function DocxPrintPreview({
   onEditInBuilder: () => void;
 }) {
   const [previewScale, setPreviewScale] = useState(1);
-  const [hitInfo, setHitInfo] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -70,25 +69,6 @@ export default function DocxPrintPreview({
       builder?.removeEventListener("click", onEditInBuilder);
     };
   }, [onBack, onEditInBuilder]);
-
-  // ডিবাগ: ফেরার বোতামের মাঝখানে আসলে কোন এলিমেন্টটা ক্লিক পায়, সেটা
-  // মেপে দেখাই (ক্লিক কেন কাজ করছে না, তা ধরতে)। সাময়িক — কারণ পাওয়া
-  // গেলেই সরিয়ে ফেলা হবে।
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      const b = backRef.current;
-      if (!b) return;
-      const r = b.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-      const hitDesc = hit
-        ? `${hit.tagName}.${(hit.className || "").toString().split(" ")[0]}`
-        : "কিছুই না";
-      setHitInfo(
-        `ফেরার বোতামের মাঝে ক্লিক পায়: ${hitDesc} (বোতাম নিজে? ${hit === b ? "হ্যাঁ" : "না"})`
-      );
-    }, 600);
-    return () => window.clearTimeout(t);
-  }, []);
 
   // builder-এর মতোই settings বানাই: ডিফল্ট + নির্বাচিত হেডার
   const s: PaperSettings = useMemo(() => {
@@ -163,11 +143,12 @@ export default function DocxPrintPreview({
     return () => observer.disconnect();
   }, [pw]);
 
-  // প্রিভিউ বসার পর মোবাইল প্রিন্ট শিট নিজে থেকেই খুলে দিই
-  useEffect(() => {
-    const t = setTimeout(() => window.print(), 900);
-    return () => clearTimeout(t);
-  }, []);
+  // প্রিভিউ খুললেই window.print() আর স্বয়ংক্রিয়ভাবে চালাই না — প্রিন্ট
+  // শিট খোলা থাকলে পাতা modal হয়ে যায়, ফেরার/builder বোতামে ক্লিক
+  // পৌঁছায় না (live-এ ৫ বার যাচাইয়ে এটাই দেখা গেছে: ৯০০ms-এর auto-print-
+  // এর পর দুটো বোতামই নিষ্ক্রিয়, অথচ ক্লিক বোতামের উপরেই পড়ছিল)।
+  // প্রিন্ট এখন "প্রিন্ট করুন" বোতাম চাপলে খোলে; শিট বন্ধ করলে ফেরার
+  // বোতাম সঙ্গে সঙ্গে কাজ করে।
 
   const first = parts[0];
   if (!first) return null;
@@ -204,14 +185,6 @@ export default function DocxPrintPreview({
           builder-এ সম্পাদনা করুন
         </button>
       </div>
-      {hitInfo ? (
-        <div
-          data-noprint
-          style={{ fontSize: 11, color: "#888", padding: "2px 12px" }}
-        >
-          ডিবাগ: {hitInfo}
-        </div>
-      ) : null}
       <div ref={previewRef}>
         <PaperPreview
           s={s}
