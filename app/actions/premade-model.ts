@@ -2,6 +2,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import {
+  ensurePremadeTable,
   pickPremadeModel,
   premadeItems,
   premadeSettings,
@@ -20,6 +21,7 @@ export async function pickPremadeModelAction(category: string, subject: string, 
     return { ok: false as const, error: "শিক্ষক অ্যাকাউন্টে লগইন করুন।" };
 
   try {
+    await ensurePremadeTable(db);
     const rows = (await db.premadeModel.findMany({
       where: { category, subject, variant },
       orderBy: { createdAt: "desc" },

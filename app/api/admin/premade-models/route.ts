@@ -1,6 +1,7 @@
 import { admin } from "@/lib/guard";
 import { db } from "@/lib/db";
 import {
+  ensurePremadeTable,
   parsePremadeModel,
   premadeModelSchema,
   type PremadeModelInput,
@@ -28,6 +29,11 @@ export async function GET(req: Request) {
     await admin();
   } catch {
     return reply({ error: "শুধু Admin-এর অনুমতি আছে।" }, 403);
+  }
+  try {
+    await ensurePremadeTable(db);
+  } catch {
+    return reply({ error: "ডেটাবেস প্রস্তুত হচ্ছে, আবার চেষ্টা করুন।" }, 503);
   }
   try {
     const url = new URL(req.url);
@@ -85,6 +91,12 @@ export async function POST(req: Request) {
         { error: e instanceof Error ? e.message : "JSON যাচাই হয়নি।" },
         400,
       );
+    }
+
+    try {
+      await ensurePremadeTable(db);
+    } catch {
+      return reply({ error: "ডেটাবেস প্রস্তুত হচ্ছে, আবার চেষ্টা করুন।" }, 503);
     }
 
     if (body.action === "check") {
