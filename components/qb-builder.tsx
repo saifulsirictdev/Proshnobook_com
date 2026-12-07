@@ -245,6 +245,21 @@ export default function QbBuilder({
       setLoading(false);
       return;
     }
+    // Premade (admin-imported) model: items are stored directly in
+    // localStorage, not in the question-bank DB. Load them as-is and skip
+    // the /api/qb/questions fetch.
+    try {
+      const premadeRaw = localStorage.getItem("qb:premade-items");
+      if (premadeRaw) {
+        const premadeItems = JSON.parse(premadeRaw) as PaperItem[];
+        if (Array.isArray(premadeItems) && premadeItems.length) {
+          setItems(premadeItems);
+          setReady(true);
+          setLoading(false);
+          return;
+        }
+      }
+    } catch {}
     let ids: unknown = [];
     try {
       ids = JSON.parse(localStorage.getItem("qb:selected") || "[]");

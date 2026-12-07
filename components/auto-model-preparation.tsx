@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { prepareAutoModel } from "@/app/actions/auto-model";
+import { pickPremadeModelAction } from "@/app/actions/premade-model";
 import { appendModelHistory, modelHistoryKey } from "@/lib/auto-model-insights";
 import { resolveSyllabusSelection } from "@/lib/auto-model-syllabus";
 import type { SyllabusSelection } from "@/lib/auto-model-syllabus-schema";
@@ -48,6 +49,49 @@ export default function AutoModelPreparation({
       catch { setError("সিলেবাস/মানবণ্টন যাচাই করুন।");return; }
       try {
         setStage(1);
+
+        // Try the admin-imported premade pool first. If a ready model exists
+        // for this category/subject/variant, pick it randomly and load it into
+        // the editor as-is — no DB assembly, no AI, no quota.
+        const premade = await pickPremadeModelAction(category, subject, variant);
+        if (premade.ok) {
+          try {
+            localStorage.setItem(
+              "qb:settings",
+              JSON.stringify(premade.model.settings),
+            );
+            localStorage.setItem(
+              "qb:selected",
+              JSON.stringify(
+                premade.model.items.map((q: { id: string }) => q.id),
+              ),
+            );
+            // Premade items are not in the question bank DB, so the editor
+            // cannot fetch them by ID. Store the full item set for direct use.
+            localStorage.setItem(
+              "qb:premade-items",
+              JSON.stringify(premade.model.items),
+            );
+          } catch {
+            setError("ব্রাউজারে নির্বাচন সংরক্ষণ করা যায়নি। স্টোরেজ পরীক্ষা করুন।");
+            return;
+          }
+          // History is best-effort and cannot break a successfully stored model.
+          try {
+            const historyKey = modelHistoryKey(category, subject, variant);
+            localStorage.setItem(
+              historyKey,
+              appendModelHistory(
+                localStorage.getItem(historyKey),
+                premade.model.items.map((q: { id: string }) => q.id),
+              ),
+            );
+          } catch { /* Existing model/checkout still works with browser storage limits. */ }
+          setStage(2);
+          router.replace("/question-builder/build");
+          return;
+        }
+        // Pool empty for this scope — fall through to the existing DB + AI flow.
         let result:Awaited<ReturnType<typeof prepareAutoModel>>|undefined;
         for(let step=0;step<101;step++){
           if(stopped)return;
