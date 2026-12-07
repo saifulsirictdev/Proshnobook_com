@@ -25,7 +25,6 @@ import {
   LifeBuoy,
   FileLock2,
   Store,
-  Radio,
 } from "lucide-react";
 
 const items = [
@@ -39,14 +38,13 @@ const items = [
   ["Media", "/admin/media", Images],
   ["Notices", "/admin/notices", Megaphone],
   ["Materials & Videos", "/admin/pdf", FileUp],
-  ["সফটওয়্যার Questions", "/admin/ai", Sparkles],
+  ["AI Questions", "/admin/ai", Sparkles],
   ["Model Tests", "/admin/tests", ListChecks],
   ["Users", "/admin/users", Users],
   ["Site settings", "/admin/settings", Settings],
   ["Edit / Delete", "/admin/manage", Pencil],
   ["পরিসংখ্যান / Overview", "/admin/overview", BarChart3],
   ["হোমপেজ ক্যাটালগ নিয়ন্ত্রণ", "/admin/catalog", Library],
-  ["বিজ্ঞাপন নিয়ন্ত্রণ", "/admin/ads", Radio],
   ["মার্কেটপ্লেস অনুমোদন", "/admin/marketplace", Store],
   ["বিক্রির আয় উত্তোলন", "/admin/withdrawals", Banknote],
   ["মার্কেটপ্লেস আর্থিক রসিদ", "/admin/marketplace-revenue", ReceiptText],
@@ -63,6 +61,8 @@ const menuGroups = [
     title: "মডেল টেস্ট",
     links: [
       ["মডেল টেস্ট ম্যানেজ", "/admin/model-test"],
+      ["প্রস্তুত মডেল ইম্পোর্ট", "/admin/model-test/premade-import"],
+      ["প্রস্তুত মডেল পুল", "/admin/model-test/premade"],
       ["পাবলিক ফিড", "/model-test"],
       ["Global Leaderboard", "/model-test/leaderboard"],
     ],
