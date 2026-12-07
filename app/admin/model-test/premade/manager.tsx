@@ -12,10 +12,10 @@ type Row = {
   minutes: number;
   totalMarks: number;
   source: string;
-  createdAt: string;
+  createdAt: Date | string;
 };
 
-function formatDateTime(d: string) {
+function formatDateTime(d: Date | string) {
   return new Date(d).toLocaleString("bn-BD", {
     day: "numeric",
     month: "short",
