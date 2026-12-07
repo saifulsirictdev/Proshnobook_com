@@ -333,3 +333,19 @@ model ApiUsage {
   count Int @default(1)
   createdAt DateTime @default(now())
 }
+
+// Admin-imported ready model tests (JSON). The auto-model flow picks one
+// randomly for a given category/subject/variant instead of assembling from DB.
+model PremadeModel {
+  id         String   @id @default(cuid())
+  category   String
+  subject    String
+  variant    String
+  title      String
+  minutes    Int
+  totalMarks Int
+  items      Json
+  settings   Json
+  source     String   @default("admin-import")
+  createdAt  DateTime @default(now())
+}
