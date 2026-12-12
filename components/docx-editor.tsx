@@ -23,7 +23,7 @@ import {
   Search,
   Volume2,
 } from "lucide-react";
-import { docxFileToText } from "@/lib/docx-to-text";
+import { docxFileToHtml } from "@/lib/docx-to-text";
 import { parseQuestionsEngine, toPaperItems } from "@/lib/question-parse";
 import { defaults, type PaperItem, type PaperSettings } from "@/lib/paper-builder";
 import { withDefaultHeader } from "@/lib/default-paper-header";
@@ -1245,11 +1245,14 @@ export default function DocxEditor({
     setBusy(true);
     setMsg("");
     try {
-      const text = await docxFileToText(file);
+      // মূল DOCX ফাইলটি অপরিবর্তিত রেখে কাঠামোসহ HTML প্রিভিউ তৈরি করি।
+      // এতে টেবিল, এমবেড করা ছবি, তালিকা ও সাধারণ inline formatting থাকে।
+      const html = await docxFileToHtml(file);
       const el = pageRef.current;
-      if (el) el.innerHTML = textToHtml(text);
+      if (!el) throw Error("ডকুমেন্ট এডিটর পাওয়া যায়নি।");
+      el.innerHTML = html;
       updateWordCount();
-      setMsg("docx লোড হয়েছে।");
+      setMsg("DOCX লোড হয়েছে—টেবিল, ছবি ও সমর্থিত ফরম্যাটিং রাখা হয়েছে।");
     } catch (err: any) {
       setMsg(err?.message || "docx পড়তে ব্যর্থ।");
     } finally {
