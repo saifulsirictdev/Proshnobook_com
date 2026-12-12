@@ -109,9 +109,9 @@ export default function VoiceQuestionBuilder() {
         <a href="/" className="text-sm font-semibold text-emerald-700 hover:underline">← হোমপেজে ফিরুন</a>
         <div className="mt-5 flex items-center gap-3">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-violet-700"><Sparkles size={25}/></span>
-          <div><p className="text-xs font-bold tracking-wide text-violet-700">AI QUESTION MAKER</p><h1 className="text-2xl font-bold text-slate-900 md:text-3xl">কথা বলে প্রশ্ন বানান</h1></div>
+          <div><p className="text-xs font-bold tracking-wide text-violet-700">SMART QUESTION MAKER</p><h1 className="text-2xl font-bold text-slate-900 md:text-3xl">কথা বলে প্রশ্ন বানান</h1></div>
         </div>
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">আপনার প্রয়োজনটি লিখুন অথবা মাইক্রোফোনে বলুন। AI প্রশ্ন তৈরি করবে। Preview-তে প্রশ্ন সম্পাদনা করে তারপর আগের Question Builder Editor-এ পাঠাতে পারবেন।</p>
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">আপনার প্রয়োজনটি লিখুন অথবা মাইক্রোফোনে বলুন। সফটওয়্যার প্রশ্ন তৈরি করবে। Preview-তে প্রশ্ন সম্পাদনা করে তারপর আগের Question Builder Editor-এ পাঠাতে পারবেন।</p>
       </div>
 
       <section className="rounded-2xl border border-violet-200 bg-white p-4 shadow-sm md:p-6">
@@ -122,7 +122,7 @@ export default function VoiceQuestionBuilder() {
             {listening ? <MicOff size={17}/> : <Mic size={17}/>} {listening ? "শোনা বন্ধ করুন" : "কথা বলে নির্দেশ দিন"}
           </button>
           <button type="button" disabled={busy} onClick={generate} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-violet-700 px-5 py-2 text-sm font-bold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60">
-            {busy ? <RefreshCw className="animate-spin" size={17}/> : <Sparkles size={17}/>} {busy ? "প্রশ্ন তৈরি হচ্ছে…" : "AI দিয়ে প্রশ্ন তৈরি করুন"}
+            {busy ? <RefreshCw className="animate-spin" size={17}/> : <Sparkles size={17}/>} {busy ? "প্রশ্ন তৈরি হচ্ছে…" : "প্রশ্ন তৈরি করুন"}
           </button>
         </div>
         {listening && <p role="status" className="mt-3 text-sm text-red-700">শুনছি… বাংলায় বলুন। শেষ হলে “শোনা বন্ধ করুন” চাপুন।</p>}
