@@ -88,7 +88,10 @@ export function parseQuestionsEngine(raw: string): ParsedQuestions {
     mcqSection = text.slice(0, cqIdx);
     cqSection = text.slice(cqIdx);
   } else {
-    mcqSection = text;
+    // DOCX-এ অনেক সময় "সৃজনশীল প্রশ্ন" শিরোনাম থাকে না; উদ্দীপক থাকলে
+    // সেটিকে সৃজনশীল অংশ হিসেবে ধরি, নইলে আগের MCQ আচরণ বজায় রাখি।
+    if (/উদ্দীপক/.test(text)) cqSection = text;
+    else mcqSection = text;
   }
 
   // 📝 ১. বহুনির্বাচনি (MCQ) - বাংলা ও ইংরেজি উভয় অপশন সাপোর্ট
@@ -146,28 +149,40 @@ export function parseQuestionsEngine(raw: string): ParsedQuestions {
     });
   }
 
-  // 🧠 ৩. সৃজনশীল প্রশ্ন পার্সিং (১ থেকে ১৯, উদ্দীপক + ক, খ, গ, ঘ)
+  // 🧠 ৩. সৃজনশীল প্রশ্ন: DOCX-এ (ক), ক), (খ), খ) — দুই রকমই থাকে।
+  // ঘ-উপপ্রশ্ন না থাকলেও ক/খ/গ থাকলে প্রশ্নটি গ্রহণ করি।
   if (cqSection) {
     const chunks = sliceByQuestionNumbers(cqSection);
     chunks.forEach((chunk, idx) => {
-      const k = chunk.search(/\(ক\)/);
-      const kh = chunk.search(/\(খ\)/);
-      const g = chunk.search(/\(গ\)/);
-      const gh = chunk.search(/\(ঘ\)/);
+      const marker = (letter: string) => {
+        const re = new RegExp(`(?:^|\\n)\\s*\\(?${letter}\\)?[.)।]\\s*`, "m");
+        const match = re.exec(chunk);
+        return match ? { index: match.index, contentStart: match.index + match[0].length } : null;
+      };
+      const k = marker("ক");
+      const kh = marker("খ");
+      const g = marker("গ");
+      const gh = marker("ঘ");
 
-      if (k !== -1 && kh !== -1 && g !== -1 && gh !== -1 && k < kh && kh < g && g < gh) {
-        const stimulus = clean(chunk.slice(0, k)).replace(/^[০-৯\d]{1,3}\s*[।\.\)]\s*/, "");
-        const subK = clean(chunk.slice(k, kh)).replace(/^\(ক\)\s*/, "");
-        const subKh = clean(chunk.slice(kh, g)).replace(/^\(খ\)\s*/, "");
-        const subG = clean(chunk.slice(g, gh)).replace(/^\(গ\)\s*/, "");
-        const subGh = clean(chunk.slice(gh)).replace(/^\(ঘ\)\s*/, "");
-
-        const fullCq = `${stimulus}\n\n(ক) ${subK}\n(খ) ${subKh}\n(গ) ${subG}\n(ঘ) ${subGh}`;
+      if (k && kh && g && k.index < kh.index && kh.index < g.index && (!gh || g.index < gh.index)) {
+        const stimulus = clean(chunk.slice(0, k.index)).replace(/^[০-৯\\d]{1,3}\\s*[।\\.\\)]\\s*/, "");
+        const subK = clean(chunk.slice(k.contentStart, kh.index));
+        const subKh = clean(chunk.slice(kh.contentStart, g.index));
+        const subG = clean(chunk.slice(g.contentStart, gh?.index ?? chunk.length));
+        const subGh = gh ? clean(chunk.slice(gh.contentStart)) : "";
+        const fullCq = [
+          stimulus,
+          "",
+          `(ক) ${subK}`,
+          `(খ) ${subKh}`,
+          `(গ) ${subG}`,
+          ...(gh ? [`(ঘ) ${subGh}`] : []),
+        ].filter((line, lineIndex) => lineIndex < 2 || !/^\\(ঘ\\) $/.test(line)).join("\\n");
 
         cqs.push({
           id: `cq-${idx + 1}`,
           text: fullCq,
-          options: { ক: subK, খ: subKh, গ: subG, ঘ: subGh },
+          options: { ক: subK, খ: subKh, গ: subG, ...(gh ? { ঘ: subGh } : {}) },
           correct: "",
           sourceType: "CQ",
         });
