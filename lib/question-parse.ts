@@ -155,7 +155,7 @@ export function parseQuestionsEngine(raw: string): ParsedQuestions {
     const chunks = sliceByQuestionNumbers(cqSection);
     chunks.forEach((chunk, idx) => {
       const marker = (letter: string) => {
-        const re = new RegExp(String.raw\`(?:^|\n)\s*\(?\${letter}\)?[.)।]\s*\`, "m");
+        const re = new RegExp(`(?:^|\\n)\\s*\\(?${letter}\\)?[.)।]\\s*`, "m");
         const match = re.exec(chunk);
         return match ? { index: match.index, contentStart: match.index + match[0].length } : null;
       };
@@ -165,22 +165,15 @@ export function parseQuestionsEngine(raw: string): ParsedQuestions {
       const gh = marker("ঘ");
 
       if (k && kh && g && k.index < kh.index && kh.index < g.index && (!gh || g.index < gh.index)) {
-        const stimulus = clean(chunk.slice(0, k.index)).replace(/^[০-৯\d]{1,3}\s*[।.)]\s*/, "");
+        const stimulus = clean(chunk.slice(0, k.index)).replace(/^[০-৯\\d]{1,3}\\s*[।.)]\\s*/, "");
         const subK = clean(chunk.slice(k.contentStart, kh.index));
         const subKh = clean(chunk.slice(kh.contentStart, g.index));
         const subG = clean(chunk.slice(g.contentStart, gh?.index ?? chunk.length));
         const subGh = gh ? clean(chunk.slice(gh.contentStart)) : "";
-        const fullCq = [
-          stimulus,
-          "",
-          \`(ক) \${subK}\`,
-          \`(খ) \${subKh}\`,
-          \`(গ) \${subG}\`,
-          ...(gh ? [\`(ঘ) \${subGh}\`] : []),
-        ].join("\n");
+        const fullCq = [stimulus, "", "(ক) " + subK, "(খ) " + subKh, "(গ) " + subG, ...(gh ? ["(ঘ) " + subGh] : [])].join("\n");
 
         cqs.push({
-          id: \`cq-\${idx + 1}\`,
+          id: `cq-${idx + 1}`,
           text: fullCq,
           options: { ক: subK, খ: subKh, গ: subG, ...(gh ? { ঘ: subGh } : {}) },
           correct: "",
@@ -189,7 +182,6 @@ export function parseQuestionsEngine(raw: string): ParsedQuestions {
       }
     });
   }
-
   return { mcqs, shorts, cqs };
 }
 
