@@ -129,6 +129,7 @@ export default function DocxEditor({
   // (কিছু না বাছা থাকলে null — তখন শুধু হালকা হিন্ট দেখাই)
   const liveHeader = hbSettings.header.enabled ? hbSettings.header : null;
   const [busy, setBusy] = useState(false);
+  const [printHtml, setPrintHtml] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [fmt, setFmt] = useState({ bold: false, italic: false, underline: false });
   const [showMarks, setShowMarks] = useState(false);
@@ -1288,18 +1289,16 @@ export default function DocxEditor({
     }
   }
 
-  // মোবাইল ব্রাউজারসহ বর্তমান ট্যাব থেকেই প্রিন্ট ডায়ালগ চালু করি।
+  // প্রথমে আলাদা প্রিন্ট-পেজের মতো প্রিভিউ দেখাই; সেখানকার বোতাম থেকে
+  // ব্যবহারকারী নিজে Print ডায়ালগ চালু করবেন। এতে মোবাইল ব্রাউজারে
+  // toolbar click থেকে window.print() সরাসরি চালানোর ব্যর্থতা এড়ানো যায়।
   function printDocument() {
-    if (typeof window === "undefined" || typeof window.print !== "function") {
-      setMsg("এই ব্রাউজারে Print সুবিধা চালু নেই। Chrome-এ পেজটি খুলে চেষ্টা করুন।");
+    const sheet = pageRef.current?.parentElement;
+    if (!sheet) {
+      setMsg("প্রিন্ট করার ডকুমেন্ট পাওয়া যায়নি। DOCX আবার আপলোড করুন।");
       return;
     }
-    try {
-      window.focus();
-      window.print();
-    } catch (err: any) {
-      setMsg("প্রিন্ট চালু করা যায়নি: " + (err?.message || "ব্রাউজারের Print অনুমতি পরীক্ষা করুন।"));
-    }
+    setPrintHtml(sheet.innerHTML);
   }
 
   // প্রশ্নপত্রে রূপান্তর — callback async হলেও সম্পন্ন হওয়া পর্যন্ত loading রাখি।
@@ -1331,6 +1330,25 @@ export default function DocxEditor({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (printHtml !== null) {
+    return (
+      <div className="de-root de-standalone-print-root">
+        <div className="de-standalone-print-actions" data-noprint>
+          <button type="button" onClick={() => setPrintHtml(null)}>← সম্পাদনায় ফিরুন</button>
+          <strong>প্রিন্ট প্রিভিউ · A4</strong>
+          <button type="button" className="primary" onClick={() => window.print()}>
+            <Printer size={18} /> প্রিন্ট করুন
+          </button>
+        </div>
+        <main className="de-document-area">
+          <div className="de-page-wrap">
+            <div className="de-page-sheet" dangerouslySetInnerHTML={{ __html: printHtml }} />
+          </div>
+        </main>
+      </div>
+    );
   }
 
   return (
