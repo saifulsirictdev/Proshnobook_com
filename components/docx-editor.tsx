@@ -114,6 +114,7 @@ export default function DocxEditor({
 }) {
   const [tab, setTab] = useState<TabId>("home");
   const pageRef = useRef<HTMLDivElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const [font, setFont] = useState("Times New Roman");
   const [size, setSize] = useState("11");
   const [zoom, setZoom] = useState(1);
@@ -1361,6 +1362,19 @@ export default function DocxEditor({
           compact
           repository={docxHeaderRepository}
         />
+      </div>
+
+      {/* হেডারের ঠিক নিচে DOCX আপলোড ও প্রিন্ট শর্টকাট */}
+      <div className="de-document-actions" role="toolbar" aria-label="ডকুমেন্ট অ্যাকশন">
+        <button type="button" className="de-document-action-upload" onClick={() => uploadInputRef.current?.click()} disabled={busy}>
+          <FileUp size={19} />
+          <span>{busy ? "DOCX লোড হচ্ছে…" : "DOCX Upload"}</span>
+        </button>
+        <input ref={uploadInputRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={onUpload} />
+        <button type="button" className="de-document-action-print" onClick={() => window.print()}>
+          <Printer size={19} />
+          <span>Print</span>
+        </button>
       </div>
 
       {/* ২. ডাইনামিক টুলবার (ট্যাব ভিত্তিক রিবন) */}
