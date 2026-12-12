@@ -31,7 +31,7 @@ export default function PdfLibraryHome({ papers, catalog, initial }: {
       <section className="ph-create" aria-label="প্রশ্নপত্র তৈরির পদ্ধতি">
         <Link href="/question-builder/voice" className="ph-create-card ph-create-voice">
           <span className="ph-create-icon"><Mic size={26} aria-hidden="true" /></span>
-          <span className="ph-create-copy"><small>AI-কে বলুন, প্রশ্ন তৈরি করুন</small><strong>কথা বলে প্রশ্ন বানান</strong><span>কথা বলে বা লিখে নির্দেশ দিন, Preview দেখে Editor-এ নিন</span></span>
+          <span className="ph-create-copy"><small>নির্দেশ দিন, প্রশ্ন তৈরি করুন</small><strong>কথা বলে প্রশ্ন বানান</strong><span>কথা বলে বা লিখে নির্দেশ দিন, Preview দেখে Editor-এ নিন</span></span>
           <ArrowUpRight className="ph-create-arrow" size={23} aria-hidden="true" />
         </Link>
 
