@@ -22,6 +22,7 @@ import {
   Pilcrow,
   Search,
   Volume2,
+  Printer,
 } from "lucide-react";
 import { docxFileToHtml } from "@/lib/docx-to-text";
 import { parseQuestionsEngine, toPaperItems } from "@/lib/question-parse";
@@ -1788,6 +1789,15 @@ export default function DocxEditor({
               >
                 🗑️
                 <span>{clearArmed ? "নিশ্চিত করুন?" : "Clear"}</span>
+              </button>
+              <button
+                className="de-tool-btn"
+                onClick={() => window.print()}
+                title="ডকুমেন্ট প্রিন্ট করুন"
+                aria-label="ডকুমেন্ট প্রিন্ট করুন"
+              >
+                <Printer size={20} />
+                <span>Print</span>
               </button>
             </div>
           </div>
