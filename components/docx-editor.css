@@ -678,6 +678,7 @@ body.de-print-preview-open #qm-social-bar-root {
 }
 .de-document-action-upload:hover:not(:disabled) { background: #1d4ed8; }
 .de-document-action-print {
+  margin-left: auto;
   color: #1e293b;
   background: #fff;
 }
@@ -686,4 +687,87 @@ body.de-print-preview-open #qm-social-bar-root {
 @media (max-width: 480px) {
   .de-document-actions { padding: 8px 10px; gap: 8px; }
   .de-document-actions button { flex: 1; padding: 0 10px; }
+}
+
+
+/* DOCX Editor-এর নিজস্ব print layout: শুধু A4 ডকুমেন্টটি প্রিন্ট হবে */
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  html, body {
+    width: 210mm !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+  body * { visibility: hidden !important; }
+  body .de-root,
+  body .de-root .de-document-area,
+  body .de-root .de-document-area * {
+    visibility: visible !important;
+  }
+  body .de-root {
+    position: static !important;
+    display: block !important;
+    width: 210mm !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+  body .de-root .de-document-area {
+    display: block !important;
+    position: static !important;
+    width: 210mm !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body .de-root .de-page-wrap {
+    display: block !important;
+    position: static !important;
+    width: 210mm !important;
+    max-width: none !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    transform-origin: top left !important;
+    overflow: visible !important;
+  }
+  body .de-root .de-page-sheet {
+    width: 210mm !important;
+    min-height: 297mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    break-after: auto !important;
+  }
+  body .de-root .de-page-sheet * {
+    visibility: visible !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body .de-root .de-document-actions,
+  body .de-root .de-toolbar-container,
+  body .de-root .de-toolbar,
+  body .de-root .de-header-manager,
+  body .de-root header,
+  body .de-root nav,
+  body .de-root button,
+  body .de-root input,
+  body .de-root select,
+  body .de-root textarea {
+    display: none !important;
+  }
+  body .de-root .de-document-area,
+  body .de-root .de-page-sheet,
+  body .de-root .de-page-wrap {
+    color: #000 !important;
+  }
 }
