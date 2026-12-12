@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   try {
     const key = `ai-question-builder:${session.user.id}:${new Date().toISOString().slice(0, 13)}`;
     const usage = await db.apiUsage.upsert({ where: { key }, create: { key }, update: { count: { increment: 1 } } });
-    if (usage.count > 10) return NextResponse.json({ error: "প্রতি ঘণ্টায় সর্বোচ্চ ১০ বার AI প্রশ্ন তৈরি করা যাবে। পরে আবার চেষ্টা করুন।" }, { status: 429 });
+    if (usage.count > 10) return NextResponse.json({ error: "প্রতি ঘণ্টায় সর্বোচ্চ ১০ বার প্রশ্ন তৈরির সুবিধা ব্যবহার করা যাবে। পরে আবার চেষ্টা করুন।" }, { status: 429 });
 
     const result = await callDeepSeekJson(
       `তুমি বাংলাদেশের NCTB পাঠ্যক্রম সম্পর্কে সচেতন একজন অভিজ্ঞ বাংলা শিক্ষক ও প্রশ্নপ্রণেতা। ব্যবহারকারীর নির্দেশনা অনুসারে পরীক্ষায় ব্যবহারযোগ্য প্রশ্ন তৈরি করো। নির্দেশনা: ${parsed.data.instruction}
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     const payload = result.data as { questions?: Generated[] };
     if (!Array.isArray(payload?.questions) || payload.questions.length === 0 || payload.questions.length > 50) {
-      return NextResponse.json({ error: "AI থেকে ব্যবহারযোগ্য প্রশ্ন পাওয়া যায়নি। নির্দেশনা বদলে আবার চেষ্টা করুন।" }, { status: 502 });
+      return NextResponse.json({ error: "ব্যবহারযোগ্য প্রশ্ন পাওয়া যায়নি। নির্দেশনা বদলে আবার চেষ্টা করুন।" }, { status: 502 });
     }
 
     const items = payload.questions.map((q, index) => {
