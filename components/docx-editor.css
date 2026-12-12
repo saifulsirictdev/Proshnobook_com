@@ -598,3 +598,52 @@ body.de-print-preview-open .ws-view-switch,
 body.de-print-preview-open #qm-social-bar-root {
   display: none !important;
 }
+
+/* Uploaded DOCX content: retain Word tables and embedded pictures in the editor. */
+.de-page table {
+  border-collapse: collapse;
+  max-width: 100%;
+  width: 100%;
+  table-layout: auto;
+  margin: 12px 0;
+  break-inside: auto;
+}
+.de-page th,
+.de-page td {
+  border: 1px solid #777;
+  padding: 5px 7px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.de-page th {
+  font-weight: 700;
+  background: #f3f4f6;
+}
+.de-page td p,
+.de-page th p {
+  margin: 0 0 6px;
+}
+.de-page img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.de-page ul,
+.de-page ol {
+  padding-inline-start: 28px;
+  margin: 8px 0 14px;
+}
+.de-page li {
+  margin: 3px 0;
+}
+.de-page blockquote {
+  margin: 12px 24px;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid #cbd5e1;
+}
+.de-page a {
+  overflow-wrap: anywhere;
+}
+
