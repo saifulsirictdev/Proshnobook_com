@@ -42,6 +42,7 @@ const items = [
   ["Model Tests", "/admin/tests", ListChecks],
   ["Users", "/admin/users", Users],
   ["Site settings", "/admin/settings", Settings],
+  ["বিজ্ঞাপন (Ads)", "/admin/ads", Megaphone],
   ["Edit / Delete", "/admin/manage", Pencil],
   ["পরিসংখ্যান / Overview", "/admin/overview", BarChart3],
   ["হোমপেজ ক্যাটালগ নিয়ন্ত্রণ", "/admin/catalog", Library],
@@ -61,8 +62,6 @@ const menuGroups = [
     title: "মডেল টেস্ট",
     links: [
       ["মডেল টেস্ট ম্যানেজ", "/admin/model-test"],
-      ["প্রস্তুত মডেল ইম্পোর্ট", "/admin/model-test/premade-import"],
-      ["প্রস্তুত মডেল পুল", "/admin/model-test/premade"],
       ["পাবলিক ফিড", "/model-test"],
       ["Global Leaderboard", "/model-test/leaderboard"],
     ],
