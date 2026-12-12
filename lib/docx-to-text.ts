@@ -24,7 +24,7 @@ export async function docxFileToText(file: File): Promise<string> {
 export async function docxFileToHtml(file: File): Promise<string> {
   if (
     !file.type ||
-    (!/wordprocessingml|msword/i.test(file.type) && !/\\.docx?$/i.test(file.name))
+    (!/wordprocessingml|msword/i.test(file.type) && !/\.docx?$/i.test(file.name))
   ) {
     throw Error("এটি Word (.docx) ফাইল নয়। .docx ফাইল আপলোড করুন।");
   }
@@ -98,11 +98,11 @@ function sanitizeDocxHtml(html: string): string {
           node.removeAttribute(attr.name);
         }
       } else if (name === "src") {
-        if (!/^data:image\\/(png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=]+$/i.test(attr.value)) {
+        if (!/^data:image\/(png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=]+$/i.test(attr.value)) {
           node.removeAttribute(attr.name);
         }
       } else if (["width", "height", "colspan", "rowspan"].includes(name)) {
-        if (!/^\\d{1,4}(px|%)?$/.test(attr.value)) node.removeAttribute(attr.name);
+        if (!/^\d{1,4}(px|%)?$/.test(attr.value)) node.removeAttribute(attr.name);
       } else if (name === "dir" && !["ltr", "rtl", "auto"].includes(attr.value)) {
         node.removeAttribute(attr.name);
       } else if (name === "style") {
@@ -118,7 +118,7 @@ function sanitizeDocxHtml(html: string): string {
             if (
               !allowedStyles.has(property) ||
               !value ||
-              /url\\s*\\(|expression\\s*\\(|javascript:|@import/i.test(value)
+              /url\s*\(|expression\s*\(|javascript:|@import/i.test(value)
             ) return "";
             return `${property}: ${value}`;
           })
