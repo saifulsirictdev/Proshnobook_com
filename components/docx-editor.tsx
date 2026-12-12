@@ -1288,31 +1288,46 @@ export default function DocxEditor({
     }
   }
 
-  // প্রশ্নপত্রে রূপান্তর
-  function convert() {
+  // মোবাইল ব্রাউজারসহ বর্তমান ট্যাব থেকেই প্রিন্ট ডায়ালগ চালু করি।
+  function printDocument() {
+    if (typeof window === "undefined" || typeof window.print !== "function") {
+      setMsg("এই ব্রাউজারে Print সুবিধা চালু নেই। Chrome-এ পেজটি খুলে চেষ্টা করুন।");
+      return;
+    }
+    try {
+      window.focus();
+      window.print();
+    } catch (err: any) {
+      setMsg("প্রিন্ট চালু করা যায়নি: " + (err?.message || "ব্রাউজারের Print অনুমতি পরীক্ষা করুন।"));
+    }
+  }
+
+  // প্রশ্নপত্রে রূপান্তর — callback async হলেও সম্পন্ন হওয়া পর্যন্ত loading রাখি।
+  async function convert() {
     const el = pageRef.current;
-    if (!el) return;
+    if (!el) {
+      setMsg("ডকুমেন্ট এডিটর পাওয়া যায়নি। পেজটি Refresh করে আবার চেষ্টা করুন।");
+      return;
+    }
     const raw = el.innerText || "";
     if (!raw.trim()) {
-      setMsg("প্রশ্ন লিখুন বা docx লোড করুন।");
+      setMsg("প্রশ্ন লিখুন বা DOCX আপলোড করুন।");
       return;
     }
     setBusy(true);
-    setMsg("");
+    setMsg("প্রশ্নপত্র তৈরি হচ্ছে…");
     try {
       const { mcqs, shorts, cqs } = parseQuestionsEngine(raw);
       const items = toPaperItems({ mcqs, shorts, cqs }, `docx-${Date.now().toString(36)}`);
       if (!items.length) {
-        setMsg("প্রশ্ন আলাদা করা যায়নি। MCQ/সংক্ষিপ্ত/সৃজনশীল ফরম্যাট চেক করুন।");
-        setBusy(false);
+        setMsg("প্রশ্ন আলাদা করা যায়নি। MCQ/সংক্ষিপ্ত/সৃজনশীল প্রশ্নের নম্বর ও ফরম্যাট পরীক্ষা করুন।");
         return;
       }
-      // নির্বাচিত হেডার সেভ করে রাখি, প্রশ্নপত্রে পাঠাই — কিছু না
-      // বাছা থাকলে null যায়, builder তখন অটো ডিফল্ট হেডার বসায়
       save();
-      onConvert(items, hbSettings.header.enabled ? hbSettings.header : null);
+      await Promise.resolve(onConvert(items, hbSettings.header.enabled ? hbSettings.header : null));
+      setMsg(`সফল! ${items.length}টি প্রশ্ন প্রশ্নপত্রে পাঠানো হয়েছে।`);
     } catch (err: any) {
-      setMsg("রূপান্তর ত্রুটি: " + (err?.message || "অজানা"));
+      setMsg("প্রশ্নপত্র তৈরি করা যায়নি: " + (err?.message || "অজানা ত্রুটি"));
     } finally {
       setBusy(false);
     }
@@ -1371,7 +1386,7 @@ export default function DocxEditor({
           <span>{busy ? "DOCX লোড হচ্ছে…" : "DOCX Upload"}</span>
         </button>
         <input ref={uploadInputRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={onUpload} />
-        <button type="button" className="de-document-action-print" onClick={() => window.print()}>
+        <button type="button" className="de-document-action-print" onClick={printDocument}>
           <Printer size={19} />
           <span>Print</span>
         </button>
@@ -2187,7 +2202,7 @@ export default function DocxEditor({
         <span className="de-convert-msg">
           {msg || `Word count: ${wordCount}`}
         </span>
-        <button onClick={convert} disabled={busy}>
+        <button type="button" onClick={convert} disabled={busy}>
           {busy ? "প্রক্রিয়া চলছে…" : "প্রশ্নপত্র বানান →"}
         </button>
       </div>
