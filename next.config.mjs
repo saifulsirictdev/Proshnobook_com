@@ -1,3 +1,5 @@
+const bundledQuestionBankJson = ["./content/question-bank/**/*.json"];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
@@ -20,6 +22,14 @@ const nextConfig = {
         ],
       },
     ];
+  },
+  outputFileTracingExcludes: {
+    "/admin/questions": bundledQuestionBankJson,
+    "/admin/questions/import": bundledQuestionBankJson,
+    "/api/admin/pending-import": bundledQuestionBankJson,
+    ...(process.env.NETLIFY === "true"
+      ? { "**": ["**/node_modules/@img/sharp{,-libvips}-linuxmusl-*/**/*"] }
+      : {}),
   },
   outputFileTracingIncludes: {
     "/api/qb/extract-pdf": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],

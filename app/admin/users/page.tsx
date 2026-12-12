@@ -10,6 +10,8 @@ export default async function Page() {
   if (me?.role !== "ADMIN") redirect("/admin");
 
   const users = await db.user.findMany({ orderBy: { createdAt: "desc" }, take: 300 });
+  // সুপার অ্যাডমিনের ইমেইল কোডে না রেখে সার্ভারের ADMIN_EMAIL env থেকে নেওয়া হয়
+  const superAdminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
 
   return (
     <div className="rounded-2xl bg-white p-5 shadow-sm font-sans">
@@ -21,7 +23,7 @@ export default async function Page() {
       <ul className="grid gap-2">
         {users.map((u) => {
           // 🔒 মূল সুপার অ্যাডমিন শনাক্তকরণ
-          const isSuperAdmin = u.email?.toLowerCase() === "smict9897@gmail.com";
+          const isSuperAdmin = !!superAdminEmail && u.email?.toLowerCase() === superAdminEmail;
           const isMe = u.id === me.id || (me?.email && u.email?.toLowerCase() === me.email.toLowerCase());
 
           return (
@@ -36,7 +38,7 @@ export default async function Page() {
                 </p>
               </div>
 
-              {/* 🎯 ১. smict9897 এর জন্য ড্রপডাউন বন্ধ এবং স্থায়ী লক ব্যাজ */}
+              {/* 🎯 ১. সুপার অ্যাডমিনের জন্য ড্রপডাউন বন্ধ এবং স্থায়ী লক ব্যাজ */}
               {isSuperAdmin ? (
                 <span className="rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1 text-xs font-bold tracking-tight flex items-center gap-1 shadow-xs">
                   🔒 সুপার অ্যাডমিন (ডিফল্ট)
