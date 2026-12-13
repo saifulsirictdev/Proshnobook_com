@@ -1319,7 +1319,7 @@ export default function DocxEditor({
 
     const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
       .map((node) => (node as HTMLElement).outerHTML)
-      .join("\\n");
+      .join("\n");
     const documentHtml = sheet.innerHTML;
     const printPage = `<!doctype html>
 <html lang="bn">
@@ -1354,10 +1354,6 @@ export default function DocxEditor({
 </body>
 </html>`;
 
-    printWindow.document.open();
-    printWindow.document.write(printPage);
-    printWindow.document.close();
-
     // ছবি ও ফন্ট লোড হওয়ার পর native print dialog চালু করি।
     const startPrint = async () => {
       try {
@@ -1379,6 +1375,9 @@ export default function DocxEditor({
       }
     };
     printWindow.addEventListener("load", () => { void startPrint(); }, { once: true });
+    printWindow.document.open();
+    printWindow.document.write(printPage);
+    printWindow.document.close();
   }
 
   // প্রশ্নপত্রে রূপান্তর — callback async হলেও সম্পন্ন হওয়া পর্যন্ত loading রাখি।
