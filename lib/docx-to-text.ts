@@ -90,7 +90,13 @@ async function restoreDocxTableFormatting(arrayBuffer: ArrayBuffer, html: string
           const cellBorderMap = readWordBorders(cellBorders, wordNs);
           const edges = ["top", "right", "bottom", "left"] as const;
           for (const edge of edges) {
-            const border = cellBorderMap[edge] ?? tableBorderMap[edge];
+            const innerBorder =
+              edge === "top" && rowIndex > 0 ? tableBorderMap.insideH :
+              edge === "bottom" && rowIndex < sourceRows.length - 1 ? tableBorderMap.insideH :
+              edge === "left" && cellIndex > 0 ? tableBorderMap.insideV :
+              edge === "right" && cellIndex < sourceCells.length - 1 ? tableBorderMap.insideV :
+              undefined;
+            const border = cellBorderMap[edge] ?? tableBorderMap[edge] ?? innerBorder;
             if (border) targetCell.style.setProperty(`border-${edge}`, border);
           }
 
@@ -132,14 +138,16 @@ async function restoreDocxTableFormatting(arrayBuffer: ArrayBuffer, html: string
 function readWordBorders(
   borderContainer: Element | undefined,
   wordNs: string,
-): Partial<Record<"top" | "right" | "bottom" | "left", string>> {
-  const result: Partial<Record<"top" | "right" | "bottom" | "left", string>> = {};
+): Partial<Record<"top" | "right" | "bottom" | "left" | "insideH" | "insideV", string>> {
+  const result: Partial<Record<"top" | "right" | "bottom" | "left" | "insideH" | "insideV", string>> = {};
   if (!borderContainer) return result;
   const edgeNames = {
     top: ["top"],
     right: ["right", "end"],
     bottom: ["bottom"],
     left: ["left", "start"],
+    insideH: ["insideH"],
+    insideV: ["insideV"],
   } as const;
   for (const [edge, names] of Object.entries(edgeNames) as Array<[keyof typeof edgeNames, readonly string[]]>) {
     const node = names
