@@ -75,7 +75,12 @@ function api(user, rows = [], paid = user?.role !== "STUDENT") {
         requirePaidQuestions: async () => {
           if (!paid) throw Error("checkout required");
         },
+        requirePaidSelection: async () => {
+          if (!paid) throw Error("checkout required");
+          return { premadeModelId: "pm1" };
+        },
       },
+      "@/lib/premade-table": { ensurePremadeTable: async () => {} },
       "@/lib/paper-generation": {
         visibleQuestions: () => ({ approved: true }),
       },

@@ -37,6 +37,19 @@ export default function QbSavedList({ papers }: { papers: SavedPaper[] }) {
     setError("");
     try {
       localStorage.setItem("qb:selected", JSON.stringify(p.ids));
+      if (p.premadeItems?.length) {
+        localStorage.setItem(
+          "qb:premade-items",
+          JSON.stringify(p.premadeItems),
+        );
+        localStorage.setItem(
+          "qb:premade-model-id",
+          p.premadeModelId ?? "",
+        );
+      } else {
+        localStorage.removeItem("qb:premade-items");
+        localStorage.removeItem("qb:premade-model-id");
+      }
       localStorage.setItem("qb:settings", JSON.stringify(p.settings ?? {}));
       router.push("/question-builder/build");
     } catch {

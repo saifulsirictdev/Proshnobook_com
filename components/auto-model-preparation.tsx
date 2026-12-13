@@ -72,6 +72,7 @@ export default function AutoModelPreparation({
               "qb:premade-items",
               JSON.stringify(premade.model.items),
             );
+            localStorage.setItem("qb:premade-model-id", premade.model.id);
           } catch {
             setError("ব্রাউজারে নির্বাচন সংরক্ষণ করা যায়নি। স্টোরেজ পরীক্ষা করুন।");
             return;
@@ -119,6 +120,8 @@ export default function AutoModelPreparation({
           try {
             localStorage.setItem("qb:settings", JSON.stringify(settings));
             localStorage.setItem("qb:selected", JSON.stringify(result.ids));
+            localStorage.removeItem("qb:premade-items");
+            localStorage.removeItem("qb:premade-model-id");
           } catch (e) {
             if (oldSettings === null) localStorage.removeItem("qb:settings");
             else localStorage.setItem("qb:settings", oldSettings);

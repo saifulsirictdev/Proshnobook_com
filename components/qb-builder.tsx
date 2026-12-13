@@ -14,7 +14,10 @@ import {
 import RichPaperText from "@/components/paper-builder/rich-paper-text";
 import WalletCheckout from "@/components/wallet-checkout";
 import { checkPurchasedPaperAccess } from "@/app/actions/purchased-paper-access";
-import { checkQuestionAccess } from "@/app/actions/wallet";
+import {
+  checkQuestionAccess,
+  checkSelectionAccess,
+} from "@/app/actions/wallet";
 import Link from "next/link";
 import {
   useCallback,
@@ -245,58 +248,66 @@ export default function QbBuilder({
       setLoading(false);
       return;
     }
-    // Premade (admin-imported) model: items are stored directly in
-    // localStorage, not in the question-bank DB. Load them as-is and skip
-    // the /api/qb/questions fetch.
-    try {
-      const premadeRaw = localStorage.getItem("qb:premade-items");
-      if (premadeRaw) {
-        const premadeItems = JSON.parse(premadeRaw) as PaperItem[];
-        if (Array.isArray(premadeItems) && premadeItems.length) {
-          setItems(premadeItems);
-          setReady(true);
-          setLoading(false);
-          return;
-        }
-      }
-    } catch {}
     let ids: unknown = [];
     try {
       ids = JSON.parse(localStorage.getItem("qb:selected") || "[]");
     } catch {}
-    console.log("[QB-DEBUG] mount: qb:selected =", JSON.stringify(ids));
-    if (!Array.isArray(ids) || !ids.length) {
-      console.log("[QB-DEBUG] mount: qb:selected empty -> skip fetch, items stays []");
+    const selectedIds = Array.isArray(ids)
+      ? ids.filter((id): id is string => typeof id === "string")
+      : [];
+    // Premade (admin-imported) model: items are stored directly in
+    // localStorage, not in the question-bank DB. Use only the premade
+    // items that are part of the current selection; a later database,
+    // saved paper, or quiz selection replaces qb:selected, and stale
+    // premade items must never override that new selection. A paper may
+    // also mix premade items with database questions appended later.
+    const premadeById = new Map<string, PaperItem>();
+    try {
+      const premadeRaw = localStorage.getItem("qb:premade-items");
+      if (premadeRaw) {
+        const premadeItems = JSON.parse(premadeRaw) as PaperItem[];
+        if (Array.isArray(premadeItems)) {
+          for (const q of premadeItems)
+            if (q && selectedIds.includes(q.id)) premadeById.set(q.id, q);
+        }
+        if (!premadeById.size) {
+          localStorage.removeItem("qb:premade-items");
+          localStorage.removeItem("qb:premade-model-id");
+        }
+      }
+    } catch {}
+    if (!selectedIds.length) {
       setLoading(false);
       return;
     }
-    console.log("[QB-DEBUG] mount: starting fetch with", (ids as string[]).length, "ids");
+    const dbIds = selectedIds.filter((id) => !premadeById.has(id));
+    if (!dbIds.length) {
+      setItems(selectedIds.map((id) => premadeById.get(id)!));
+      setReady(true);
+      setLoading(false);
+      return;
+    }
     fetch("/api/qb/questions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids }),
+      body: JSON.stringify({ ids: dbIds }),
       signal: controller.signal,
     })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const d = await r.json();
         const loaded: PaperItem[] = Array.isArray(d.items) ? d.items : [];
-        const mc = (ids as string[]).filter(
-          (id) => !loaded.some((q) => q.id === id),
-        ).length;
-        console.log(
-          "[QB-DEBUG] fetch OK status",
-          r.status,
-          "returned",
-          loaded.length,
-          "missingCount",
-          mc,
+        const loadedById = new Map(loaded.map((q) => [q.id, q]));
+        const mc = dbIds.filter((id) => !loadedById.has(id)).length;
+        setItems(
+          selectedIds.flatMap((id) => {
+            const item = premadeById.get(id) ?? loadedById.get(id);
+            return item ? [item] : [];
+          }),
         );
-        setItems(loaded);
         setMissingCount(mc);
       })
       .catch((e) => {
-        console.log("[QB-DEBUG] fetch error:", e);
         if (e.name !== "AbortError")
           setError("প্রশ্ন লোড হয়নি। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।");
       })
@@ -555,11 +566,42 @@ export default function QbBuilder({
           }
         : purchased
           ? await checkPurchasedPaperAccess(purchased.id)
-          : await checkQuestionAccess(
-              data
+          : await (async () => {
+              const allIds = data
                 .filter((q) => q.source !== "docx_import")
-                .map((q) => q.id),
-            );
+                .map((q) => q.id);
+              let premadeIds: string[] = [];
+              let premadeModelId = "";
+              try {
+                const premadeRaw =
+                  localStorage.getItem("qb:premade-items");
+                if (premadeRaw) {
+                  const premadeItems = JSON.parse(premadeRaw);
+                  const premadeIdSet = new Set(
+                    Array.isArray(premadeItems)
+                      ? premadeItems.map(
+                          (q: { id?: unknown }) => q?.id,
+                        )
+                      : [],
+                  );
+                  premadeIds = allIds.filter((id) =>
+                    premadeIdSet.has(id),
+                  );
+                  premadeModelId =
+                    localStorage.getItem("qb:premade-model-id") || "";
+                }
+              } catch {}
+              if (premadeIds.length)
+                return checkSelectionAccess({
+                  dbIds: allIds.filter(
+                    (id) => !premadeIds.includes(id),
+                  ),
+                  premadeModelId,
+                  premadeIds,
+                });
+              if (!allIds.length) return { ok: true, error: "" };
+              return checkQuestionAccess(allIds);
+            })();
       if (!access.ok) {
         setActionMessage(access.error);
         return false;

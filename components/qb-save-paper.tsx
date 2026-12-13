@@ -37,8 +37,30 @@ export default function QbSavePaper() {
       setMsg("কোনো প্রশ্ন নির্বাচন করা নেই");
       return;
     }
+    let premadeModelId = "";
+    let premadeIds: string[] = [];
+    try {
+      const premadeRaw = localStorage.getItem("qb:premade-items");
+      if (premadeRaw) {
+        const premadeItems = JSON.parse(premadeRaw);
+        const premadeIdSet = new Set(
+          Array.isArray(premadeItems)
+            ? premadeItems.map((q: { id?: unknown }) => q?.id)
+            : [],
+        );
+        premadeIds = ids.filter((itemId) => premadeIdSet.has(itemId));
+        premadeModelId =
+          localStorage.getItem("qb:premade-model-id") || "";
+      }
+    } catch {}
     start(async () => {
-      const r = await savePaper({ name, ids, settings });
+      const r = await savePaper({
+        name,
+        ids,
+        settings,
+        premadeModelId,
+        premadeIds,
+      });
       if (r.ok) {
         setMsg("সেভ হয়েছে ✓");
         setName("");

@@ -105,43 +105,32 @@ export async function account(tx: Tx, userId: string) {
 export async function ensureWallet(userId: string) {
   return walletTransaction((tx) => account(tx, userId));
 }
-export async function quoteInTransaction(
-  tx: Tx,
-  userId: string,
-  ids: string[],
-) {
-  const wallet = await account(tx, userId);
-  const unique = [...new Set(ids)];
-  const questions = await tx.question.findMany({
-    where: { id: { in: unique }, ...visibleQuestions(userId) },
-    select: { id: true, correct: true, options: true, text: true },
-  });
-  if (questions.length !== unique.length)
-    throw new WalletError(
-      "কিছু প্রশ্ন পাওয়া যায়নি বা অনুমতি নেই। আবার নির্বাচন করুন।",
-    );
+type QuoteCounts = { MCQ: number; SHORT: number; CQ: number };
+export type UnpaidItem = { id: string; price: number; key: string };
+
+async function ownedKeys(tx: Tx, keys: string[]) {
+  if (!keys.length) return new Set<string>();
   const purchased = await tx.setting.findMany({
-    where: {
-      key: { in: unique.map((id) => `wallet:question:${userId}:${id}`) },
-    },
+    where: { key: { in: keys } },
     select: { key: true },
   });
-  const owned = new Set(purchased.map((p) => p.key));
-  const pkg = await tx.packagePurchase.findFirst({
+  return new Set(purchased.map((p: { key: string }) => p.key));
+}
+
+async function activePackage(tx: Tx, userId: string) {
+  return tx.packagePurchase.findFirst({
     where: { userId, status: "APPROVED", expiresAt: { gt: new Date() } },
     select: { id: true },
   });
-  const counts = { MCQ: 0, SHORT: 0, CQ: 0 };
-  let subtotal = 0;
-  const unpaid: { id: string; price: number }[] = [];
-  for (const q of questions) {
-    const type = questionPriceType(q);
-    counts[type]++;
-    if (!owned.has(`wallet:question:${userId}:${q.id}`)) {
-      unpaid.push({ id: q.id, price: WALLET_RATES[type] });
-      subtotal += WALLET_RATES[type];
-    }
-  }
+}
+
+function finishQuote(
+  wallet: Awaited<ReturnType<typeof account>>,
+  pkg: { id: string } | null,
+  counts: QuoteCounts,
+  subtotal: number,
+  unpaid: UnpaidItem[],
+) {
   const total = wallet.admin || pkg ? 0 : subtotal;
   return {
     balance: wallet.balance,
@@ -154,11 +143,246 @@ export async function quoteInTransaction(
     canAfford: wallet.admin || total <= wallet.balance,
   };
 }
+
+async function quoteDbItems(
+  tx: Tx,
+  userId: string,
+  ids: string[],
+  counts: QuoteCounts,
+  unpaid: UnpaidItem[],
+) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return 0;
+  const questions = await tx.question.findMany({
+    where: { id: { in: unique }, ...visibleQuestions(userId) },
+    select: { id: true, correct: true, options: true, text: true },
+  });
+  if (questions.length !== unique.length)
+    throw new WalletError(
+      "কিছু প্রশ্ন পাওয়া যায়নি বা অনুমতি নেই। আবার নির্বাচন করুন।",
+    );
+  const owned = await ownedKeys(
+    tx,
+    unique.map((id) => `wallet:question:${userId}:${id}`),
+  );
+  let subtotal = 0;
+  for (const q of questions) {
+    const type = questionPriceType(q);
+    counts[type]++;
+    const key = `wallet:question:${userId}:${q.id}`;
+    if (!owned.has(key)) {
+      unpaid.push({ id: q.id, price: WALLET_RATES[type], key });
+      subtotal += WALLET_RATES[type];
+    }
+  }
+  return subtotal;
+}
+
+export async function quoteInTransaction(
+  tx: Tx,
+  userId: string,
+  ids: string[],
+) {
+  const wallet = await account(tx, userId);
+  const counts: QuoteCounts = { MCQ: 0, SHORT: 0, CQ: 0 };
+  const unpaid: UnpaidItem[] = [];
+  const subtotal = await quoteDbItems(tx, userId, ids, counts, unpaid);
+  const pkg = await activePackage(tx, userId);
+  return finishQuote(wallet, pkg, counts, subtotal, unpaid);
+}
 export async function requirePaidQuestions(userId: string, ids: string[]) {
   return walletTransaction(async (tx) => {
     const quote = await quoteInTransaction(tx, userId, ids);
     if (quote.total > 0)
       throw new WalletError("আগে মূল্য দেখে প্রশ্নগুলোর checkout সম্পন্ন করুন।");
+  });
+}
+
+/**
+ * Premade (admin-imported) model items are not question-bank rows, so they
+ * cannot be priced through quoteInTransaction. They are charged at the same
+ * per-type wallet rates, verified against the stored pool model — never
+ * against item types or prices supplied by the browser. Admin and active
+ * package coverage make the total zero, and items already bought from the
+ * same model are not charged again.
+ */
+export function premadePriceType(item: {
+  type?: unknown;
+  correct?: unknown;
+  stimulus?: unknown;
+  subQuestions?: unknown;
+  options?: unknown;
+  text?: unknown;
+}): keyof typeof WALLET_RATES {
+  const declared =
+    typeof item.type === "string" ? item.type.trim().toUpperCase() : "";
+  if (declared === "MCQ" || declared === "SHORT" || declared === "CQ")
+    return declared;
+  if (declared === "SQ") return "SHORT";
+  const o = item.options as Record<string, unknown> | null;
+  return typeof item.correct === "string" && item.correct.trim()
+    ? "MCQ"
+    : item.stimulus ||
+        item.subQuestions ||
+        (o && (o.stimulus || o.subQuestions || o.k || o.ক)) ||
+        (typeof item.text === "string" && item.text.includes("(ক)"))
+      ? "CQ"
+      : "SHORT";
+}
+
+type PremadeStoredItem = {
+  id: string;
+  type?: unknown;
+  correct?: unknown;
+  stimulus?: unknown;
+  subQuestions?: unknown;
+  options?: unknown;
+  text?: unknown;
+};
+
+function premadeStoredItems(raw: unknown): PremadeStoredItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: PremadeStoredItem[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    if (typeof item.id !== "string" || !item.id) continue;
+    items.push(item as PremadeStoredItem);
+  }
+  return items;
+}
+
+/**
+ * Resolve the pool model for a premade selection. The model id is stored by
+ * the Auto Model flow; older browsers may only hold the items, in which case
+ * the model is accepted only when exactly one pool model contains every
+ * selected item id.
+ */
+export async function resolvePremadeModel(
+  tx: Tx,
+  modelId: string,
+  itemIds: string[],
+) {
+  const unique = [...new Set(itemIds)];
+  if (modelId) {
+    const model = await tx.premadeModel.findUnique({
+      where: { id: modelId },
+      select: { id: true, items: true },
+    });
+    if (!model)
+      throw new WalletError(
+        "প্রস্তুত মডেল পাওয়া যায়নি। আবার Auto Model চালান।",
+      );
+    const items = premadeStoredItems(model.items);
+    const known = new Set(items.map((q) => q.id));
+    if (!unique.every((id) => known.has(id)))
+      throw new WalletError(
+        "প্রস্তুত মডেলের প্রশ্ন মিলছে না। আবার Auto Model চালান।",
+      );
+    return { id: model.id, items };
+  }
+  const rows = await tx.premadeModel.findMany({
+    select: { id: true, items: true },
+  });
+  const matches = (rows as { id: string; items: unknown }[])
+    .map((row) => ({ id: row.id, items: premadeStoredItems(row.items) }))
+    .filter((row) => {
+      const known = new Set(row.items.map((q: PremadeStoredItem) => q.id));
+      return unique.length > 0 && unique.every((id) => known.has(id));
+    });
+  if (matches.length !== 1)
+    throw new WalletError(
+      "প্রস্তুত মডেল যাচাই করা যায়নি। আবার Auto Model চালান।",
+    );
+  return matches[0];
+}
+
+async function quotePremadeItems(
+  tx: Tx,
+  userId: string,
+  modelId: string,
+  itemIds: string[],
+  counts: QuoteCounts,
+  unpaid: UnpaidItem[],
+) {
+  const unique = [...new Set(itemIds)];
+  if (!unique.length) return { subtotal: 0, resolvedModelId: modelId };
+  const model = await resolvePremadeModel(tx, modelId, unique);
+  const byId = new Map(
+    model.items.map((q: PremadeStoredItem) => [q.id, q]),
+  );
+  const owned = await ownedKeys(
+    tx,
+    unique.map(
+      (id) => `wallet:question:${userId}:premade:${model.id}:${id}`,
+    ),
+  );
+  let subtotal = 0;
+  for (const id of unique) {
+    const item = byId.get(id)!;
+    const type = premadePriceType(item);
+    counts[type]++;
+    const key = `wallet:question:${userId}:premade:${model.id}:${id}`;
+    if (!owned.has(key)) {
+      unpaid.push({ id, price: WALLET_RATES[type], key });
+      subtotal += WALLET_RATES[type];
+    }
+  }
+  return { subtotal, resolvedModelId: model.id };
+}
+
+export type SelectionQuoteInput = {
+  dbIds: string[];
+  premadeModelId: string;
+  premadeIds: string[];
+};
+
+/** One quote for a paper that may mix database and premade questions. */
+export async function quoteSelectionInTransaction(
+  tx: Tx,
+  userId: string,
+  input: SelectionQuoteInput,
+) {
+  const wallet = await account(tx, userId);
+  const counts: QuoteCounts = { MCQ: 0, SHORT: 0, CQ: 0 };
+  const unpaid: UnpaidItem[] = [];
+  const dbSubtotal = await quoteDbItems(
+    tx,
+    userId,
+    input.dbIds,
+    counts,
+    unpaid,
+  );
+  const premade = await quotePremadeItems(
+    tx,
+    userId,
+    input.premadeModelId,
+    input.premadeIds,
+    counts,
+    unpaid,
+  );
+  const pkg = await activePackage(tx, userId);
+  return {
+    ...finishQuote(
+      wallet,
+      pkg,
+      counts,
+      dbSubtotal + premade.subtotal,
+      unpaid,
+    ),
+    premadeModelId: premade.resolvedModelId,
+  };
+}
+
+export async function requirePaidSelection(
+  userId: string,
+  input: SelectionQuoteInput,
+) {
+  return walletTransaction(async (tx) => {
+    const quote = await quoteSelectionInTransaction(tx, userId, input);
+    if (quote.total > 0)
+      throw new WalletError("আগে মূল্য দেখে প্রশ্নগুলোর checkout সম্পন্ন করুন।");
+    return quote;
   });
 }
 

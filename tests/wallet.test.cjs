@@ -28,6 +28,40 @@ function setup() {
         questions.filter((q) => where.id.in.includes(q.id)),
     },
     packagePurchase: { findFirst: async () => (pkg ? { id: "pkg" } : null) },
+    premadeModel: {
+      findUnique: async ({ where }) =>
+        where.id === "pm1"
+          ? {
+              id: "pm1",
+              items: [
+                { id: "pm-item-1", type: "SHORT", text: "সংক্ষিপ্ত প্রশ্নের উদাহরণ।" },
+                {
+                  id: "pm-item-2",
+                  type: "CQ",
+                  text: "সৃজনশীল প্রশ্নের উদাহরণ।",
+                  stimulus: "স্টিমুলাস (যদি থাকে)।",
+                  subQuestions: { k: "ক-ংশ", kh: "খ-ংশ", g: "গ-ংশ", gh: "ঘ-ংশ" },
+                },
+              ],
+            }
+          : null,
+      findMany: async () => [
+        {
+          id: "pm1",
+          items: [
+            { id: "pm-item-1", type: "SHORT", text: "সংক্ষিপ্ত প্রশ্নের উদাহরণ।" },
+            {
+              id: "pm-item-2",
+              type: "CQ",
+              text: "সৃজনশীল প্রশ্নের উদাহরণ।",
+              stimulus: "স্টিমুলাস (যদি থাকে)।",
+              subQuestions: { k: "ক-ংশ", kh: "খ-ংশ", g: "গ-ংশ", gh: "ঘ-ংশ" },
+            },
+          ],
+        },
+      ],
+    },
+    $executeRawUnsafe: async () => [],
     setting: {
       findUnique: async ({ where }) =>
         store.has(where.key)
@@ -199,6 +233,57 @@ test("unknown IDs, excessive selection and unauthenticated access fail closed", 
   );
   x.setSession(null);
   assert.equal((await x.actions.purchaseQuestions(["m"], 20)).ok, false);
+});
+test("premade model items charge per-type wallet rates once; admin and owned items are free", async () => {
+  const x = setup();
+  const input = {
+    dbIds: [],
+    premadeModelId: "pm1",
+    premadeIds: ["pm-item-1", "pm-item-2"],
+  };
+  const q = await x.actions.quoteSelection(input);
+  assert.equal(q.ok, true);
+  assert.equal(q.total, 80);
+  assert.deepEqual(q.counts, { MCQ: 0, SHORT: 1, CQ: 1 });
+  const bought = await x.actions.purchaseSelection(input, 80);
+  assert.equal(bought.ok, true);
+  assert.equal(bought.charged, 80);
+  assert.equal(JSON.parse(x.store.get("wallet:account:u")).balance, 1920);
+  assert.ok(x.store.has("wallet:question:u:premade:pm1:pm-item-1"));
+  assert.ok(x.store.has("wallet:question:u:premade:pm1:pm-item-2"));
+  assert.equal((await x.actions.quoteSelection(input)).total, 0);
+  assert.equal((await x.actions.checkSelectionAccess(input)).ok, true);
+  // Older browsers without a stored model id resolve the unique pool model.
+  assert.equal(
+    (await x.actions.quoteSelection({ ...input, premadeModelId: "" })).total,
+    0,
+  );
+  // Mixed database + premade selection prices both parts together.
+  const mixed = await x.actions.quoteSelection({
+    dbIds: ["m"],
+    premadeModelId: "pm1",
+    premadeIds: ["pm-item-1"],
+  });
+  assert.equal(mixed.total, 20);
+  // Unknown premade items fail closed instead of quoting a client price.
+  assert.equal(
+    (
+      await x.actions.quoteSelection({
+        dbIds: [],
+        premadeModelId: "pm1",
+        premadeIds: ["nope"],
+      })
+    ).ok,
+    false,
+  );
+  x.setSession("a");
+  const adminQuote = await x.actions.quoteSelection({
+    dbIds: [],
+    premadeModelId: "pm1",
+    premadeIds: ["pm-item-2"],
+  });
+  assert.equal(adminQuote.admin, true);
+  assert.equal(adminQuote.total, 0);
 });
 function form(amount = "20", trx = "ABC12345") {
   const f = new FormData();
