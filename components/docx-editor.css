@@ -839,3 +839,11 @@ body.de-print-preview-open #qm-social-bar-root {
     display: none !important;
   }
 }
+
+.de-print-status {
+  flex: 1;
+  min-width: 0;
+  color: #b45309;
+  font-size: 12px;
+  line-height: 1.35;
+}

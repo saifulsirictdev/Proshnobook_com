@@ -1289,16 +1289,95 @@ export default function DocxEditor({
     }
   }
 
-  // প্রথমে আলাদা প্রিন্ট-পেজের মতো প্রিভিউ দেখাই; সেখানকার বোতাম থেকে
-  // ব্যবহারকারী নিজে Print ডায়ালগ চালু করবেন। এতে মোবাইল ব্রাউজারে
-  // toolbar click থেকে window.print() সরাসরি চালানোর ব্যর্থতা এড়ানো যায়।
+  // DOCX-কে আলাদা browser tab-এ পাঠিয়ে native print চালাই।
+  // Android-এর embedded browser-এ বর্তমান React view থেকে window.print()
+  // অনেক সময় নীরবে ব্যর্থ হয়; click-এর ভেতরেই tab খুললে popup blocker-ও
+  // সাধারণত সেটিকে user-initiated হিসেবে গ্রহণ করে।
   function printDocument() {
     const sheet = pageRef.current?.parentElement;
     if (!sheet) {
       setMsg("প্রিন্ট করার ডকুমেন্ট পাওয়া যায়নি। DOCX আবার আপলোড করুন।");
       return;
     }
+    setMsg("");
     setPrintHtml(sheet.innerHTML);
+  }
+
+  function printPreviewInNewTab() {
+    const sheet = document.querySelector(".de-standalone-print-root .de-page-sheet");
+    if (!sheet) {
+      setMsg("প্রিন্টের ডকুমেন্ট পাওয়া যায়নি। সম্পাদনায় ফিরে আবার চেষ্টা করুন।");
+      return;
+    }
+
+    // window.open অবশ্যই click handler-এর synchronous অংশে করতে হবে।
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      setMsg("নতুন প্রিন্ট ট্যাব খোলা যায়নি। ব্রাউজারের Pop-ups অনুমতি দিন অথবা Chrome-এ খুলুন।");
+      return;
+    }
+
+    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .map((node) => (node as HTMLElement).outerHTML)
+      .join("\n");
+    const documentHtml = sheet.innerHTML;
+    const printPage = `<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="${window.location.origin}/" />
+  <title>প্রশ্নবুক — Print</title>
+  ${styles}
+  <style>
+    html, body { margin: 0; padding: 0; background: #eef2f7; }
+    .print-tab-actions { position: sticky; top: 0; z-index: 9999; display:flex; justify-content:flex-end; padding:10px 16px; background:#fff; border-bottom:1px solid #ddd; }
+    .print-tab-actions button { min-height:44px; padding:0 18px; border:0; border-radius:8px; background:#2563eb; color:#fff; font-size:15px; font-weight:600; }
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      html, body { width:210mm !important; margin:0 !important; padding:0 !important; background:#fff !important; }
+      .print-tab-actions { display:none !important; }
+      .de-root.de-standalone-print-root { min-height:0 !important; background:#fff !important; }
+      .de-document-area { padding:0 !important; overflow:visible !important; }
+      .de-page-wrap { width:210mm !important; max-width:none !important; }
+      .de-page-sheet { width:210mm !important; min-height:297mm !important; margin:0 !important; box-shadow:none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-tab-actions"><button type="button" onclick="window.focus(); window.print()">প্রিন্ট করুন</button></div>
+  <div class="de-root de-standalone-print-root">
+    <main class="de-document-area">
+      <div class="de-page-wrap"><div class="de-page-sheet">${documentHtml}</div></div>
+    </main>
+  </div>
+</body>
+</html>`;
+
+    // ছবি ও ফন্ট লোড হওয়ার পর native print dialog চালু করি।
+    const startPrint = async () => {
+      try {
+        await printWindow.document.fonts?.ready;
+        await Promise.all(
+          Array.from(printWindow.document.images).map((img) =>
+            img.complete
+              ? Promise.resolve()
+              : new Promise<void>((resolve) => {
+                  img.onload = () => resolve();
+                  img.onerror = () => resolve();
+                }),
+          ),
+        );
+        printWindow.focus();
+        printWindow.print();
+      } catch {
+        // নতুন ট্যাবে থাকা দৃশ্যমান Print button ব্যবহারকারী নিজে চাপতে পারবেন।
+      }
+    };
+    printWindow.addEventListener("load", () => { void startPrint(); }, { once: true });
+    printWindow.document.open();
+    printWindow.document.write(printPage);
+    printWindow.document.close();
   }
 
   // প্রশ্নপত্রে রূপান্তর — callback async হলেও সম্পন্ন হওয়া পর্যন্ত loading রাখি।
@@ -1338,7 +1417,8 @@ export default function DocxEditor({
         <div className="de-standalone-print-actions" data-noprint>
           <button type="button" onClick={() => setPrintHtml(null)}>← সম্পাদনায় ফিরুন</button>
           <strong>প্রিন্ট প্রিভিউ · A4</strong>
-          <button type="button" className="primary" onClick={() => window.print()}>
+          {msg && <span role="status" className="de-print-status">{msg}</span>}
+          <button type="button" className="primary" onClick={printPreviewInNewTab}>
             <Printer size={18} /> প্রিন্ট করুন
           </button>
         </div>
