@@ -20,7 +20,18 @@ export async function POST(req: Request) {
 
   try {
     const key = `ai-question-builder:${session.user.id}:${new Date().toISOString().slice(0, 13)}`;
-    const usage = await db.apiUsage.upsert({ where: { key }, create: { key }, update: { count: { increment: 1 } } });
+    // Rate-limit is best-effort: a database hiccup must never block question
+    // generation. Attach a catch so a late rejection cannot become an
+    // unhandled rejection, and race the upsert against a short timeout.
+    const upsertPromise = db.apiUsage
+      .upsert({ where: { key }, create: { key }, update: { count: { increment: 1 } } })
+      .catch(() => ({ count: 0 }) as { count: number });
+    const usage = await Promise.race([
+      upsertPromise,
+      new Promise<{ count: number }>((resolve) =>
+        setTimeout(() => resolve({ count: 0 }), 3000),
+      ),
+    ]);
     if (usage.count > 10) return NextResponse.json({ error: "প্রতি ঘণ্টায় সর্বোচ্চ ১০ বার প্রশ্ন তৈরির সুবিধা ব্যবহার করা যাবে। পরে আবার চেষ্টা করুন।" }, { status: 429 });
 
     const result = await callDeepSeekJson(

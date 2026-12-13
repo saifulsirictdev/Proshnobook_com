@@ -74,18 +74,27 @@ export default function VoiceQuestionBuilder() {
     }
     setBusy(true);
     setError("");
+    // Safety net: never leave the button spinning forever if the server does
+    // not respond. The server-side maxDuration is 60s; allow a little grace.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90_000);
     try {
       const response = await fetch("/api/ai-question-builder", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ instruction: prompt.trim() }),
+        signal: controller.signal,
       });
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.items)) throw new Error(data.error || "প্রশ্ন তৈরি করা যায়নি।");
       setItems(data.items);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "প্রশ্ন তৈরি করা যায়নি। আবার চেষ্টা করুন।");
+      if (e instanceof Error && e.name === "AbortError")
+        setError("অনেক সময় লাগছে। আবার চেষ্টা করুন।");
+      else
+        setError(e instanceof Error ? e.message : "প্রশ্ন তৈরি করা যায়নি। আবার চেষ্টা করুন।");
     } finally {
+      clearTimeout(timeout);
       setBusy(false);
     }
   }
