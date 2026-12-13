@@ -599,7 +599,10 @@ body.de-print-preview-open #qm-social-bar-root {
   display: none !important;
 }
 
-/* Uploaded DOCX content: retain Word tables and embedded pictures in the editor. */
+/* Uploaded DOCX content: retain Word tables and embedded pictures without
+   inventing borders/backgrounds that were not present in the source file.
+   Mammoth's HTML output keeps explicit inline formatting when available; the
+   editor must not add a default grid to every imported question/table. */
 .de-page table {
   border-collapse: collapse;
   max-width: 100%;
@@ -610,14 +613,14 @@ body.de-print-preview-open #qm-social-bar-root {
 }
 .de-page th,
 .de-page td {
-  border: 1px solid #777;
+  border: none;
   padding: 5px 7px;
   vertical-align: top;
   overflow-wrap: anywhere;
 }
 .de-page th {
   font-weight: 700;
-  background: #f3f4f6;
+  background: transparent;
 }
 .de-page td p,
 .de-page th p {
