@@ -264,10 +264,13 @@ export default function QbBuilder({
     try {
       ids = JSON.parse(localStorage.getItem("qb:selected") || "[]");
     } catch {}
+    console.log("[QB-DEBUG] mount: qb:selected =", JSON.stringify(ids));
     if (!Array.isArray(ids) || !ids.length) {
+      console.log("[QB-DEBUG] mount: qb:selected empty -> skip fetch, items stays []");
       setLoading(false);
       return;
     }
+    console.log("[QB-DEBUG] mount: starting fetch with", (ids as string[]).length, "ids");
     fetch("/api/qb/questions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -278,13 +281,22 @@ export default function QbBuilder({
         if (!r.ok) throw Error();
         const d = await r.json();
         const loaded: PaperItem[] = Array.isArray(d.items) ? d.items : [];
-        setItems(loaded);
-        setMissingCount(
-          (ids as string[]).filter((id) => !loaded.some((q) => q.id === id))
-            .length,
+        const mc = (ids as string[]).filter(
+          (id) => !loaded.some((q) => q.id === id),
+        ).length;
+        console.log(
+          "[QB-DEBUG] fetch OK status",
+          r.status,
+          "returned",
+          loaded.length,
+          "missingCount",
+          mc,
         );
+        setItems(loaded);
+        setMissingCount(mc);
       })
       .catch((e) => {
+        console.log("[QB-DEBUG] fetch error:", e);
         if (e.name !== "AbortError")
           setError("প্রশ্ন লোড হয়নি। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।");
       })

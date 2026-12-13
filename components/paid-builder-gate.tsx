@@ -33,15 +33,19 @@ export default function PaidBuilderGate({
     (async () => {
       try {
         const raw = JSON.parse(localStorage.getItem("qb:selected") || "[]");
+        console.log("[QB-DEBUG] gate: qb:selected =", JSON.stringify(raw));
         if (!Array.isArray(raw) || !raw.length)
           throw Error("আগে প্রশ্ন নির্বাচন করুন।");
         setIds(raw);
         // এই প্রশ্নপত্রের জন্য ad দেখা হয়ে থাকলে সরাসরি সেটআপে যান
         if (hasAdUnlock(raw)) {
+          console.log("[QB-DEBUG] gate: hasAdUnlock true -> allowed, skip quote");
           setAllowed(true);
           return;
         }
+        console.log("[QB-DEBUG] gate: calling quoteQuestions...");
         const q = await quoteQuestions(raw);
+        console.log("[QB-DEBUG] gate: quoteQuestions OK", JSON.stringify(q));
         if (!live) return;
         setQuote(q);
         // Even covered selections show the review/continue dialog. Nothing is charged on page load.
