@@ -1418,6 +1418,7 @@ export default function DocxEditor({
         <div className="de-standalone-print-actions" data-noprint>
           <button type="button" onClick={() => setPrintHtml(null)}>← সম্পাদনায় ফিরুন</button>
           <strong>প্রিন্ট প্রিভিউ · A4</strong>
+          {msg && <span role="status" className="de-print-status">{msg}</span>}
           <button type="button" className="primary" onClick={printPreviewInNewTab}>
             <Printer size={18} /> প্রিন্ট করুন
           </button>
