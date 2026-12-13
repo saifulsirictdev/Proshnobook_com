@@ -46,7 +46,124 @@ export async function docxFileToHtml(file: File): Promise<string> {
     throw Error("DOCX-এ প্রদর্শনের মতো কনটেন্ট পাওয়া যায়নি।");
   }
 
-  return sanitizeDocxHtml(html);
+  const sanitized = sanitizeDocxHtml(html);
+  return await restoreDocxTableFormatting(arrayBuffer, sanitized);
+}
+
+async function restoreDocxTableFormatting(arrayBuffer: ArrayBuffer, html: string): Promise<string> {
+  try {
+    const JSZip = (await import("jszip")).default;
+    const zip = await JSZip.loadAsync(arrayBuffer);
+    const documentXml = await zip.file("word/document.xml")?.async("text");
+    if (!documentXml) return html;
+
+    const xml = new DOMParser().parseFromString(documentXml, "application/xml");
+    if (xml.querySelector("parsererror")) return html;
+    const wordNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const sourceTables = Array.from(xml.getElementsByTagNameNS(wordNs, "tbl"));
+    if (!sourceTables.length) return html;
+
+    const output = new DOMParser().parseFromString(html, "text/html");
+    const outputTables = Array.from(output.body.querySelectorAll("table"));
+    sourceTables.forEach((sourceTable, tableIndex) => {
+      const targetTable = outputTables[tableIndex];
+      if (!targetTable) return;
+      const tblPr = Array.from(sourceTable.children).find((node) => node.localName === "tblPr");
+      const tableBorders = tblPr
+        ? Array.from(tblPr.getElementsByTagNameNS(wordNs, "tblBorders"))[0]
+        : undefined;
+      const tableBorderMap = readWordBorders(tableBorders, wordNs);
+
+      const sourceRows = Array.from(sourceTable.children).filter((node) => node.localName === "tr");
+      const targetRows = Array.from(targetTable.rows);
+      sourceRows.forEach((sourceRow, rowIndex) => {
+        const targetRow = targetRows[rowIndex];
+        if (!targetRow) return;
+        const sourceCells = Array.from(sourceRow.children).filter((node) => node.localName === "tc");
+        Array.from(targetRow.cells).forEach((targetCell, cellIndex) => {
+          const sourceCell = sourceCells[cellIndex];
+          if (!sourceCell) return;
+          const tcPr = Array.from(sourceCell.children).find((node) => node.localName === "tcPr");
+          const cellBorders = tcPr
+            ? Array.from(tcPr.getElementsByTagNameNS(wordNs, "tcBorders"))[0]
+            : undefined;
+          const cellBorderMap = readWordBorders(cellBorders, wordNs);
+          const edges = ["top", "right", "bottom", "left"] as const;
+          for (const edge of edges) {
+            const innerBorder =
+              edge === "top" && rowIndex > 0 ? tableBorderMap.insideH :
+              edge === "bottom" && rowIndex < sourceRows.length - 1 ? tableBorderMap.insideH :
+              edge === "left" && cellIndex > 0 ? tableBorderMap.insideV :
+              edge === "right" && cellIndex < sourceCells.length - 1 ? tableBorderMap.insideV :
+              undefined;
+            const border = cellBorderMap[edge] ?? tableBorderMap[edge] ?? innerBorder;
+            if (border) targetCell.style.setProperty(`border-${edge}`, border);
+          }
+
+          const cellWidth = tcPr
+            ? Array.from(tcPr.getElementsByTagNameNS(wordNs, "tcW"))[0]
+            : undefined;
+          if (cellWidth) {
+            const width = cellWidth.getAttributeNS(wordNs, "w") ?? cellWidth.getAttribute("w");
+            const type = cellWidth.getAttributeNS(wordNs, "type") ?? cellWidth.getAttribute("type");
+            const numericWidth = Number(width);
+            if (Number.isFinite(numericWidth) && numericWidth > 0) {
+              if (type === "pct") targetCell.style.width = `${numericWidth / 50}%`;
+              else if (type === "dxa") targetCell.style.width = `${numericWidth / 20}pt`;
+            }
+          }
+        });
+      });
+
+      const tblWidth = tblPr
+        ? Array.from(tblPr.getElementsByTagNameNS(wordNs, "tblW"))[0]
+        : undefined;
+      if (tblWidth) {
+        const width = tblWidth.getAttributeNS(wordNs, "w") ?? tblWidth.getAttribute("w");
+        const type = tblWidth.getAttributeNS(wordNs, "type") ?? tblWidth.getAttribute("type");
+        const numericWidth = Number(width);
+        if (Number.isFinite(numericWidth) && numericWidth > 0) {
+          if (type === "pct") targetTable.style.width = `${numericWidth / 50}%`;
+          else if (type === "dxa") targetTable.style.width = `${numericWidth / 20}pt`;
+        }
+      }
+    });
+    return output.body.innerHTML;
+  } catch {
+    // Formatting recovery is best-effort; never block the user's DOCX upload.
+    return html;
+  }
+}
+
+function readWordBorders(
+  borderContainer: Element | undefined,
+  wordNs: string,
+): Partial<Record<"top" | "right" | "bottom" | "left" | "insideH" | "insideV", string>> {
+  const result: Partial<Record<"top" | "right" | "bottom" | "left" | "insideH" | "insideV", string>> = {};
+  if (!borderContainer) return result;
+  const edgeNames = {
+    top: ["top"],
+    right: ["right", "end"],
+    bottom: ["bottom"],
+    left: ["left", "start"],
+    insideH: ["insideH"],
+    insideV: ["insideV"],
+  } as const;
+  for (const [edge, names] of Object.entries(edgeNames) as Array<[keyof typeof edgeNames, readonly string[]]>) {
+    const node = names
+      .map((name) => Array.from(borderContainer.getElementsByTagNameNS(wordNs, name))[0])
+      .find(Boolean);
+    if (!node) continue;
+    const value = node.getAttributeNS(wordNs, "val") ?? node.getAttribute("val") ?? "single";
+    if (value === "nil" || value === "none") {
+      result[edge] = "none";
+      continue;
+    }
+    const size = Number(node.getAttributeNS(wordNs, "sz") ?? node.getAttribute("sz") ?? 4) / 8;
+    const color = node.getAttributeNS(wordNs, "color") ?? node.getAttribute("color") ?? "000000";
+    result[edge] = `${Math.max(0.25, size)}pt solid #${/^[0-9a-f]{6}$/i.test(color) ? color : "000000"}`;
+  }
+  return result;
 }
 
 // DOCX-এর HTML তৃতীয় পক্ষের ফাইল থেকে আসে, তাই editor-এ বসানোর আগে
