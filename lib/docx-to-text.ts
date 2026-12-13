@@ -157,7 +157,6 @@ function readWordBorders(
   }
   return result;
 }
-}
 
 // DOCX-এর HTML তৃতীয় পক্ষের ফাইল থেকে আসে, তাই editor-এ বসানোর আগে
 // অনুমোদিত Word content tag/attribute/style ছাড়া সব সরিয়ে দিই।
