@@ -799,7 +799,35 @@ export default function QbBuilder({
         </button>
       </div>
     );
-  if (!items.length)
+  if (!items.length) {
+    // প্রশ্ন নির্বাচন করা থাকলে কিন্তু লোড হতে না পারলে স্পষ্ট জানিয়ে দিতে হবে,
+    // না হলে সাধারণ এমপ্ট স্টেট দেখে বোঝা যায় না কেন প্রশ্ন আসছে না।
+    if (missingCount > 0) {
+      return (
+        <div role="alert" className="rounded-2xl border bg-amber-50 px-6 py-16 text-center">
+          <h2 className="text-xl font-bold text-amber-900">
+            নির্বাচিত প্রশ্নগুলো লোড হয়নি
+          </h2>
+          <p className="my-3 text-amber-800">
+            আপনি {missingCount}টি প্রশ্ন নির্বাচন করেছেন, কিন্তু সেগুলো এখন ব্যবহারযোগ্য নয়। হয়তো প্রশ্নগুলো অনুমোদন হয়নি, প্রাপ্ত হয়নি বা ডিলিট হয়েছে। আবার প্রশ্ন বাছাই করুন।
+          </p>
+          <div className="mt-4 flex justify-center gap-3">
+            <button
+              onClick={() => window.location.reload()}
+              className="rounded-xl bg-amber-600 px-5 py-3 font-bold text-white"
+            >
+              আবার চেষ্টা করুন
+            </button>
+            <Link
+              href="/question-builder"
+              className="inline-flex rounded-xl bg-emerald-500 px-5 py-3 font-bold text-white"
+            >
+              + প্রশ্ন বাছাই করুন
+            </Link>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="rounded-2xl border bg-white px-6 py-16 text-center">
         <h2 className="text-xl font-bold">আপনার প্রশ্নপত্র তৈরি করুন</h2>
@@ -814,6 +842,7 @@ export default function QbBuilder({
         </Link>
       </div>
     );
+  }
   return (
     <div className="paper-builder-root qb-inline-workspace">
       <style>{style}</style>
