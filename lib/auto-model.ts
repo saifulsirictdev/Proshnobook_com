@@ -90,6 +90,21 @@ export function autoModelBlueprint(
       variant: variant as AutoModelVariant,
     };
   }
+  // Madrasa Arabic 1st paper — full model premade (admin-imported).
+  // No subject-model policy; the marking scheme is fixed by the premade pool.
+  if (isMadrasaCategory(category.trim()) && variant === "CQ" && /আরবি ১ম পত্র/i.test(subject)) {
+    return {
+      id: "madrasa-arabic-1st-cq-v1" as const,
+      title: `${subject} — পূর্ণ মডেল পত্র`,
+      totalMarks: 100,
+      minutes: "৩ ঘণ্টা",
+      offered:
+        "পাঠ্য অংশ (৩২) · অপাঠ্য অংশ (১৮) · নজম/কবিতা (১০) · শব্দভাণ্ডার ও লেখা (৩০) — মোট ২১টি প্রশ্ন",
+      instructions:
+        "প্রতিটি অংশের প্রশ্ন সেই অংশের নিচেই থাকবে; পাঠ্য অংশে আগে পাঠ্য দেওয়া হবে। প্রতিটি অংশের প্রশ্ন সেই অংশের মানের সাথেই থাকবে।",
+      variant: "CQ" as const,
+    };
+  }
   if (
     !/^(?:SSC|(?:Class\s*)?(?:9|10|9-10))$/i.test(category.trim()) ||
     subject !== "গণিত" ||

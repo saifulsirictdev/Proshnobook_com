@@ -9,6 +9,7 @@ import { resolveSyllabusSelection, planSyllabusModel, syllabusRowKind, autoModel
 import { modelReadiness } from "@/lib/auto-model-insights";
 import { assembleSubjectAutoModel } from "@/lib/auto-model";
 import { requestAutoModelGap } from "@/lib/auto-model-provider";
+import { pickPremadeModelAction } from "@/app/actions/premade-model";
 
 /** One bounded preparation step. Never purchase, approve or publish generated questions.
  * A complete bank model returns without any AI key, lock or quota reservation. */
@@ -73,6 +74,42 @@ export async function inspectAutoModel(raw: unknown) {
   if (!user?.id || user.role === "STUDENT") return {ok: false as const, error: "শিক্ষক অ্যাকাউন্টে লগইন করুন।"};
   try {
     const plan = resolveSyllabusSelection(raw);
+    // If an admin-imported premade model exists for this exact scope, it IS the
+    // complete paper — report databaseOnly so the UI skips software generation.
+    const premade = await pickPremadeModelAction(
+      plan.request.category, plan.request.subject, plan.request.variant,
+    );
+    if (premade.ok) {
+      const items = premade.model.items;
+      return {ok: true as const, report: {
+        complete: true,
+        feasible: true,
+        offered: items.length,
+        totalMarks: plan.totalMarks,
+        duration: plan.minutes,
+        usableStock: items.length,
+        stockInModel: items.length,
+        aiShortfall: 0,
+        reusedRecent: 0,
+        quotaBatchUpperBound: 0,
+        databaseOnly: true,
+        topics: plan.topics.map(topic => ({
+          topic,
+          available: 1,
+          chosen: 1,
+          missing: 0,
+        })),
+        sections: plan.sections.map((section) => ({
+          title: ("title" in section && section.title) || section.kind,
+          kind: section.kind,
+          offered: section.offered,
+          answer: section.answer,
+          marksEach: section.marksEach,
+          available: 1,
+          chosen: 1,
+        })),
+      }};
+    }
     const rows = await loadVisibleModelRows({
       categories: categoryAliases(plan.request.category), subject: plan.request.subject, topics: plan.topics,
     }, pendingSource(user.id));

@@ -34,7 +34,9 @@ export function resolveSyllabusSelection(raw:unknown){
   if(registered){
     const required=policy?.variants[request.variant].sections.flatMap(s=>s.requiredChapters.map(ch=>policy.chapters[ch-1]));
     if(required?.some(t=>!topics.includes(t)))throw Error("নির্ধারিত মানবণ্টনের বাধ্যতামূলক অধ্যায়গুলোও নির্বাচন করুন।");
-    if(!policy&&["algebra","geometry","trigonometry","statistics"].some(d=>!topics.some(t=>mathDivision(t)?.id===d)))throw Error("গণিতের নির্ধারিত মানবণ্টনের সব বিভাগ থেকে অধ্যায় নির্বাচন করুন।");
+    // Math-only division guard: non-math subjects (e.g. Madrasa Arabic) with a
+    // blueprint but no policy must not require algebra/geometry/etc. chapters.
+    if(!policy&&request.subject==="গণিত"&&["algebra","geometry","trigonometry","statistics"].some(d=>!topics.some(t=>mathDivision(t)?.id===d)))throw Error("গণিতের নির্ধারিত মানবণ্টনের সব বিভাগ থেকে অধ্যায় নির্বাচন করুন।");
   }
   const sections=p?.sections??policy?.variants[request.variant].sections??(request.variant==="MCQ"?[{kind:"MCQ" as const,offered:30,answer:30,marksEach:1}]:[{kind:"SHORT" as const,offered:15,answer:10,marksEach:2},{kind:"CQ" as const,offered:8,answer:5,marksEach:10}]);
   return {request:{...request,topics},topics,registered,policy,sections,partMarks:p?.cqPartMarks??policy?.cqPartMarks??[2,4,4],totalMarks:p?.totalMarks??registered!.totalMarks,minutes:p?`${p.minutes} মিনিট`:registered!.minutes};
