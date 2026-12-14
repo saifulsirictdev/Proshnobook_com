@@ -68,8 +68,9 @@ function categoryAliases(key: string): string[] {
 
 export default function QbStart({ pairs }: { pairs: Pair[] }) {
   const router = useRouter();
-  const append = useSearchParams().get("append") === "1";
-  const [category, setCategory] = useState("");
+  const search = useSearchParams();
+  const append = search.get("append") === "1";
+  const [category, setCategory] = useState(search.get("category") || "");
   const [examId, setExamId] = useState("");
   const [branchId, setBranchId] = useState("");
   const isJob = category === "Job";
