@@ -1,5 +1,5 @@
 import { NCTB_CLASSES, type NctbClass } from "./nctb-data";
-import { MADRASA_CLASSES } from "./madrasa-data";
+import { MADRASA_CLASSES, isMadrasaCategory, madrasaCategoryKey } from "./madrasa-data";
 import { examOutlines, PREPARATION_TOPICS } from "./exam-preparation";
 import jobData from "./job-syllabuses.json";
 /** Same source catalogs and category keys as the public question builder.
@@ -9,26 +9,24 @@ export const BANK_BUILDER_CATEGORIES = [
   ...Array.from({ length: 8 }, (_, i) => `Class ${i + 1}`),
   "SSC",
   "HSC",
-  "Madrasa",
+  ...MADRASA_CLASSES.map((c) => c.class),
   "Admission",
   "Job",
 ];
 export function bankCategoryLabel(value: string) {
-  return value === "SSC"
-    ? "SSC (নবম-দশম)"
-    : value === "HSC"
-      ? "HSC (একাদশ-দ্বাদশ)"
-      : value === "Madrasa"
-        ? "Madrasa (আরবি)"
-        : value;
+  if (value === "SSC") return "SSC (নবম-দশম)";
+  if (value === "HSC") return "HSC (একাদশ-দ্বাদশ)";
+  if (isMadrasaCategory(value))
+    return `${value.replace(/^Madrasa\s+/i, "Class ")} (আরবি)`;
+  return value;
 }
 export function bankCategoryAliases(value: string): string[] {
   if (/^(SSC|9|10|Class 9|Class 10|Class 9-10)$/.test(value))
     return ["SSC", "9", "10", "Class 9", "Class 10", "Class 9-10"];
   if (/^(HSC|11|12|Class 11|Class 12|Class 11-12)$/.test(value))
     return ["HSC", "11", "12", "Class 11", "Class 12", "Class 11-12"];
-  if (/^(Madrasa|madrasa|মাদরাসা)$/i.test(value))
-    return ["Madrasa", "madrasa", "মাদরাসা"];
+  const madrasaKey = madrasaCategoryKey(value);
+  if (madrasaKey) return [madrasaKey];
   const grade = value.match(/^(?:Class )?([1-8])$/)?.[1];
   return grade ? [grade, `Class ${grade}`] : [value];
 }
@@ -86,12 +84,12 @@ export function bankScopeCatalog(
       },
     };
   }
-  if (category === "Madrasa") {
+  if (isMadrasaCategory(category)) {
     return {
       exams: [],
       branches: [],
       catalog: MADRASA_CLASSES.find(
-        (entry) => entry.class === "Madrasa",
+        (entry) => entry.class === category,
       ) as unknown as NctbClass,
     };
   }

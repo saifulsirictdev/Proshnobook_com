@@ -9,7 +9,7 @@ import { englishQuestionItemGroups, englishLessonOptions } from "@/lib/english/t
 import { englishBuilderContext, englishBuilderHref } from "@/lib/english/builder-mode";
 import { ArrowRight, BookOpen, GraduationCap, School, BriefcaseBusiness, Layers3, Check } from "lucide-react";
 import { NCTB_CLASSES, type NctbClass } from "@/lib/nctb-data";
-import { MADRASA_CLASSES } from "@/lib/madrasa-data";
+import { MADRASA_CLASSES, isMadrasaCategory, MADRASA_CLASS_KEYS, madrasaCategoryKey } from "@/lib/madrasa-data";
 
 import { examOutlines, PREPARATION_TOPICS, EXAM_OUTLINE_NOTICE, EXAM_BANK_NOTICE } from "@/lib/exam-preparation";
 
@@ -34,8 +34,8 @@ function findClassData(key: string): NctbClass | undefined {
   if (key === "HSC") {
     return NCTB_CLASSES.find((c) => /11|12|HSC/i.test(c.class));
   }
-  if (key === "Madrasa") {
-    return MADRASA_CLASSES.find((c) => c.class === "Madrasa") as unknown as NctbClass;
+  if (isMadrasaCategory(key)) {
+    return MADRASA_CLASSES.find((c) => c.class === key) as unknown as NctbClass;
   }
   return undefined;
 }
@@ -61,9 +61,8 @@ function categoryAliases(key: string): string[] {
       set.add(v),
     );
   }
-  if (key === "Madrasa") {
-    ["Madrasa", "madrasa", "মাদরাসা"].forEach((v) => set.add(v));
-  }
+  const madrasaKey = madrasaCategoryKey(key);
+  if (madrasaKey) set.add(madrasaKey);
   return Array.from(set);
 }
 
@@ -213,12 +212,14 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
           ))}
         </select>
         </div>
-        {CHIPS.map((c) => (
+        {CHIPS.map((c) => {
+          const active = category === c || (c === "Madrasa" && category.startsWith("Madrasa"));
+          return (
           <button
             key={c}
             type="button"
-            className={chip(category === c)}
-            aria-pressed={category === c}
+            className={chip(active)}
+            aria-pressed={active}
             onClick={() => {
               setCategory(category === c ? "" : c);
               setSubjectGroup("");
@@ -234,11 +235,34 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
               {c === "Job" ? <BriefcaseBusiness size={21} /> : c === "Admission" ? <School size={21} /> : <GraduationCap size={21} />}
             </span>
             <span className="qbs-category-copy"><strong>{c}</strong><small>{c === "SSC" ? "নবম–দশম শ্রেণি" : c === "HSC" ? "একাদশ–দ্বাদশ শ্রেণি" : c === "Admission" ? "ভর্তি প্রস্তুতি" : "চাকরির প্রস্তুতি"}</small></span>
-            {category === c && <Check className="qbs-selected-check" size={15} aria-hidden="true" />}
+            {active && <Check className="qbs-selected-check" size={15} aria-hidden="true" />}
           </button>
-        ))}
+          );
+        })}
         </div>
       </fieldset>
+
+      {(category === "Madrasa" || isMadrasaCategory(category)) && (
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">মাদরাসা শ্রেণি (Madrasa Class)</span>
+          <select
+            aria-label="Madrasa Class"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm"
+            value={isMadrasaCategory(category) ? category.replace(/^Madrasa\s+/i, "") : ""}
+            onChange={(e) => {
+              const n = e.target.value;
+              setCategory(n ? `Madrasa Class ${n}` : "Madrasa");
+              setSubject(""); setSelectionMode(""); setModelVariant(""); setEnglishMode(""); setEnglishTopic(""); setEnglishTopicKind("");
+              setTopicCategory(""); setTopic("");
+            }}
+          >
+            <option value="">— মাদরাসা শ্রেণি নির্বাচন করুন —</option>
+            {[6, 7, 8, 9, 10, 11, 12].map((n) => (
+              <option key={n} value={String(n)}>Class {n}</option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {outlines.length > 0 && (
         <section aria-label="প্রস্তাবিত পরীক্ষার প্রস্তুতি" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">

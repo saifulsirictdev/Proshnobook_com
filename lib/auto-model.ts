@@ -1,4 +1,5 @@
 import { subjectModelPolicy, subjectModelChapter, type SubjectModelPolicy } from "./subject-model-policy";
+import { isMadrasaCategory } from "./madrasa-data";
 import { questionBlocks } from "./question-tables";
 import { questionProvenance } from "./question-provenance";
 import { NCTB_CLASSES } from "./nctb-data";
@@ -64,8 +65,10 @@ const mathChapters =
     (c) => c.class === "Class 9" || c.class === "Class 10",
   )?.subjects.find((s) => s.name === "গণিত")?.chapters ?? [];
 export function isAcademicCategory(category: string) {
-  return /^(?:Class\s*)?(?:[1-9]|1[012]|9-10|11-12)$|^SSC$|^HSC$|^Madrasa$/i.test(
-    category.trim(),
+  return (
+    /^(?:Class\s*)?(?:[1-9]|1[012]|9-10|11-12)$|^SSC$|^HSC$/i.test(
+      category.trim(),
+    ) || isMadrasaCategory(category.trim())
   );
 }
 export function autoModelBlueprint(

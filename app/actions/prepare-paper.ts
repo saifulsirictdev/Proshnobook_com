@@ -20,7 +20,7 @@ import {
 import { questionTypeWhere } from "@/lib/question-types";
 import { selectedQuestionTypes } from "@/lib/question-type-options";
 import { NCTB_CLASSES } from "@/lib/nctb-data";
-import { MADRASA_CLASSES } from "@/lib/madrasa-data";
+import { MADRASA_CLASSES, isMadrasaCategory } from "@/lib/madrasa-data";
 import { homeCategoryMatches } from "@/lib/home-data";
 
 export async function checkPaperTopics(
@@ -87,7 +87,7 @@ export async function preparePaperTopic(
     topic = p.data.topics[0],
     source = pendingSource(user.id);
   // Arabic (madrasa) questions are authored in Arabic, not Bangla.
-  const isArabic = /arabic|আরবি/i.test(subject) || category === "Madrasa";
+  const isArabic = /arabic|আরবি/i.test(subject) || isMadrasaCategory(category);
   const genLang = isArabic ? "Arabic" : /english/i.test(subject) ? "English" : "Bangla";
   const where = {
     category: { in: categoryAliases(category) },

@@ -23,6 +23,7 @@ import {
 } from "@/lib/question-bank-batch";
 import { parseQuestionUpload } from "@/lib/question-json-import";
 import { NCTB_CLASSES } from "@/lib/nctb-data";
+import { MADRASA_CLASSES } from "@/lib/madrasa-data";
 import { nearQuestionScore } from "@/lib/question-bank-editorial";
 import { revalidatePath } from "next/cache";
 export const runtime = "nodejs";
@@ -138,9 +139,9 @@ export async function POST(req: Request) {
         const raw = fileBytes.toString("utf8"),
           value = JSON.parse(raw);
         if (value.book && value.edition) {
-          const subject = NCTB_CLASSES.find(
-            (c) => c.class === scope.category,
-          )?.subjects.find((s) => s.name === scope.subject);
+          const subject = [...NCTB_CLASSES, ...MADRASA_CLASSES]
+            .find((c) => c.class === scope.category)
+            ?.subjects.find((s) => s.name === scope.subject);
           const group =
             subject?.subCategories?.find((g) => g.topics.includes(scope.topic))
               ?.category ?? "";

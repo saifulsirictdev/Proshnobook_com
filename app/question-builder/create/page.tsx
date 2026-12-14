@@ -9,6 +9,7 @@ import { visibleQuestions } from "@/lib/paper-generation";
 import ChapterSelector from "@/components/chapter-selector";
 import "@/components/chapter-selector.css";
 import { normalizeTopics, appendFilterParams } from "@/lib/chapter-filter";
+import { madrasaCategoryKey } from "@/lib/madrasa-data";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import QbPicker from "@/components/qb-picker";
@@ -65,9 +66,8 @@ function categoryAliases(key: string): string[] {
   if (key === "Class 11-12" || key === "Class 11" || key === "Class 12") {
     set.add("HSC");
   }
-  if (key === "Madrasa") {
-    ["Madrasa", "madrasa", "মাদরাসা"].forEach((v) => set.add(v));
-  }
+  const madrasaKey = madrasaCategoryKey(key);
+  if (madrasaKey) set.add(madrasaKey);
 
   return Array.from(set);
 }
