@@ -21,6 +21,7 @@ import {
   type BankFileProgress,
 } from "@/lib/question-bank-large-file";
 import { ScopeFields, Preview } from "../workspace";
+import { MADRASA_BANK_CATEGORIES } from "@/lib/question-bank-scope-options";
 import QuestionBankEditorialTools from "@/components/question-bank-editorial-tools";
 const input =
   "w-full min-w-0 max-w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-blue-500";
@@ -58,11 +59,13 @@ async function call(body: FormData | Record<string, unknown>) {
 }
 export default function BankImportWorkspace({
   scopes = [],
+  madrasaOnly = false,
 }: {
   scopes?: { category: string; subject: string; topic: string }[];
+  madrasaOnly?: boolean;
 }) {
   const [scope, setScope] = useState({
-      category: "Class 6",
+      category: madrasaOnly ? MADRASA_BANK_CATEGORIES[0] : "Class 6",
       subject: "",
       topic: "",
     }),
@@ -443,6 +446,7 @@ export default function BankImportWorkspace({
         <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-3">
           <ScopeFields
             edit
+            madrasaOnly={madrasaOnly}
             value={scope}
             scopes={scopes}
             onChange={(next) => {
