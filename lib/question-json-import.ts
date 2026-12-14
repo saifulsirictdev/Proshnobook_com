@@ -1,6 +1,7 @@
 import {createHash} from "node:crypto";
 import {z} from "zod";
 import {NCTB_CLASSES} from "./nctb-data";
+import {MADRASA_CLASSES,isMadrasaCategory} from "./madrasa-data";
 import {normalizeStem} from "./mcq-import";
 import {questionProvenanceListSchema} from "./question-provenance";
 export const JSON_IMPORT_MAX_BYTES=750000;
@@ -15,10 +16,10 @@ const scope=z.object({category:text,subject:text,group:z.string().max(200),topic
 export const uploadCatalog=NCTB_CLASSES;
 export function parseQuestionUpload(raw:string,selection:unknown){
  if(Buffer.byteLength(raw,"utf8")>JSON_IMPORT_MAX_BYTES)throw Error("JSON ফাইল সর্বোচ্চ ৭৫০ KB হতে পারে।");
- const s=scope.parse(selection);const subject=NCTB_CLASSES.find(c=>c.class===s.category)?.subjects.find(x=>x.name===s.subject);
+ const s=scope.parse(selection);const classEntry=isMadrasaCategory(s.category)?MADRASA_CLASSES.find(c=>c.class===s.category):NCTB_CLASSES.find(c=>c.class===s.category);const subject=classEntry?.subjects.find(x=>x.name===s.subject);
  const topics=subject?.subCategories?subject.subCategories.find(g=>g.category===s.group)?.topics:(s.group===""?subject?.chapters:undefined);
  if(!topics?.includes(s.topic))throw Error("সাইটের তালিকা থেকে সঠিক শ্রেণি, বিষয়, বিভাগ ও অধ্যায় নির্বাচন করুন।");
- const b=z.object({category:text,subject:text,topic:text,book:text,edition:z.string().trim().min(1).max(200),sourceUrl:z.string().url().max(1500).refine(s=>s.startsWith("https://")),lang:z.enum(["Bangla","English"]),items:z.array(item).min(1).max(200)}).strict().parse(JSON.parse(raw));
+ const b=z.object({category:text,subject:text,topic:text,book:text,edition:z.string().trim().min(1).max(200),sourceUrl:z.string().url().max(1500).refine(s=>s.startsWith("https://")),lang:z.enum(["Bangla","English","Arabic"]),items:z.array(item).min(1).max(200)}).strict().parse(JSON.parse(raw));
  if(b.category!==s.category||b.subject!==s.subject||b.topic!==s.topic)throw Error("JSON-এর শ্রেণি/বিষয়/অধ্যায় নির্বাচনের সঙ্গে মিলছে না।");
  const seen=new Set<string>();
  for(const q of b.items){
