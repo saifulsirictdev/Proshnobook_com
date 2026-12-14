@@ -13,6 +13,9 @@ export const BANK_BUILDER_CATEGORIES = [
   "Admission",
   "Job",
 ];
+/** Category keys shown ONLY in the dedicated Madrasa admin section.
+ * Keeps the Madrasa system fully separate from the NCTB question bank. */
+export const MADRASA_BANK_CATEGORIES = MADRASA_CLASSES.map((c) => c.class);
 export function bankCategoryLabel(value: string) {
   if (value === "SSC") return "SSC (নবম-দশম)";
   if (value === "HSC") return "HSC (একাদশ-দ্বাদশ)";

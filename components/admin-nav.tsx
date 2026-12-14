@@ -30,6 +30,7 @@ import {
 const items = [
   ["ড্যাশবোর্ড", "/admin", LayoutDashboard],
   ["প্রশ্নব্যাংক স্টুডিও", "/admin/questions/bank", Library],
+  ["মাদরাসা প্রশ্নব্যাংক", "/admin/madrasa/bank", Library],
   ["Posts", "/admin/posts", Newspaper],
   ["New post", "/admin/blog", FilePlus2],
   ["রেডি প্রশ্নপত্র", "/admin/ready-papers", FileText],
