@@ -23,7 +23,7 @@ import {
 } from "@/lib/question-bank-batch";
 import { parseQuestionUpload } from "@/lib/question-json-import";
 import { NCTB_CLASSES } from "@/lib/nctb-data";
-import { MADRASA_CLASSES } from "@/lib/madrasa-data";
+import { MADRASA_CLASSES, isMadrasaCategory } from "@/lib/madrasa-data";
 import { nearQuestionScore } from "@/lib/question-bank-editorial";
 import { revalidatePath } from "next/cache";
 export const runtime = "nodejs";
@@ -182,6 +182,7 @@ export async function POST(req: Request) {
               return bankDraftSchema.parse({
                 ...rest,
                 type: rest.type ?? kind,
+                lang: rest.lang ?? (isMadrasaCategory(scope.category) ? "Arabic" : "Bangla"),
                 ...scope,
               });
             });

@@ -1,4 +1,5 @@
 import { bankDraftSchema, type BankDraft } from "./admin-question-bank-schema";
+import { isMadrasaCategory } from "./madrasa-data";
 export const MAX_BANK_IMPORT = 100;
 export type BankScope = Pick<BankDraft, "category" | "subject" | "topic">;
 /** A deliberately explicit interchange grammar, not a claim to understand every
@@ -53,7 +54,7 @@ export function parseBankText(
       type,
       text,
       explanation: (fields.Explanation ?? "").trim(),
-      lang: fields.Language?.trim() || "Bangla",
+      lang: fields.Language?.trim() || (isMadrasaCategory(scope.category) ? "Arabic" : "Bangla"),
       difficulty: fields.Difficulty?.trim() || "MEDIUM",
       correct: type === "MCQ" ? (fields.Answer ?? "").trim() : "",
       options:
