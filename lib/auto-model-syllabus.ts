@@ -1,4 +1,5 @@
 import { NCTB_CLASSES } from "./nctb-data";
+import { MADRASA_CLASSES, isMadrasaCategory } from "./madrasa-data";
 import { autoModelSelectionSchema, type SyllabusSelection } from "./auto-model-syllabus-schema";
 import { autoModelBlueprint, autoModelRowKind, assembleSubjectAutoModel, mathDivision, mathQuestionPriority, type AutoModelRow } from "./auto-model";
 import { subjectModelPolicy } from "./subject-model-policy";
@@ -6,6 +7,8 @@ import { questionBlocks } from "./question-tables";
 export const syllabusFingerprint=(s:string)=>s.normalize("NFKC").replace(/[০-৯]/g,c=>String("০১২৩৪৫৬৭৮৯".indexOf(c))).replace(/\s+/g," ").trim().toLowerCase();
 function gradeKey(s:string){const k=s.trim().replace(/^Class\s*/i,"");return /^(SSC|9|10|9-10)$/i.test(k)?"SSC":/^(HSC|11|12|11-12)$/i.test(k)?"HSC":k;}
 export function autoModelCatalog(category:string,subject:string){
+  if (isMadrasaCategory(category))
+    return MADRASA_CLASSES.find(c=>c.class===category)?.subjects.find(s=>s.name===subject) ?? null;
   return NCTB_CLASSES.find(c=>gradeKey(c.class)===gradeKey(category))?.subjects.find(s=>s.name===subject) ?? null;
 }
 export function autoModelTopics(category:string,subject:string){

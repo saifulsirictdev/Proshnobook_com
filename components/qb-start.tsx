@@ -9,7 +9,7 @@ import { englishQuestionItemGroups, englishLessonOptions } from "@/lib/english/t
 import { englishBuilderContext, englishBuilderHref } from "@/lib/english/builder-mode";
 import { ArrowRight, BookOpen, GraduationCap, School, BriefcaseBusiness, Layers3, Check } from "lucide-react";
 import { NCTB_CLASSES, type NctbClass } from "@/lib/nctb-data";
-import { MADRASA_CLASSES, isMadrasaCategory, MADRASA_CLASS_KEYS, madrasaCategoryKey } from "@/lib/madrasa-data";
+import { MADRASA_CLASSES, isMadrasaCategory, MADRASA_CLASS_KEYS, madrasaCategoryKey, madrasaClassLabel } from "@/lib/madrasa-data";
 
 import { examOutlines, PREPARATION_TOPICS, EXAM_OUTLINE_NOTICE, EXAM_BANK_NOTICE } from "@/lib/exam-preparation";
 
@@ -250,15 +250,15 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm"
             value={isMadrasaCategory(category) ? category.replace(/^Madrasa\s+/i, "") : ""}
             onChange={(e) => {
-              const n = e.target.value;
-              setCategory(n ? `Madrasa Class ${n}` : "Madrasa");
+              const id = e.target.value;
+              setCategory(id ? `Madrasa ${id}` : "Madrasa");
               setSubject(""); setSelectionMode(""); setModelVariant(""); setEnglishMode(""); setEnglishTopic(""); setEnglishTopicKind("");
               setTopicCategory(""); setTopic("");
             }}
           >
             <option value="">— মাদরাসা শ্রেণি নির্বাচন করুন —</option>
-            {[6, 7, 8, 9, 10, 11, 12].map((n) => (
-              <option key={n} value={String(n)}>Class {n}</option>
+            {MADRASA_CLASSES.map((c) => (
+              <option key={c.classId} value={c.classId}>{c.label}</option>
             ))}
           </select>
         </label>

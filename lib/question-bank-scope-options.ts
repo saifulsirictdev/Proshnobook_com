@@ -1,5 +1,5 @@
 import { NCTB_CLASSES, type NctbClass } from "./nctb-data";
-import { MADRASA_CLASSES, isMadrasaCategory, madrasaCategoryKey } from "./madrasa-data";
+import { MADRASA_CLASSES, isMadrasaCategory, madrasaCategoryKey, madrasaClassLabel } from "./madrasa-data";
 import { examOutlines, PREPARATION_TOPICS } from "./exam-preparation";
 import jobData from "./job-syllabuses.json";
 /** Same source catalogs and category keys as the public question builder.
@@ -16,8 +16,7 @@ export const BANK_BUILDER_CATEGORIES = [
 export function bankCategoryLabel(value: string) {
   if (value === "SSC") return "SSC (নবম-দশম)";
   if (value === "HSC") return "HSC (একাদশ-দ্বাদশ)";
-  if (isMadrasaCategory(value))
-    return `${value.replace(/^Madrasa\s+/i, "Class ")} (আরবি)`;
+  if (isMadrasaCategory(value)) return madrasaClassLabel(value);
   return value;
 }
 export function bankCategoryAliases(value: string): string[] {

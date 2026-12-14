@@ -38,7 +38,7 @@ import {
   homeLabelKey,
 } from "@/lib/home-data";
 import { NCTB_CLASSES } from "@/lib/nctb-data";
-import { MADRASA_CLASSES, MADRASA_CLASS_KEYS, isMadrasaCategory } from "@/lib/madrasa-data";
+import { MADRASA_CLASSES, MADRASA_CLASS_KEYS, isMadrasaCategory, madrasaClassLabel } from "@/lib/madrasa-data";
 
 type Row = { category: string; subject: string; topic: string; count: number };
 const groups = [
@@ -269,7 +269,7 @@ export function HomeStarter({
                 <option value="">শ্রেণি নির্বাচন করুন</option>
                 {classes.map((c) => (
                   <option key={c} value={c}>
-                    {isMadrasaCategory(c) ? c.replace(/^Madrasa\s+/i, "Class ") : c}
+                    {isMadrasaCategory(c) ? madrasaClassLabel(c) : c}
                   </option>
                 ))}
               </select>
