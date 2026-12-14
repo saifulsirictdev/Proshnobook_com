@@ -64,7 +64,7 @@ const mathChapters =
     (c) => c.class === "Class 9" || c.class === "Class 10",
   )?.subjects.find((s) => s.name === "গণিত")?.chapters ?? [];
 export function isAcademicCategory(category: string) {
-  return /^(?:Class\s*)?(?:[1-9]|1[012]|9-10|11-12)$|^SSC$|^HSC$/i.test(
+  return /^(?:Class\s*)?(?:[1-9]|1[012]|9-10|11-12)$|^SSC$|^HSC$|^Madrasa$/i.test(
     category.trim(),
   );
 }

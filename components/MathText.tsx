@@ -2,6 +2,7 @@
 
 import React from "react";
 import { questionBlocks } from "@/lib/question-tables";
+import { isArabicText } from "@/lib/arabic-rtl";
 // @ts-ignore
 import katex from "katex";
 
@@ -13,10 +14,13 @@ interface MathTextProps {
 export default function MathText({ text, className = "" }: MathTextProps) {
   if (!text) return null;
 
+  const rtl = isArabicText(text);
+  const blockDir = rtl ? "rtl" : undefined;
+
   const blocks = questionBlocks(text);
   if (blocks.some(block => block.kind !== "text")) {
     const cellStyle: React.CSSProperties = { border: "1px solid currentColor", padding: "0.28em 0.35em", textAlign: "center", verticalAlign: "middle", overflowWrap: "anywhere", fontWeight: "normal" };
-    return <span className={`question-data-blocks ${className}`} style={{display:"block",maxWidth:"100%",minWidth:0}}>
+    return <span className={`question-data-blocks ${className}`} dir={blockDir} style={{display:"block",maxWidth:"100%",minWidth:0}}>
       {blocks.map((block,i)=>block.kind === "text" ? <span key={i} style={{whiteSpace:"pre-wrap"}}><MathText text={block.text}/></span> : (block.kind === "statistics-image" || block.kind === "geometry-image" || block.kind === "physics-image" || block.kind === "chemistry-image" || block.kind === "biology-image" || block.kind === "uploaded-image") ? <img key={i} src={block.src} alt={block.alt} loading="eager" referrerPolicy="no-referrer" style={{display:"block",width:block.kind === "chemistry-image" ? "auto" : "100%",maxWidth:block.kind === "chemistry-image" ? "100%" : 640,maxHeight:block.kind === "chemistry-image" ? 300 : undefined,height:"auto",margin:"0.6em auto",breakInside:"avoid"}}/> :
         <span key={i} style={{display:"block",maxWidth:"100%",margin:"0.65em 0",breakInside:"avoid",whiteSpace:"normal"}}>
           <table aria-label="উপাত্ত সারণি" className="question-data-table" style={{width:"100%",tableLayout:"fixed",borderCollapse:"collapse",border:"1px solid currentColor",fontSize:"0.9em",lineHeight:1.4,color:"inherit",breakInside:"avoid"}}>
@@ -42,7 +46,7 @@ export default function MathText({ text, className = "" }: MathTextProps) {
   const parts = preparedText.split(/(\$[^$]+\$)/g);
 
   return (
-    <span className={`inline-math-wrapper ${className}`}>
+    <span className={`inline-math-wrapper ${className}`} dir={rtl ? "rtl" : undefined}>
       {parts.map((part, index) => {
         if (part.startsWith("$") && part.endsWith("$")) {
           const formula = part.slice(1, -1);

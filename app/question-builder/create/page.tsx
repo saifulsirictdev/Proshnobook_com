@@ -65,6 +65,9 @@ function categoryAliases(key: string): string[] {
   if (key === "Class 11-12" || key === "Class 11" || key === "Class 12") {
     set.add("HSC");
   }
+  if (key === "Madrasa") {
+    ["Madrasa", "madrasa", "মাদরাসা"].forEach((v) => set.add(v));
+  }
 
   return Array.from(set);
 }

@@ -9,6 +9,7 @@ import { englishQuestionItemGroups, englishLessonOptions } from "@/lib/english/t
 import { englishBuilderContext, englishBuilderHref } from "@/lib/english/builder-mode";
 import { ArrowRight, BookOpen, GraduationCap, School, BriefcaseBusiness, Layers3, Check } from "lucide-react";
 import { NCTB_CLASSES, type NctbClass } from "@/lib/nctb-data";
+import { MADRASA_CLASSES } from "@/lib/madrasa-data";
 
 import { examOutlines, PREPARATION_TOPICS, EXAM_OUTLINE_NOTICE, EXAM_BANK_NOTICE } from "@/lib/exam-preparation";
 
@@ -19,9 +20,9 @@ const jobExams: JobSyllabus[] = jobData.exams;
 
 type Pair = { category: string; subject: string };
 const LOW = ["1", "2", "3", "4", "5", "6", "7", "8"];
-const CHIPS = ["SSC", "HSC", "Admission", "Job"];
+const CHIPS = ["SSC", "HSC", "Madrasa", "Admission", "Job"];
 
-// ক্লাস কী (6/7/8/SSC/HSC) দিয়ে lib/nctb-data.ts থেকে সঠিক ক্লাস খুঁজে বের করা
+// ক্লাস কী (6/7/8/SSC/HSC/Madrasa) দিয়ে lib/nctb-data.ts থেকে সঠিক ক্লাস খুঁজে বের করা
 function findClassData(key: string): NctbClass | undefined {
   if (!key) return undefined;
   if (LOW.includes(key)) {
@@ -32,6 +33,9 @@ function findClassData(key: string): NctbClass | undefined {
   }
   if (key === "HSC") {
     return NCTB_CLASSES.find((c) => /11|12|HSC/i.test(c.class));
+  }
+  if (key === "Madrasa") {
+    return MADRASA_CLASSES.find((c) => c.class === "Madrasa") as unknown as NctbClass;
   }
   return undefined;
 }
@@ -56,6 +60,9 @@ function categoryAliases(key: string): string[] {
     ["Class 11-12", "Class 11", "Class 12", "11", "12"].forEach((v) =>
       set.add(v),
     );
+  }
+  if (key === "Madrasa") {
+    ["Madrasa", "madrasa", "মাদরাসা"].forEach((v) => set.add(v));
   }
   return Array.from(set);
 }
