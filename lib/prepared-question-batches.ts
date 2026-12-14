@@ -45,7 +45,7 @@ import mcq from "@/content/question-bank/class-6/math-ch1-draft.json";
 import written from "@/deliverables/class6-math-ch1/cq-sq-draft.json";
 import review from "@/deliverables/class6-math-ch1/chapter-alignment-review.json";
 export type PreparedRecord={kind:"MCQ"|"CQ"|"SQ";text:string;options:Record<string,unknown>;correct:string;explanation:string;difficulty:"EASY"|"MEDIUM"|"HARD"};
-export type PreparedBatch={id:string;category:string;subject:string;topic:string;title:string;lang:"Bangla"|"English";limitations:string;records:PreparedRecord[];provenance:unknown};
+export type PreparedBatch={id:string;category:string;subject:string;topic:string;title:string;lang:"Bangla"|"English"|"Arabic";limitations:string;records:PreparedRecord[];provenance:unknown};
 export const importCatalog=NCTB_CLASSES.map(c=>({category:c.class,subjects:c.subjects.map(s=>({name:s.name,chapters:[...new Set(s.subCategories?s.subCategories.flatMap(g=>g.topics):(s.chapters??[]))]}))}));
 // Add each finished chapter here. Only this server registry supplies savable data;
 // browser input can select a registered id, never replace its category or answers.
