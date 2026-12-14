@@ -2,6 +2,7 @@ import { websiteIdentity } from "@/lib/site-identity";
 import { jsonLd } from "@/lib/seo";
 import { PUBLIC_SITE_ORIGIN } from "@/lib/brand";
 import "./globals.css";
+import "@/components/arabic-font.css";
 import "@/components/ui-typography.css";
 import "@/components/design-system.css";
 import "@/components/compact-workspace.css";
@@ -18,6 +19,7 @@ import { auth, signOut } from "@/auth";
 import { publicNotice } from "@/lib/public-shell-data";
 import { getSite } from "@/lib/site";
 import { uiBangla, uiLatin } from "@/lib/ui-fonts";
+import { arabicFont } from "@/lib/arabic-fonts";
 import { qkHead, qkBody } from "@/lib/qk-fonts";
 import PathGate from "@/components/proshnoday/shell/path-gate";
 import SiteHeader from "@/components/site-header";
@@ -107,7 +109,7 @@ export default async function RootLayout({
   return (
     <html
       lang="bn"
-      className={`${bn.variable} ${en.variable} ${qkHead.variable} ${qkBody.variable} ${uiBangla.variable} ${uiLatin.variable}`}
+      className={`${bn.variable} ${en.variable} ${qkHead.variable} ${qkBody.variable} ${uiBangla.variable} ${uiLatin.variable} ${arabicFont.variable}`}
       suppressHydrationWarning
     >
       <head>

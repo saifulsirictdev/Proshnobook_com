@@ -1,0 +1,26 @@
+/* Arabic (madrasa) font application.
+ * Elements carrying dir="rtl" (Arabic question blocks, MathText wrappers,
+ * editor textareas) render with Noto Naskh Arabic first. The font's
+ * unicode-range limits it to Arabic codepoints, so Latin/Bangla characters
+ * in the same element fall through to the body/Bangla fonts. */
+[dir="rtl"] {
+  font-family: var(--qm-arabic), var(--qk-body), var(--qm-bangla),
+    var(--qm-latin), "AdorshoLipi", "QmPaperKalpurush", sans-serif;
+  font-feature-settings: "kern" 1, "liga" 1;
+  text-rendering: optimizeLegibility;
+}
+
+/* Paper question blocks and inline math get the Arabic font explicitly so
+ * it wins over any inherited paper font-family. */
+.paper-question:dir(rtl),
+.inline-math-wrapper:dir(rtl),
+.question-data-blocks:dir(rtl) {
+  font-family: var(--qm-arabic), var(--qk-body), var(--qm-bangla),
+    var(--qm-latin), "AdorshoLipi", "QmPaperKalpurush", sans-serif;
+}
+
+/* Editor textareas (rich-text-field) typed in Arabic. */
+textarea:dir(rtl) {
+  font-family: var(--qm-arabic), var(--qk-body), var(--qm-bangla),
+    var(--qm-latin), "AdorshoLipi", "QmPaperKalpurush", sans-serif;
+}
