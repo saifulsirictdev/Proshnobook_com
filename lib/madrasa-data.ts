@@ -1,38 +1,59 @@
-/** Madrasa Arabic question-bank catalog — fully separate from the NCTB
- * academic catalog, but the same shape so every consumer (home picker,
- * question-builder, admin bank/import, auto-model) works unchanged.
+/** Madrasa (দাখিল/আলিম) Arabic question-bank catalog — fully separate from
+ * the NCTB academic catalog, but the same shape so every consumer (home
+ * picker, question-builder, admin bank/import, auto-model) works unchanged.
  *
- * Categories are namespaced as "Madrasa Class N" so Madrasa data never
- * collides with the regular Class N categories. The home-page Madrasa entry
- * shows these as Class 6..12.
- *
- * Each class lists its Arabic subjects; subjects carry chapters / subCategories
- * (grouped topics). Replace the placeholder topic lists below with the
- * teacher-provided class-wise subject + chapter list — no other code changes
- * are needed; topics are stored per-question in the Question.topic field.
+ * Categories are namespaced as "Madrasa <class_id>" so Madrasa data never
+ * collides with regular Class N categories. Data is sourced from
+ * lib/madrasah-curriculum.json (teacher-provided class → subject → topic list).
+ * The "topic" for each subject is its question_items[].name — these are the
+ * topic-wise question areas shown after a subject is selected.
  */
+import madrasahData from "./madrasah-curriculum.json";
+
 export type MadrasaSubject = {
   name: string;
   chapters?: string[];
   subCategories?: { category: string; topics: string[] }[];
 };
-export type MadrasaClass = { class: string; subjects: MadrasaSubject[] };
+export type MadrasaClass = {
+  /** Canonical category key stored in the DB, e.g. "Madrasa class_6_8". */
+  class: string;
+  /** Source class_id from the JSON, e.g. "class_6_8". */
+  classId: string;
+  /** Bangla display label, e.g. "দাখিল ৬ষ্ঠ - ২ম শ্রেণি". */
+  label: string;
+  subjects: MadrasaSubject[];
+};
 
-function arabic(chapters: string[]): MadrasaSubject {
-  return { name: "আরবি", chapters };
+interface MadrasahCurriculumSubject {
+  id: string;
+  slug: string;
+  subject_bn: string;
+  subject_ar: string;
+  question_items: { id: string; name: string }[];
+}
+interface MadrasahCurriculumClass {
+  class_id: string;
+  class_name_bn: string;
+  class_name_en: string;
+  subjects: MadrasahCurriculumSubject[];
 }
 
-export const MADRASA_CLASSES: MadrasaClass[] = [
-  { class: "Madrasa Class 6", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
-  { class: "Madrasa Class 7", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
-  { class: "Madrasa Class 8", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
-  { class: "Madrasa Class 9", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
-  { class: "Madrasa Class 10", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
-  { class: "Madrasa Class 11", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
-  { class: "Madrasa Class 12", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
-];
+const curriculum = (
+  madrasahData as { madrasah_curriculum: MadrasahCurriculumClass[] }
+).madrasah_curriculum;
 
-/** All Madrasa class category keys (e.g. "Madrasa Class 6"). */
+export const MADRASA_CLASSES: MadrasaClass[] = curriculum.map((entry) => ({
+  class: `Madrasa ${entry.class_id}`,
+  classId: entry.class_id,
+  label: entry.class_name_bn,
+  subjects: entry.subjects.map((subject) => ({
+    name: subject.subject_bn,
+    chapters: subject.question_items.map((item) => item.name),
+  })),
+}));
+
+/** All Madrasa class category keys (e.g. "Madrasa class_6_8"). */
 export const MADRASA_CLASS_KEYS = MADRASA_CLASSES.map((c) => c.class);
 
 /** Look up a Madrasa class catalog entry by category key. */
@@ -40,14 +61,28 @@ export function madrasaCatalog(category: string): MadrasaClass | undefined {
   return MADRASA_CLASSES.find((entry) => entry.class === category);
 }
 
-/** Normalise a Madrasa selector (e.g. "6", "Class 6", "Madrasa Class 6")
- * to its canonical "Madrasa Class N" category key. */
+/** Bangla display label for a Madrasa category key. */
+export function madrasaClassLabel(category: string): string {
+  return MADRASA_CLASSES.find((c) => c.class === category)?.label ?? category;
+}
+
+/** Normalise a Madrasa selector (e.g. "class_6_8", "Madrasa class_6_8",
+ * "6-8") to its canonical "Madrasa <class_id>" category key. */
 export function madrasaCategoryKey(selector: string): string | undefined {
   if (!selector) return undefined;
-  const m = selector.match(/(\d+)/);
-  const n = m ? m[1] : "";
-  if (!n) return undefined;
-  return MADRASA_CLASS_KEYS.find((k) => k.endsWith(` ${n}`));
+  const s = selector.toLowerCase();
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const sNorm = norm(s).replace(/madrasa/g, "");
+  return MADRASA_CLASSES.find((c) => {
+    const id = c.classId.toLowerCase();
+    return (
+      s === id ||
+      s === c.class.toLowerCase() ||
+      sNorm === norm(id) ||
+      s.includes(id) ||
+      s.includes(id.replace(/_/g, "-"))
+    );
+  })?.class;
 }
 
 /** Is this category key part of the Madrasa namespace? */
@@ -55,7 +90,7 @@ export function isMadrasaCategory(category: string): boolean {
   return MADRASA_CLASS_KEYS.includes(category);
 }
 
-/** All Arabic chapter/topic names flattened (for seeding / filtering). */
+/** All Madrasa topic names flattened (for seeding / filtering). */
 export function madrasaArabicTopics(): string[] {
   return MADRASA_CLASSES.flatMap((entry) =>
     entry.subjects.flatMap((s) => s.chapters ?? []),
