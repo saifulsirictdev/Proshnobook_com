@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, FileText, FileUp, Layers, LayoutTemplate, Search, Radio, Mic } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, FileText, FileUp, GraduationCap, Layers, LayoutTemplate, Mic, Radio, Search } from "lucide-react";
 import LibraryBrowser from "@/components/ready-papers/library-browser";
 import type { LibraryFilters, LibraryPaper } from "@/lib/ready-library-search";
 import type { ReadyCatalog } from "@/components/ready-papers/class-subject";
@@ -53,6 +53,11 @@ export default function PdfLibraryHome({ papers, catalog, initial }: {
         <Link href="/online-exams" className="ph-create-card ph-create-online">
           <span className="ph-create-icon"><Radio size={26} aria-hidden="true" /></span>
           <span className="ph-create-copy"><small>Take Online Exam</small><strong>অনলাইন পরীক্ষা নিন</strong><span>পরীক্ষা তৈরি করুন, লিংক দিন, ফলাফল দেখুন</span></span>
+          <ArrowUpRight className="ph-create-arrow" size={23} aria-hidden="true" />
+        </Link>
+        <Link href="/question-builder?category=Madrasa" className="ph-create-card ph-create-madrasa">
+          <span className="ph-create-icon"><GraduationCap size={26} aria-hidden="true" /></span>
+          <span className="ph-create-copy"><small>আরবি প্রশ্ন তৈরি করুন</small><strong>মাদরাসা প্রশ্ন তৈরি করুন</strong><span>দাখিল ও আলিম শ্রেণির আরবি প্রশ্ন সাজান</span></span>
           <ArrowUpRight className="ph-create-arrow" size={23} aria-hidden="true" />
         </Link>
       </section>
