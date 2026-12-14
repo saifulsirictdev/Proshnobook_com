@@ -40,6 +40,49 @@
 .hm-starter-fields > label {
   min-width: 0;
 }
+.hm-madrasa-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  padding: 12px 16px;
+  border: 1px solid #d7e0ed;
+  border-radius: 13px;
+  background: #f3f6fb;
+  color: #263e57;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.hm-madrasa-toggle svg {
+  color: #1976d3;
+  flex: 0 0 auto;
+}
+.hm-madrasa-toggle strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: #102b49;
+}
+.hm-madrasa-toggle small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: #7b8ba0;
+}
+.hm-madrasa-toggle.is-active {
+  border-color: #1976d3;
+  background: #e8f1fb;
+  box-shadow: 0 0 0 3px #1976d322;
+}
+.hm-madrasa-toggle.is-active svg {
+  color: #1976d3;
+}
 .hm-field-caption {
   display: flex;
   align-items: center;

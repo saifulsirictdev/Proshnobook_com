@@ -1,9 +1,15 @@
-/** Madrasa Arabic question-bank catalog.
- * Mirrors the NctbClass shape so the picker, admin bank builder and auto-model
- * flows can consume it uniformly. Arabic is the primary madrasa subject; the
- * chapters below are practical buckets for Arabic question authoring.
- * Add or trim chapters here as the syllabus is refined — no DB change needed,
- * topics are stored per-question in the Question.topic field.
+/** Madrasa Arabic question-bank catalog — fully separate from the NCTB
+ * academic catalog, but the same shape so every consumer (home picker,
+ * question-builder, admin bank/import, auto-model) works unchanged.
+ *
+ * Categories are namespaced as "Madrasa Class N" so Madrasa data never
+ * collides with the regular Class N categories. The home-page Madrasa entry
+ * shows these as Class 6..12.
+ *
+ * Each class lists its Arabic subjects; subjects carry chapters / subCategories
+ * (grouped topics). Replace the placeholder topic lists below with the
+ * teacher-provided class-wise subject + chapter list — no other code changes
+ * are needed; topics are stored per-question in the Question.topic field.
  */
 export type MadrasaSubject = {
   name: string;
@@ -12,87 +18,46 @@ export type MadrasaSubject = {
 };
 export type MadrasaClass = { class: string; subjects: MadrasaSubject[] };
 
+function arabic(chapters: string[]): MadrasaSubject {
+  return { name: "আরবি", chapters };
+}
+
 export const MADRASA_CLASSES: MadrasaClass[] = [
-  {
-    class: "Madrasa",
-    subjects: [
-      {
-        name: "আরবি",
-        subCategories: [
-          {
-            category: "নাহু (বাক্য গঠন বিধি)",
-            topics: [
-              "নাহুর পরিচয়",
-              "ইসমাউ ও তামাম",
-              "খবর ও ইসমার ব্যবহার",
-              "বাক্যের অংশ (প্রথা ও বিশেষ)",
-              "কারক ও কর্মকারক",
-              "সর্বনাম ও ক্রিয়াপদ",
-              "বাক্য গঠনের নিয়ম",
-            ],
-          },
-          {
-            category: "সরফ (শব্দ গঠন বিধি)",
-            topics: [
-              "সরফের পরিচয়",
-              "ভূমি ও শব্দ গঠন",
-              "ব্যঞ্জন ও ধাতু",
-              "ক্রিয়াপদের রূপ",
-              "শব্দ পরিবর্তনের নিয়ম",
-            ],
-          },
-          {
-            category: "ব্যাকরণ ও ব্যবহারিক আরবি",
-            topics: [
-              "বর্ণ ও ধ্বনি",
-              "শব্দার্থ ও বিপরীত শব্দ",
-              "বাক্য রচনা",
-              "সংলাপ ও সারাংশ",
-              "প্রবন্ধ ও রচনা",
-            ],
-          },
-          {
-            category: "কুরআন শিক্ষা",
-            topics: [
-              "কুরআনের পরিচয়",
-              "তেলাওয়াত ও তাজবিদ",
-              "সূরা ও আয়াতের অর্থ",
-              "কুরআনের নির্দেশনা",
-            ],
-          },
-          {
-            category: "হাদিস শিক্ষা",
-            topics: [
-              "হাদিসের পরিচয়",
-              "নবী ﷺ-এর জীবন ও আদর্শ",
-              "হাদিসের অর্থ ও প্রয়োগ",
-              "আখলাক ও আদর্শ জীবন",
-            ],
-          },
-          {
-            category: "ইসলামি শিক্ষা",
-            topics: [
-              "আকাইদ ও ইবাদত",
-              "আখলাক ও মুহাব্বা",
-              "ইসলামি জীবনচরিত",
-              "বাংলাদেশের মুসলিম সমাজ",
-            ],
-          },
-        ],
-      },
-    ],
-  },
+  { class: "Madrasa Class 6", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
+  { class: "Madrasa Class 7", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
+  { class: "Madrasa Class 8", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
+  { class: "Madrasa Class 9", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
+  { class: "Madrasa Class 10", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
+  { class: "Madrasa Class 11", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
+  { class: "Madrasa Class 12", subjects: [arabic(["অধ্যায় ১", "অধ্যায় ২", "অধ্যায় ৩"])] },
 ];
 
-/** Look up the Arabic subject catalog entry for a Madrasa category. */
+/** All Madrasa class category keys (e.g. "Madrasa Class 6"). */
+export const MADRASA_CLASS_KEYS = MADRASA_CLASSES.map((c) => c.class);
+
+/** Look up a Madrasa class catalog entry by category key. */
 export function madrasaCatalog(category: string): MadrasaClass | undefined {
   return MADRASA_CLASSES.find((entry) => entry.class === category);
 }
 
+/** Normalise a Madrasa selector (e.g. "6", "Class 6", "Madrasa Class 6")
+ * to its canonical "Madrasa Class N" category key. */
+export function madrasaCategoryKey(selector: string): string | undefined {
+  if (!selector) return undefined;
+  const m = selector.match(/(\d+)/);
+  const n = m ? m[1] : "";
+  if (!n) return undefined;
+  return MADRASA_CLASS_KEYS.find((k) => k.endsWith(` ${n}`));
+}
+
+/** Is this category key part of the Madrasa namespace? */
+export function isMadrasaCategory(category: string): boolean {
+  return MADRASA_CLASS_KEYS.includes(category);
+}
+
 /** All Arabic chapter/topic names flattened (for seeding / filtering). */
 export function madrasaArabicTopics(): string[] {
-  const entry = MADRASA_CLASSES[0];
-  return entry.subjects.flatMap((s) =>
-    s.subCategories?.flatMap((g) => g.topics) ?? s.chapters ?? [],
+  return MADRASA_CLASSES.flatMap((entry) =>
+    entry.subjects.flatMap((s) => s.chapters ?? []),
   );
 }
