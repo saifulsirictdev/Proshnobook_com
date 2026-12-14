@@ -477,6 +477,7 @@ function Editor({
   scope,
   scopes,
   draftOwner,
+  madrasaOnly = false,
   close,
   saved,
 }: {
@@ -484,6 +485,7 @@ function Editor({
   scope: Scope;
   scopes: Scope[];
   draftOwner?: string;
+  madrasaOnly?: boolean;
   close: () => void;
   saved: (recoveryWarning?: boolean) => void;
 }) {
@@ -1235,6 +1237,7 @@ export default function QuestionBankWorkspace({
         scope={applied}
         scopes={scopes}
         draftOwner={draftOwner}
+        madrasaOnly={madrasaOnly}
         close={() => setEditor(null)}
         saved={(recoveryWarning) => {
           setEditor(null);
