@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import LiveExamPlayer, { ExamQuestion, StudentInfo, AttemptResult } from "@/components/LiveExamPlayer";
+import LiveExamPlayer, { ExamQuestion, StudentInfo, AttemptResult, ExamHeaderText } from "@/components/LiveExamPlayer";
 import { submitModelTestAttempt, startModelTestAttempt } from "@/app/actions/model-test-attempt";
 
 type Props = {
@@ -10,9 +10,10 @@ type Props = {
   questions: ExamQuestion[];
   minutes: number;
   defaultName?: string;
+  headerText?: ExamHeaderText;
 };
 
-export default function ModelTestClient({ testId, examTitle, questions, minutes, defaultName }: Props) {
+export default function ModelTestClient({ testId, examTitle, questions, minutes, defaultName, headerText }: Props) {
   const router = useRouter();
 
   const initialInfo: StudentInfo | undefined = defaultName
@@ -43,6 +44,7 @@ export default function ModelTestClient({ testId, examTitle, questions, minutes,
       timeInMinutes={minutes}
       studentInfo={initialInfo}
       antiCheat
+      headerText={headerText}
       leaderboardUrl={`/api/model-test-leaderboard?testId=${testId}`}
       onStart={() => startModelTestAttempt(testId)}
       onSubmit={handleSubmit}
