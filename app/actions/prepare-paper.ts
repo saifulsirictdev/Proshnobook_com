@@ -20,6 +20,7 @@ import {
 import { questionTypeWhere } from "@/lib/question-types";
 import { selectedQuestionTypes } from "@/lib/question-type-options";
 import { NCTB_CLASSES } from "@/lib/nctb-data";
+import { MADRASA_CLASSES, isMadrasaCategory } from "@/lib/madrasa-data";
 import { homeCategoryMatches } from "@/lib/home-data";
 
 export async function checkPaperTopics(
@@ -45,9 +46,9 @@ export async function checkPaperTopics(
         },
       });
       if (found >= PREPARATION_TARGET) return { ok: true, topics: [] };
-      const subject = NCTB_CLASSES.find((c) =>
-        homeCategoryMatches(p.data.category, c.class),
-      )?.subjects.find((s) => s.name === p.data.subject);
+      const subject = [...NCTB_CLASSES, ...MADRASA_CLASSES]
+        .find((c) => homeCategoryMatches(p.data.category, c.class))
+        ?.subjects.find((s) => s.name === p.data.subject);
       topics = [
         ...new Set([
           ...(subject?.chapters || []),
@@ -85,6 +86,9 @@ export async function preparePaperTopic(
   const { category, subject } = p.data,
     topic = p.data.topics[0],
     source = pendingSource(user.id);
+  // Arabic (madrasa) questions are authored in Arabic, not Bangla.
+  const isArabic = /arabic|আরবি/i.test(subject) || isMadrasaCategory(category);
+  const genLang = isArabic ? "Arabic" : /english/i.test(subject) ? "English" : "Bangla";
   const where = {
     category: { in: categoryAliases(category) },
     subject,
@@ -173,7 +177,7 @@ export async function preparePaperTopic(
           },
           {
             role: "user",
-            content: `Generate exactly ${batchCount} NEW educational sample questions in Bangla (English for English subject), ONLY these types: ${selectedQuestionTypes(p.data.questionType).join(", ")}. Balance across the requested types only. Never repeat or paraphrase these existing questions: ${JSON.stringify(existing.map((q) => q.text.slice(0, 500)))}. Selection: ${JSON.stringify({ category, subject, topic })}. Return {"questions":[...]}. MCQ: type,text,options:{A,B,C,D},correct:A|B|C|D,explanation. SHORT: type,text,explanation. CQ: type,stimulus,subQuestions:{k,kh,g,gh},explanation. Questions must match this chapter. Include no HTML.`,
+            content: `Generate exactly ${batchCount} NEW educational sample questions in ${genLang}${genLang === "Bangla" ? " (English for the English subject)" : genLang === "Arabic" ? " — write all question text, options and explanations in Arabic script" : ""}, ONLY these types: ${selectedQuestionTypes(p.data.questionType).join(", ")}. Balance across the requested types only. Never repeat or paraphrase these existing questions: ${JSON.stringify(existing.map((q) => q.text.slice(0, 500)))}. Selection: ${JSON.stringify({ category, subject, topic })}. Return {"questions":[...]}. MCQ: type,text,options:{A,B,C,D},correct:A|B|C|D,explanation. SHORT: type,text,explanation. CQ: type,stimulus,subQuestions:{k,kh,g,gh},explanation. Questions must match this chapter. Include no HTML.`,
           },
         ],
         response_format: { type: "json_object" },
@@ -210,7 +214,7 @@ export async function preparePaperTopic(
             category,
             subject,
             topic,
-            lang: /english/i.test(subject) ? "English" : "Bangla",
+            lang: genLang,
             difficulty: "MEDIUM",
             text: q.type === "CQ" ? q.stimulus : q.text,
             options:

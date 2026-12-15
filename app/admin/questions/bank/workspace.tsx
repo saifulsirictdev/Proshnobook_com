@@ -29,6 +29,7 @@ import {
   englishAdminHref,
   englishFirstGrades,
 } from "@/lib/english/admin-scope";
+import { isMadrasaCategory } from "@/lib/madrasa-data";
 import MathText from "@/components/MathText";
 import {
   bankReadCategoryAliases,
@@ -36,6 +37,7 @@ import {
 } from "@/lib/question-bank-read-scope";
 import {
   BANK_BUILDER_CATEGORIES,
+  MADRASA_BANK_CATEGORIES,
   bankCategoryLabel,
   bankCategoryAliases,
   bankScopeCatalog,
@@ -144,11 +146,13 @@ export function ScopeFields({
   onChange,
   scopes,
   edit = false,
+  madrasaOnly = false,
 }: {
   value: Scope;
   onChange: (v: Scope) => void;
   scopes: Scope[];
   edit?: boolean;
+  madrasaOnly?: boolean;
 }) {
   const [stream, setStream] = useState("");
   const [chapterGroup, setChapterGroup] = useState("");
@@ -169,12 +173,15 @@ export function ScopeFields({
     ...(c?.subjects.map((s) => s.name) ?? []),
     ...scopes.filter((s) => aliases.includes(s.category)).map((s) => s.subject),
   ]);
-  const grouped = /9|10|SSC|11|12|HSC/.test(value.category);
-  const visibleSubjects = stream
-    ? /11|12|HSC/.test(value.category)
-      ? hscGroupSubjects(subjects, stream)
-      : sscGroupSubjects(subjects, stream)
-    : subjects;
+  // Madrasa-only section: never show NCTB stream/group UI.
+  const isMadrasa = madrasaOnly || isMadrasaCategory(value.category);
+  const grouped = !isMadrasa && /9|10|SSC|11|12|HSC/.test(value.category);
+  const visibleSubjects =
+    !isMadrasa && stream
+      ? /11|12|HSC/.test(value.category)
+        ? hscGroupSubjects(subjects, stream)
+        : sscGroupSubjects(subjects, stream)
+      : subjects;
   const topics = unique([
     ...(s?.chapters ?? []),
     ...(s?.subCategories
@@ -201,7 +208,7 @@ export function ScopeFields({
         required={edit}
         placeholder={edit ? "শ্রেণি নির্বাচন করুন" : "সব শ্রেণি"}
         options={unique([
-          ...BANK_BUILDER_CATEGORIES,
+          ...(madrasaOnly ? MADRASA_BANK_CATEGORIES : BANK_BUILDER_CATEGORIES),
           ...scopes.map((s) => s.category),
         ])}
         onChange={(category) => {
@@ -445,7 +452,11 @@ function draftFrom(row: BankRow | null, scope: Scope): BankDraft {
             : {},
         correct: row.correct,
         explanation: row.explanation,
-        lang: /^(en|english)$/i.test(row.lang) ? "English" : "Bangla",
+        lang: /^(en|english)$/i.test(row.lang)
+          ? "English"
+          : /^(ar|arabic)$/i.test(row.lang)
+            ? "Arabic"
+            : "Bangla",
         difficulty: row.difficulty as BankDraft["difficulty"],
       }
     : {
@@ -466,6 +477,7 @@ function Editor({
   scope,
   scopes,
   draftOwner,
+  madrasaOnly = false,
   close,
   saved,
 }: {
@@ -473,6 +485,7 @@ function Editor({
   scope: Scope;
   scopes: Scope[];
   draftOwner?: string;
+  madrasaOnly?: boolean;
   close: () => void;
   saved: (recoveryWarning?: boolean) => void;
 }) {
@@ -665,6 +678,7 @@ function Editor({
             <div className="grid gap-3 sm:grid-cols-2">
               <ScopeFields
                 edit
+                madrasaOnly={madrasaOnly}
                 value={draft}
                 scopes={scopes}
                 onChange={(scope) => patch(scope)}
@@ -680,6 +694,7 @@ function Editor({
                 >
                   <option>Bangla</option>
                   <option>English</option>
+                  <option>Arabic</option>
                 </select>
               </label>
               <label className="grid gap-1.5 text-sm font-medium">
@@ -1101,11 +1116,13 @@ export default function QuestionBankWorkspace({
   initialFilters,
   scopes,
   draftOwner,
+  madrasaOnly = false,
 }: {
   initial: Data;
   initialFilters: BankFilters;
   scopes: Scope[];
   draftOwner?: string;
+  madrasaOnly?: boolean;
 }) {
   const [data, setData] = useState(initial);
   const [filters, setFilters] = useState(initialFilters);
@@ -1220,6 +1237,7 @@ export default function QuestionBankWorkspace({
         scope={applied}
         scopes={scopes}
         draftOwner={draftOwner}
+        madrasaOnly={madrasaOnly}
         close={() => setEditor(null)}
         saved={(recoveryWarning) => {
           setEditor(null);
@@ -1347,6 +1365,7 @@ export default function QuestionBankWorkspace({
         </div>
         <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <ScopeFields
+            madrasaOnly={madrasaOnly}
             value={filters}
             scopes={scopes}
             onChange={(scope) => setFilters((f) => ({ ...f, ...scope }))}

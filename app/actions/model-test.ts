@@ -2,12 +2,20 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
 import { auth } from "@/auth";
 import { generateMcqQuestions } from "@/lib/model-test-ai";
 import type { AiQuestion } from "@/lib/model-test-ai";
 import { NCTB_CLASSES } from "@/lib/nctb-data";
+import {
+  HEADER_TEXT_KEYS,
+  withHeaderText,
+  extractQuestions,
+  extractHeaderText,
+  type HeaderText,
+} from "@/lib/model-test-header";
 
 const baseSchema = z.object({
   title: z.string().min(3, "টাইটেল কমপক্ষে ৩ অক্ষর হতে হবে"),
@@ -167,6 +175,16 @@ async function saveToQuestionBank(params: {
 
 // ==================== মডেল টেস্ট অ্যাকশন ====================
 
+/** ফরম থেকে হেডারের এডিটেবল লেখা পড়ে নেয় (lib/model-test-header.ts থেকে সাধারণ হেলপার)। */
+function readHeaderText(fd: FormData): HeaderText {
+  const header: HeaderText = {};
+  for (const key of HEADER_TEXT_KEYS) {
+    const value = fd.get(`header_${key}`);
+    if (typeof value === "string") header[key] = value.trim();
+  }
+  return header;
+}
+
 export async function createModelTest(fd: FormData): Promise<void> {
   await staff();
   const session = await auth();
@@ -174,6 +192,7 @@ export async function createModelTest(fd: FormData): Promise<void> {
 
   const d = baseSchema.parse(readForm(fd));
   const isPaid = fd.get("isPaid") === "on";
+  const headerText = readHeaderText(fd);
   const { startAt, endAt } = parseTimes(d.startAt, d.endAt);
 
   const questions = await generateMcqQuestions({
@@ -194,7 +213,7 @@ export async function createModelTest(fd: FormData): Promise<void> {
       difficulty: d.difficulty,
       language: d.language,
       minutes: d.minutes,
-      questions: questions,
+      questions: withHeaderText(questions, headerText) as Prisma.InputJsonValue,
       status: d.status,
       isPaid,
       startAt,
@@ -224,10 +243,15 @@ export async function updateModelTest(fd: FormData): Promise<void> {
   const d = baseSchema.parse(readForm(fd));
   const isPaid = fd.get("isPaid") === "on";
   const regenerate = fd.get("regenerate") === "on";
+  const headerText = readHeaderText(fd);
   const { startAt, endAt } = parseTimes(d.startAt, d.endAt);
 
   const existing = await db.modelTest.findUnique({ where: { id } });
   if (!existing) throw new Error("টেস্ট খুঁজে পাওয়া যায়নি।");
+
+  // হেডার টেক্সট ফরমে দেওয়া হলে তা আপডেট কর; দেওয়া না হলে আগের ধার রাখ
+  const existingHeader = extractHeaderText(existing.questions);
+  const mergedHeader: HeaderText = { ...existingHeader, ...headerText };
 
   const common = {
     title: d.title,
@@ -257,7 +281,7 @@ export async function updateModelTest(fd: FormData): Promise<void> {
       db.attempt.deleteMany({ where: { testId: id } }),
       db.modelTest.update({
         where: { id },
-        data: { ...common, questions: questions },
+        data: { ...common, questions: withHeaderText(questions, mergedHeader) as Prisma.InputJsonValue },
       }),
     ]);
 
@@ -271,9 +295,16 @@ export async function updateModelTest(fd: FormData): Promise<void> {
       questions,
     });
   } else {
+    // প্রশ্ন পরিবর্তন না হলেও হেডার টেক্সট আপডেট করা যাবে।
     await db.modelTest.update({
       where: { id },
-      data: common,
+      data: {
+        ...common,
+        questions: withHeaderText(
+          extractQuestions(existing.questions),
+          mergedHeader,
+        ) as Prisma.InputJsonValue,
+      },
     });
   }
 

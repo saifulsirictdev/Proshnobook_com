@@ -75,15 +75,7 @@ function App() {
           </label>
         </div>
       </aside>
-      {route.startsWith("/question-builder/auto-model") ? (
-        <div className="mx-auto max-w-2xl">
-          <Preparation
-            category={params.get("category") || ""}
-            subject={params.get("subject") || ""}
-            variant={params.get("variant") as "MCQ" | "CQ"}
-          />
-        </div>
-      ) : route.startsWith("/question-builder/build") && sections ? (
+      {route.startsWith("/question-builder/build") && sections ? (
         <>
           <section
             data-noprint

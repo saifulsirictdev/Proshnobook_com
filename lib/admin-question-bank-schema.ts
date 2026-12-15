@@ -17,7 +17,7 @@ export const bankDraftSchema = z
     subject: field(200),
     topic: field(500),
     type: z.enum(["MCQ", "CQ", "SQ"]),
-    lang: z.enum(["Bangla", "English"]),
+    lang: z.enum(["Bangla", "English", "Arabic"]),
     difficulty: z.enum(["EASY", "MEDIUM", "HARD"]),
     text: field(12000),
     explanation: z.string().trim().max(20000),

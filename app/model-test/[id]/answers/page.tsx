@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import ModelTestLoginButton from "@/components/model-test-login-button";
 import ModelTestAnswerSheet from "@/components/model-test-answer-sheet";
 import type { ExamQuestion } from "@/components/LiveExamPlayer";
+import { extractQuestions } from "@/lib/model-test-header";
 
 export const dynamic = "force-dynamic";
 
@@ -110,9 +111,7 @@ export default async function ModelTestAnswersPage({
   }
 
   const answers = rawAnswers as unknown as Record<string, number>;
-  const questions = Array.isArray(test.questions)
-    ? (test.questions as unknown as ExamQuestion[])
-    : [];
+  const questions = extractQuestions(test.questions) as unknown as ExamQuestion[];
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6">

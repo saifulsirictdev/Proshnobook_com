@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import MathText from "@/components/MathText";
-import type { ExamQuestion } from "@/components/LiveExamPlayer";
+import { toBn, toBnSerial, type ExamQuestion } from "@/components/LiveExamPlayer";
 
-const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
 function bn(n: number | string) {
-  return String(n).replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
+  return toBn(n);
 }
 
 const OPTION_LABELS = ["ক", "খ", "গ", "ঘ"];
@@ -94,7 +93,7 @@ export default function ModelTestAnswerSheet({ questions, answers }: Props) {
           >
             <div className="mb-3 flex items-start justify-between gap-2">
               <h3 className="text-base font-bold leading-snug text-slate-900">
-                {bn(i + 1)}) <MathText text={q.question} />
+                {toBnSerial(i + 1)}) <MathText text={q.question} />
               </h3>
               <span
                 className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${

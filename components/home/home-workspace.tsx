@@ -38,6 +38,7 @@ import {
   homeLabelKey,
 } from "@/lib/home-data";
 import { NCTB_CLASSES } from "@/lib/nctb-data";
+import { MADRASA_CLASSES, MADRASA_CLASS_KEYS, isMadrasaCategory, madrasaClassLabel } from "@/lib/madrasa-data";
 
 type Row = { category: string; subject: string; topic: string; count: number };
 const groups = [
@@ -171,24 +172,29 @@ export function HomeStarter({
   const [category, setCategory] = useState("");
   const [subject, setSubject] = useState("");
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  const [madrasaMode, setMadrasaMode] = useState(false);
   const classes = useMemo(
     () =>
-      Array.from(
-        new Set([
-          ...Array.from({ length: 8 }, (_, i) => `Class ${i + 1}`),
-          "SSC",
-          "HSC",
-          "Admission",
-          "Job",
-          ...NCTB_CLASSES.map((c) => c.class),
-          ...rows.map((r) => r.category),
-        ]),
-      ),
-    [rows],
+      madrasaMode
+        ? MADRASA_CLASS_KEYS
+        : Array.from(
+            new Set([
+              ...Array.from({ length: 8 }, (_, i) => `Class ${i + 1}`),
+              "SSC",
+              "HSC",
+              "Admission",
+              "Job",
+              ...NCTB_CLASSES.map((c) => c.class),
+              ...rows.map((r) => r.category),
+            ]),
+          ),
+    [rows, madrasaMode],
   );
-  const curriculum = NCTB_CLASSES.find((c) =>
-    homeCategoryMatches(category, c.class),
-  );
+  const curriculum = useMemo(() => {
+    if (madrasaMode || isMadrasaCategory(category))
+      return MADRASA_CLASSES.find((c) => c.class === category);
+    return NCTB_CLASSES.find((c) => homeCategoryMatches(category, c.class));
+  }, [category, madrasaMode]);
   const categoryRows = rows.filter((r) =>
     homeCategoryMatches(category, r.category),
   );
@@ -226,6 +232,24 @@ export function HomeStarter({
       </div>
       <form action="/question-builder/prepare" className="hm-start-form">
         <div className="hm-starter-fields">
+          <button
+            type="button"
+            className={`hm-madrasa-toggle${madrasaMode ? " is-active" : ""}`}
+            aria-pressed={madrasaMode}
+            onClick={() => {
+              const next = !madrasaMode;
+              setMadrasaMode(next);
+              setCategory("");
+              setSubject("");
+              setSelectedTopics([]);
+            }}
+          >
+            <BookOpen size={20} aria-hidden="true" />
+            <span>
+              <strong>মাদরাসা (আরবি)</strong>
+              <small>Class 6–12 · শুধু আরবি বিষয়</small>
+            </span>
+          </button>
           <label>
             <span className="hm-field-caption">
               শ্রেণি <b>*</b>
@@ -244,7 +268,9 @@ export function HomeStarter({
               >
                 <option value="">শ্রেণি নির্বাচন করুন</option>
                 {classes.map((c) => (
-                  <option key={c}>{c}</option>
+                  <option key={c} value={c}>
+                    {isMadrasaCategory(c) ? madrasaClassLabel(c) : c}
+                  </option>
                 ))}
               </select>
               <ChevronDown

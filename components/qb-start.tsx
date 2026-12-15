@@ -1,16 +1,20 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { autoModelSetupSummary } from "@/lib/auto-model-syllabus";
-import { autoModelBlueprint, isAcademicCategory, AUTO_MODEL_NOTICE } from "@/lib/auto-model";
+import { autoModelBlueprint, isAcademicCategory, AUTO_MODEL_NOTICE, type AutoModelVariant } from "@/lib/auto-model";
+import { prepareAutoModel } from "@/app/actions/auto-model";
+import { autoModelSettings } from "@/lib/auto-model-paper";
 import { ACADEMIC_SUBJECT_GROUPS, sscGroupSubjects, hscGroupSubjects } from "@/lib/academic-subject-groups";
 import { QUESTION_TYPE_OPTIONS } from "@/lib/question-type-options";
 import { englishQuestionItemGroups, englishLessonOptions } from "@/lib/english/topic-options";
 import { englishBuilderContext, englishBuilderHref } from "@/lib/english/builder-mode";
-import { ArrowRight, BookOpen, GraduationCap, School, BriefcaseBusiness, Layers3, Check } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { NCTB_CLASSES, type NctbClass } from "@/lib/nctb-data";
+import { MADRASA_CLASSES, isMadrasaCategory, madrasaCategoryKey } from "@/lib/madrasa-data";
 
 import { examOutlines, PREPARATION_TOPICS, EXAM_OUTLINE_NOTICE, EXAM_BANK_NOTICE } from "@/lib/exam-preparation";
+
+import PreparationPopup from "./preparation-popup";
 
 import jobData from "@/lib/job-syllabuses.json";
 type JobSubject = { name: string; pages: number[]; topics: string[]; marks?: number };
@@ -19,9 +23,9 @@ const jobExams: JobSyllabus[] = jobData.exams;
 
 type Pair = { category: string; subject: string };
 const LOW = ["1", "2", "3", "4", "5", "6", "7", "8"];
-const CHIPS = ["SSC", "HSC", "Admission", "Job"];
+const CHIPS = ["SSC", "HSC", "Madrasa", "Admission", "Job"];
 
-// ক্লাস কী (6/7/8/SSC/HSC) দিয়ে lib/nctb-data.ts থেকে সঠিক ক্লাস খুঁজে বের করা
+// ক্লাস কী (6/7/8/SSC/HSC/Madrasa) দিয়ে lib/nctb-data.ts থেকে সঠিক ক্লাস খুঁজে বের করা
 function findClassData(key: string): NctbClass | undefined {
   if (!key) return undefined;
   if (LOW.includes(key)) {
@@ -32,6 +36,9 @@ function findClassData(key: string): NctbClass | undefined {
   }
   if (key === "HSC") {
     return NCTB_CLASSES.find((c) => /11|12|HSC/i.test(c.class));
+  }
+  if (isMadrasaCategory(key)) {
+    return MADRASA_CLASSES.find((c) => c.class === key) as unknown as NctbClass;
   }
   return undefined;
 }
@@ -57,13 +64,16 @@ function categoryAliases(key: string): string[] {
       set.add(v),
     );
   }
+  const madrasaKey = madrasaCategoryKey(key);
+  if (madrasaKey) set.add(madrasaKey);
   return Array.from(set);
 }
 
 export default function QbStart({ pairs }: { pairs: Pair[] }) {
   const router = useRouter();
-  const append = useSearchParams().get("append") === "1";
-  const [category, setCategory] = useState("");
+  const search = useSearchParams();
+  const append = search.get("append") === "1";
+  const [category, setCategory] = useState(search.get("category") || "");
   const [examId, setExamId] = useState("");
   const [branchId, setBranchId] = useState("");
   const isJob = category === "Job";
@@ -87,11 +97,17 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
   const [selectionMode, setSelectionMode] = useState("");
   const [modelVariant, setModelVariant] = useState("");
   const [subjectGroup, setSubjectGroup] = useState("");
+  const [prep, setPrep] = useState<{
+    open: boolean;
+    stage: number;
+    error: string;
+    gaps: { section: string; required: number; available: number }[];
+  }>({ open: false, stage: 0, error: "", gaps: [] });
   const isSsc = category === "SSC";
   const isHsc = category === "HSC";
   const hasSubjectGroups = isSsc || isHsc;
   const academic = isAcademicCategory(category) && !/english|ইংরেজি/i.test(subject) && !append;
-  const modelPlan = autoModelBlueprint(category, subject, modelVariant) ?? autoModelSetupSummary(category, subject, modelVariant);
+  const modelPlan = autoModelBlueprint(category, subject, modelVariant);
 
   const selectedClassData = useMemo(() => findClassData(category), [category]);
 
@@ -143,13 +159,45 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
   }, [groupedTopics, topicCategory]);
 
   const chip = (active: boolean) =>
-    `qbs-category${active ? " is-selected" : ""}`;
+    `rounded-full border px-4 py-2 text-sm font-semibold ${
+      active
+        ? "border-blue-600 bg-blue-600 text-white"
+        : "border-slate-300 bg-white text-slate-700"
+    }`;
 
-  function go() {
+  async function go() {
     if (hasSubjectGroups && (!subjectGroup || !subjects.includes(subject))) return;
     if (academic && selectionMode === "auto") {
       if (!modelPlan) return;
-      router.push(`/question-builder/auto-model?${new URLSearchParams({category, subject, variant:modelVariant})}`);
+      setPrep({ open: true, stage: 0, error: "", gaps: [] });
+      try {
+        const result = await prepareAutoModel({
+          category,
+          subject,
+          variant: modelVariant,
+        });
+        if (!result.ok) {
+          setPrep({
+            open: true,
+            stage: 1,
+            error: result.error,
+            gaps: result.gaps ?? [],
+          });
+          return;
+        }
+        const settings = autoModelSettings(category, subject, modelVariant as AutoModelVariant);
+        localStorage.setItem("qb:settings", JSON.stringify(settings));
+        localStorage.setItem("qb:selected", JSON.stringify(result.ids));
+        setPrep({ open: true, stage: 2, error: "", gaps: [] });
+        router.replace("/question-builder/build");
+      } catch {
+        setPrep({
+          open: true,
+          stage: 1,
+          error: "সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+          gaps: [],
+        });
+      }
       return;
     }
     if (academic && selectionMode !== "chapter") return;
@@ -174,19 +222,11 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
   }
 
   return (
-    <div className="ws-builder-form qbs-panel mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="qbs-heading">
-        <span className="qbs-heading-icon" aria-hidden="true"><Layers3 size={24} /></span>
-        <div><span className="qbs-eyebrow">আপনার প্রশ্নপত্র, আপনার পছন্দে</span><h2>প্রশ্নপত্রের সেটআপ</h2></div>
-      </div>
-      <fieldset className="qbs-categories">
-        <legend><span className="qbs-step">১</span> শ্রেণি / পরীক্ষার বিভাগ বাছুন</legend>
-        <div className="qbs-category-grid">
-        <div className={chip(LOW.includes(category)) + " qbs-school"}>
-          <BookOpen className="qbs-category-icon" size={21} aria-hidden="true" />
-          <select
+    <div className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap gap-2">
+        <select
           aria-label="Class 1-8"
-          className="qbs-class-select"
+          className={chip(LOW.includes(category)) + " pr-8"}
           value={LOW.includes(category) ? category : ""}
           onChange={(e) => {
             setCategory(e.target.value);
@@ -205,15 +245,13 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
             </option>
           ))}
         </select>
-        </div>
         {CHIPS.map((c) => (
           <button
             key={c}
             type="button"
-            className={chip(category === c)}
-            aria-pressed={category === c}
+            className={chip(category === c || (c === "Madrasa" && category.startsWith("Madrasa")))}
             onClick={() => {
-              setCategory(category === c ? "" : c);
+              setCategory(category === c || (c === "Madrasa" && category.startsWith("Madrasa")) ? "" : c);
               setSubjectGroup("");
               setQuestionType(c === "Job" ? "MCQ" : "ALL");
               setExamId("");
@@ -223,15 +261,37 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
               setTopic("");
             }}
           >
-            <span className="qbs-category-icon" aria-hidden="true">
-              {c === "Job" ? <BriefcaseBusiness size={21} /> : c === "Admission" ? <School size={21} /> : <GraduationCap size={21} />}
-            </span>
-            <span className="qbs-category-copy"><strong>{c}</strong><small>{c === "SSC" ? "নবম–দশম শ্রেণি" : c === "HSC" ? "একাদশ–দ্বাদশ শ্রেণি" : c === "Admission" ? "ভর্তি প্রস্তুতি" : "চাকরির প্রস্তুতি"}</small></span>
-            {category === c && <Check className="qbs-selected-check" size={15} aria-hidden="true" />}
+            {c === "SSC"
+              ? "SSC (নবম-দশম)"
+              : c === "HSC"
+                ? "HSC (একাদশ-দ্বাদশ)"
+                : c}
           </button>
         ))}
-        </div>
-      </fieldset>
+      </div>
+
+      {(category === "Madrasa" || isMadrasaCategory(category)) && (
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">মাদরাসা শ্রেণি (Madrasa Class)</span>
+          <select
+            aria-label="Madrasa Class"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm"
+            value={isMadrasaCategory(category) ? category.replace(/^Madrasa\s+/i, "") : ""}
+            onChange={(e) => {
+              const id = e.target.value;
+              setCategory(id ? `Madrasa ${id}` : "Madrasa");
+              setSubject(""); setSelectionMode(""); setModelVariant(""); setEnglishMode(""); setEnglishTopic(""); setEnglishTopicKind("");
+              setTopicCategory("");
+              setTopic("");
+            }}
+          >
+            <option value="">— মাদরাসা শ্রেণি নির্বাচন করুন —</option>
+            {MADRASA_CLASSES.map((c) => (
+              <option key={c.classId} value={c.classId}>{c.label}</option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {outlines.length > 0 && (
         <section aria-label="প্রস্তাবিত পরীক্ষার প্রস্তুতি" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">
@@ -287,9 +347,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
         <span className="block text-xs font-normal text-slate-500">{isSsc ? "বাংলা, ইংরেজি, গণিত ও অন্যান্য সাধারণ/ঐচ্ছিক বিষয় পেতে সাধারণ নির্বাচন করুন।" : "বাংলা, ইংরেজি, ICT ও অন্যান্য সাধারণ/ঐচ্ছিক বিষয় পেতে সাধারণ নির্বাচন করুন।"}</span>
       </label>}
 
-      <label className="qbs-subject-label" htmlFor="qbs-subject"><span className="qbs-step">{hasSubjectGroups ? "৩" : "২"}</span> বিষয় নির্বাচন করুন</label>
       <select
-        id="qbs-subject"
         aria-label="বিষয়"
         disabled={hasSubjectGroups && !subjectGroup}
         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm"
@@ -352,7 +410,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
         </>}
         {englishMode === "full" && <p className="rounded-lg bg-indigo-50 p-3 text-sm">
           Class {english.grade} · English {english.paper === 1 ? "1st" : "2nd"} Paper · {english.blueprint.total} marks।
-          {english.paper === 1 ? "ডাটাবেজের উপযুক্ত প্রশ্ন আগে নেওয়া হবে; ঘাটতি থাকলে নির্ভরযোগ্য textbook source অনুযায়ী শুধু অনুপস্থিত অংশ সফটওয়্যার তৈরি করবে। আগে প্রশ্ন ও উত্তর যাচাই করবেন, তারপর Set-up।" : "সব অংশ স্বয়ংক্রিয়ভাবে বেছে প্রশ্নভান্ডার থেকে প্রশ্ন নেওয়া হবে; না থাকলে সফটওয়্যার তৈরি করবে (বিদ্যমান quota প্রযোজ্য)। আগে প্রশ্ন দেখবেন/বদলাবেন, তারপর Set-up।"}
+          {english.paper === 1 ? "অনুমোদিত database থেকে সব প্রশ্ন ও উত্তরসহ পূর্ণ মডেল নেওয়া হবে। ঘাটতি থাকলে জানাবে; AI চলবে না। আগে প্রশ্ন দেখবেন/বদলাবেন, তারপর Set-up।" : "সব অংশ স্বয়ংক্রিয়ভাবে বেছে প্রশ্নভান্ডার থেকে প্রশ্ন নেওয়া হবে; না থাকলে AI তৈরি করবে (বিদ্যমান quota প্রযোজ্য)। আগে প্রশ্ন দেখবেন/বদলাবেন, তারপর Set-up।"}
           এটি practice template; বর্তমান সরকারি syllabus/মানবণ্টন মিলিয়ে নিন।
         </p>}
       </>}
@@ -364,7 +422,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
         {selectionMode==="auto" && <>
           <p className="text-sm font-semibold text-slate-700">{hasSubjectGroups ? "৫" : "৪"} · মডেলের ধরন</p>
           <div className="grid grid-cols-2 gap-3">{[{id:"MCQ",title:"MCQ",desc:"নৈর্ব্যক্তিক"},{id:"CQ",title:"CQ",desc:"সৃজনশীল / লিখিত"}].map(o=><button type="button" key={o.id} aria-pressed={modelVariant===o.id} onClick={()=>setModelVariant(o.id)} className={`rounded-lg border p-3 text-left ${modelVariant===o.id?"border-emerald-600 bg-emerald-100 text-emerald-950":"border-slate-200 bg-white"}`}><b>{o.title}</b><span className="block text-xs">{o.desc}</span></button>)}</div>
-          {modelPlan ? <div className="rounded-lg border border-emerald-200 bg-white p-3 text-sm"><h3 className="font-bold text-emerald-900">{modelPlan.title}</h3><p className="my-2">পূর্ণমান {modelPlan.totalMarks} · সময় {modelPlan.minutes}</p><p>{modelPlan.offered}</p>{subject === "পদার্থবিজ্ঞান" && <p className="mt-2 text-xs text-slate-600">আপনার নির্ধারিত অধ্যায়-কোটা ও পূর্ণ ১৪ অধ্যায়ের অনুশীলনভিত্তিক কাঠামো। MCQ-তে প্রতি অধ্যায় ১–২টি একটি ভারসাম্যপূর্ণ বাছাই-পদ্ধতি; সরকারি অধ্যায়-কোটা নয়।</p>}{subject === "রসায়ন" && <p className="mt-2 text-xs text-slate-600">আপনার নির্ধারিত অনুশীলননীতি: CQ ও SQ—প্রতিটি অংশে ৩, ৪, ৫, ৬, ৭ ও ১১ অধ্যায় থেকে একটি করে, বাকি ১, ২, ৮, ৯, ১০ ও ১২ অধ্যায়ের যেকোনো একটি থেকে আরও একটি। MCQ-তে পূর্ণ ১২ অধ্যায়ের ভারসাম্যপূর্ণ ঘূর্ণন; প্রতি অধ্যায় সর্বোচ্চ ৩টি। এটি সরকারি অধ্যায়-কোটা নয়। শুধু অনুমোদিত প্রশ্ন পর্যাপ্ত থাকলেই মডেল তৈরি হবে।</p>}<p className="mt-2">{modelPlan.instructions}</p><p className="mt-3 text-xs text-slate-500">{AUTO_MODEL_NOTICE}</p></div> : modelVariant && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">এই শ্রেণি ও বিষয়ের নিজস্ব পূর্ণ মডেল কাঠামো এখনও প্রস্তুত নয়। অন্য বিষয়ের কাঠামো এখানে ব্যবহার করা হবে না। আপাতত Chapter থেকে প্রশ্ন বাছুন।</p>}
+          {modelPlan ? <div className="rounded-lg border border-emerald-200 bg-white p-3 text-sm"><h3 className="font-bold text-emerald-900">{modelPlan.title}</h3><p className="my-2">পূর্ণমান {modelPlan.totalMarks} · সময় {modelPlan.minutes}</p><p>{modelPlan.offered}</p>{subject === "পদার্থবিজ্ঞান" && <p className="mt-2 text-xs text-slate-600">আপনার নির্ধারিত অধ্যায়-কোটা ও পূর্ণ ১৪ অধ্যায়ের অনুশীলনভিত্তিক কাঠামো। MCQ-তে প্রতি অধ্যায় ১–২টি একটি ভারসাম্যপূর্ণ বাছাই-পদ্ধতি; সরকারি অধ্যায়-কোটা নয়।</p>}<p className="mt-2">{modelPlan.instructions}</p><p className="mt-3 text-xs text-slate-500">{AUTO_MODEL_NOTICE}</p></div> : modelVariant && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">এই শ্রেণি ও বিষয়ের নিজস্ব পূর্ণ মডেল কাঠামো এখনও প্রস্তুত নয়। অন্য বিষয়ের কাঠামো এখানে ব্যবহার করা হবে না। আপাতত Chapter থেকে প্রশ্ন বাছুন।</p>}
         </>}
       </fieldset>}
       {(!english || append) && (!academic || selectionMode === "chapter") && <>
@@ -442,14 +500,43 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
         type="button"
         disabled={!subject || (hasSubjectGroups && (!subjectGroup || !subjects.includes(subject))) || (academic && (!selectionMode || (selectionMode === "auto" && !modelPlan))) || (!!english && !append && (!englishMode || (englishMode === "topic" && ((english.paper === 1 && !englishTopicKind) || !englishTopic))))}
         onClick={go}
-        className="qbs-continue flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white disabled:opacity-50"
       >
-        {academic && selectionMode === "auto" ? "মডেল প্রস্তুত ও কাঠামো যাচাই করুন" : english && !append && englishMode === "full" ? "পূর্ণ মডেল টেস্ট তৈরি করুন" : "প্রশ্ন তৈরী করুন"} <ArrowRight size={18} />
+        {academic && selectionMode === "auto" ? "মডেল তৈরি করে এডিটার খুলুন" : english && !append && englishMode === "full" ? "পূর্ণ মডেল টেস্ট তৈরি করুন" : "প্রশ্ন তৈরী করুন"} <ArrowRight size={18} />
       </button>
       {!pairs.length && !curriculumSubjects.length && !outlines.length && (
         <p className="text-center text-xs text-slate-500">
           এখনও কোনো প্রশ্ন নেই। আগে /admin/questions থেকে প্রশ্ন যোগ করুন।
         </p>
+      )}
+
+      {prep.open && (
+        <PreparationPopup
+          subject={subject}
+          stage={prep.stage}
+          error={prep.error}
+          databaseOnly
+          destination="setup"
+        >
+          {prep.gaps.length > 0 && (
+            <ul className="my-3 space-y-1">
+              {prep.gaps.map((gap) => (
+                <li key={gap.section}>
+                  {gap.section}: প্রয়োজন {gap.required}টি · উপযুক্ত আছে {gap.available}টি
+                </li>
+              ))}
+            </ul>
+          )}
+          {prep.error && (
+            <button
+              type="button"
+              onClick={() => go()}
+              className="mt-3 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800"
+            >
+              আবার চেষ্টা করুন
+            </button>
+          )}
+        </PreparationPopup>
       )}
     </div>
   );

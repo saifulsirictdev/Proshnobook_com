@@ -6,7 +6,8 @@ import { db } from "@/lib/db";
 import { hasPremium } from "@/lib/premium";
 import ModelTestLoginButton from "@/components/model-test-login-button";
 import ModelTestClient from "@/components/model-test-client";
-import type { ExamQuestion } from "@/components/LiveExamPlayer";
+import type { ExamQuestion, ExamHeaderText } from "@/components/LiveExamPlayer";
+import { extractQuestions, extractHeaderText } from "@/lib/model-test-header";
 
 const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
 
@@ -211,7 +212,9 @@ export default async function ModelTestPage({
     }
   }
 
-  const questions = Array.isArray(test.questions) ? (test.questions as unknown as ExamQuestion[]) : [];
+  const rawQuestions = extractQuestions(test.questions);
+  const questions = rawQuestions as unknown as ExamQuestion[];
+  const headerText: ExamHeaderText = extractHeaderText(test.questions);
 
   return (
     <ModelTestClient
@@ -219,6 +222,7 @@ export default async function ModelTestPage({
       examTitle={test.title}
       questions={questions.map((q) => ({ ...q, correctAnswer: -1, explanation: undefined }))}
       minutes={test.minutes}
+      headerText={Object.keys(headerText).length ? headerText : undefined}
       defaultName={session.user.name || user.name || ""}
     />
   );
