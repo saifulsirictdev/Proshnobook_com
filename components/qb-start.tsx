@@ -10,6 +10,7 @@ import { englishQuestionItemGroups, englishLessonOptions } from "@/lib/english/t
 import { englishBuilderContext, englishBuilderHref } from "@/lib/english/builder-mode";
 import { ArrowRight } from "lucide-react";
 import { NCTB_CLASSES, type NctbClass } from "@/lib/nctb-data";
+import { MADRASA_CLASSES, isMadrasaCategory, madrasaCategoryKey } from "@/lib/madrasa-data";
 
 import { examOutlines, PREPARATION_TOPICS, EXAM_OUTLINE_NOTICE, EXAM_BANK_NOTICE } from "@/lib/exam-preparation";
 
@@ -22,9 +23,9 @@ const jobExams: JobSyllabus[] = jobData.exams;
 
 type Pair = { category: string; subject: string };
 const LOW = ["1", "2", "3", "4", "5", "6", "7", "8"];
-const CHIPS = ["SSC", "HSC", "Admission", "Job"];
+const CHIPS = ["SSC", "HSC", "Madrasa", "Admission", "Job"];
 
-// ক্লাস কী (6/7/8/SSC/HSC) দিয়ে lib/nctb-data.ts থেকে সঠিক ক্লাস খুঁজে বের করা
+// ক্লাস কী (6/7/8/SSC/HSC/Madrasa) দিয়ে lib/nctb-data.ts থেকে সঠিক ক্লাস খুঁজে বের করা
 function findClassData(key: string): NctbClass | undefined {
   if (!key) return undefined;
   if (LOW.includes(key)) {
@@ -35,6 +36,9 @@ function findClassData(key: string): NctbClass | undefined {
   }
   if (key === "HSC") {
     return NCTB_CLASSES.find((c) => /11|12|HSC/i.test(c.class));
+  }
+  if (isMadrasaCategory(key)) {
+    return MADRASA_CLASSES.find((c) => c.class === key) as unknown as NctbClass;
   }
   return undefined;
 }
@@ -60,13 +64,16 @@ function categoryAliases(key: string): string[] {
       set.add(v),
     );
   }
+  const madrasaKey = madrasaCategoryKey(key);
+  if (madrasaKey) set.add(madrasaKey);
   return Array.from(set);
 }
 
 export default function QbStart({ pairs }: { pairs: Pair[] }) {
   const router = useRouter();
-  const append = useSearchParams().get("append") === "1";
-  const [category, setCategory] = useState("");
+  const search = useSearchParams();
+  const append = search.get("append") === "1";
+  const [category, setCategory] = useState(search.get("category") || "");
   const [examId, setExamId] = useState("");
   const [branchId, setBranchId] = useState("");
   const isJob = category === "Job";
@@ -242,9 +249,9 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
           <button
             key={c}
             type="button"
-            className={chip(category === c)}
+            className={chip(category === c || (c === "Madrasa" && category.startsWith("Madrasa")))}
             onClick={() => {
-              setCategory(category === c ? "" : c);
+              setCategory(category === c || (c === "Madrasa" && category.startsWith("Madrasa")) ? "" : c);
               setSubjectGroup("");
               setQuestionType(c === "Job" ? "MCQ" : "ALL");
               setExamId("");
@@ -262,6 +269,29 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
           </button>
         ))}
       </div>
+
+      {(category === "Madrasa" || isMadrasaCategory(category)) && (
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">মাদরাসা শ্রেণি (Madrasa Class)</span>
+          <select
+            aria-label="Madrasa Class"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm"
+            value={isMadrasaCategory(category) ? category.replace(/^Madrasa\s+/i, "") : ""}
+            onChange={(e) => {
+              const id = e.target.value;
+              setCategory(id ? `Madrasa ${id}` : "Madrasa");
+              setSubject(""); setSelectionMode(""); setModelVariant(""); setEnglishMode(""); setEnglishTopic(""); setEnglishTopicKind("");
+              setTopicCategory("");
+              setTopic("");
+            }}
+          >
+            <option value="">— মাদরাসা শ্রেণি নির্বাচন করুন —</option>
+            {MADRASA_CLASSES.map((c) => (
+              <option key={c.classId} value={c.classId}>{c.label}</option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {outlines.length > 0 && (
         <section aria-label="প্রস্তাবিত পরীক্ষার প্রস্তুতি" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">
