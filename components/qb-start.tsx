@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { autoModelBlueprint, isAcademicCategory, AUTO_MODEL_NOTICE } from "@/lib/auto-model";
+import { autoModelBlueprint, isAcademicCategory, AUTO_MODEL_NOTICE, type AutoModelVariant } from "@/lib/auto-model";
 import { prepareAutoModel } from "@/app/actions/auto-model";
 import { autoModelSettings } from "@/lib/auto-model-paper";
 import { ACADEMIC_SUBJECT_GROUPS, sscGroupSubjects, hscGroupSubjects } from "@/lib/academic-subject-groups";
@@ -178,7 +178,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
           });
           return;
         }
-        const settings = autoModelSettings(category, subject, modelVariant);
+        const settings = autoModelSettings(category, subject, modelVariant as AutoModelVariant);
         localStorage.setItem("qb:settings", JSON.stringify(settings));
         localStorage.setItem("qb:selected", JSON.stringify(result.ids));
         setPrep({ open: true, stage: 2, error: "", gaps: [] });

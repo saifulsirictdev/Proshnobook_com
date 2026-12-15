@@ -2,7 +2,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import QbStart from "../../components/qb-start";
-import Preparation from "../../components/auto-model-preparation";
 import PaperPreview from "../../components/paper-builder/preview";
 import { autoModelSections } from "../../lib/auto-model-paper";
 import { restoreSettings, type PaperSettings } from "../../lib/paper-builder";
@@ -26,7 +25,6 @@ function App() {
       removeEventListener("resize", resize);
     };
   }, []);
-  const params = new URLSearchParams(route.split("?")[1]);
   const s = restoreSettings(
     JSON.parse(localStorage.getItem("qb:settings") || "{}"),
   );
@@ -75,15 +73,7 @@ function App() {
           </label>
         </div>
       </aside>
-      {route.startsWith("/question-builder/auto-model") ? (
-        <div className="mx-auto max-w-2xl">
-          <Preparation
-            category={params.get("category") || ""}
-            subject={params.get("subject") || ""}
-            variant={params.get("variant") as "MCQ" | "CQ"}
-          />
-        </div>
-      ) : route.startsWith("/question-builder/build") && sections ? (
+      {route.startsWith("/question-builder/build") && sections ? (
         <>
           <section
             data-noprint

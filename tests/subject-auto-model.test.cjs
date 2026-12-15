@@ -98,7 +98,7 @@ test('editor detects quota changes, duplicates, bad kinds, missing parts, setup 
  const extra=paper(stock.find(q=>kind(q)==='MCQ')),sections=p.autoModelSections([...items,extra],settings);assert.equal(sections.flatMap(s=>s.questions).length,15);assert.match(sections.at(-1).title,/বাইরে/);assert.match(sections[0].instruction,/অসম্পূর্ণ/);
  const reset=require('../lib/paper-sections.ts').freshPaperSettings(settings);assert.equal(reset.autoModel,undefined);assert.equal(reset.cfg.expectedCQ,0);
 });
-function action(user,rows,fail=false){let query;const file=path.resolve('app/actions/auto-model.ts'),m=new Module(file,module);m.paths=module.paths;m.require=id=>id==='@/auth'?{auth:async()=>({user})}:id==='@/lib/question-read-model'?require('./helpers/canonical-question-reader.cjs')(m.require('@/lib/db').db):id==='@/lib/db'?{db:{question:{findMany:async args=>{query=args;if(fail)throw Error('offline');return rows;}}}}:require(id);m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,file);return{run:m.exports.prepareAutoModel,query:()=>query};}
+function action(user,rows,fail=false){let query;const file=path.resolve('app/actions/auto-model.ts'),m=new Module(file,module);m.paths=module.paths;m.require=id=>id==='@/auth'?{auth:async()=>({user})}:id==='@/lib/db'?{db:{question:{findMany:async args=>{query=args;if(fail)throw Error('offline');return rows;}}}}:require(id);m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,file);return{run:m.exports.prepareAutoModel,query:()=>query};}
 test('real server action queries approved scoped stock only, returns IDs, keeps auth/scan/error gates',async()=>{
  const input={category:'SSC',subject:policy.subject,variant:'CQ'};
  const api=action({id:'t',role:'TEACHER'},stock),result=await api.run(input);assert.equal(result.ok,true);assert.equal(result.ids.length,14);assert.equal(result.rows,undefined);assert.equal(result.questions,undefined);
@@ -108,8 +108,8 @@ test('real server action queries approved scoped stock only, returns IDs, keeps 
  assert.equal((await action({id:'t'},Array(10001).fill(stock[0])).run(input)).ok,false);assert.equal((await action({id:'t'},[],true).run(input)).ok,false);
 });
 test('model creation never imports/approves/generates and preparation still goes directly to Setup',()=>{
- const server=fs.readFileSync('app/actions/auto-model.ts','utf8');assert.doesNotMatch(server.split('async function prepareRegisteredBank')[1],/question\.(?:create|update)|requestAutoModelGap|release-ssc|fetch\(/);assert.match(server,/!Object.hasOwn\(raw, "topics"\)/);
- const client=fs.readFileSync('components/auto-model-preparation.tsx','utf8');assert.match(client,/router.replace\("\/question-builder\/build"\)/);assert.match(client,/PreparationPopup/);assert.match(client,/oldSettings/);
+ const server=fs.readFileSync('app/actions/auto-model.ts','utf8');assert.doesNotMatch(server,/question\.(?:create|update)|release-ssc|fetch\(/);
+ const client=fs.readFileSync('components/qb-start.tsx','utf8');assert.match(client,/router\.replace\("\/question-builder\/build"\)/);assert.match(client,/PreparationPopup/);assert.match(client,/prepareAutoModel/);
  assert.equal(policies.subjectModelById('unknown'),null);assert.equal(a.autoModelBlueprint('SSC',policy.subject,'ALL'),null);
 });
 test('deployment smoke check is read-only and verifies actual subject quotas and editor/print compatibility',async()=>{

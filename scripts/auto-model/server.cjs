@@ -45,7 +45,7 @@ async function build() {
       "-o",
       path.join(output, "tailwind.css"),
       "--content",
-      "components/qb-start.tsx,components/auto-model-preparation.tsx,components/paper-builder/**/*.{ts,tsx},scripts/auto-model/editor.tsx",
+      "components/qb-start.tsx,components/paper-builder/**/*.{ts,tsx},scripts/auto-model/editor.tsx",
       "--minify",
     ],
     { cwd: root, stdio: "pipe" },
