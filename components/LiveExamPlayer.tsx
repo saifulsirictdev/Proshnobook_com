@@ -7,23 +7,22 @@ import MathText from "@/components/MathText";
 export const toBn = (n: number | string) => n.toString().replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d]);
 
 /**
- * প্রশ্নের সিরিয়াল নম্বর বাংলা অক্ষরে (আ, ই, উ, ক, খ, ... হ) দেখায়।
- * অক্ষর শেষ হলে আগাম অক্ষর + বাংলা সংখ্যা (যেমন হ১, হ২) ব্যবহার করে।
+ * প্রশ্নের সিরিয়াল নম্বর আরবি অক্ষরে (أ, ب, ت, ث, ج, ... ي) দেখায়।
+ * অক্ষর শেষ হলে আগাম অক্ষর + বাংলা সংখ্যা (যেমন ي১, ي২) ব্যবহার করে।
  */
-const BN_SERIAL_LETTERS = [
-  "আ", "ই", "ঈ", "উ", "ঊ", "ঋ",
-  "ক", "খ", "গ", "ঘ", "ঙ", "চ", "ছ", "জ", "ঝ", "ঞ",
-  "ট", "ঠ", "ড", "ঢ", "ণ", "ত", "থ", "দ", "ধ", "ন",
-  "প", "ফ", "ব", "ভ", "ম", "য", "র", "ল", "শ", "ষ", "স", "হ",
+const AR_SERIAL_LETTERS = [
+  "أ", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر",
+  "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف",
+  "ق", "ك", "ل", "م", "ن", "ه", "و", "ي",
 ];
 
 export const toBnSerial = (n: number | string) => {
   const num = Number(n);
   if (!Number.isFinite(num) || num < 1) return toBn(n);
   const idx = Math.floor(num) - 1;
-  if (idx < BN_SERIAL_LETTERS.length) return BN_SERIAL_LETTERS[idx];
-  const letter = BN_SERIAL_LETTERS[idx % BN_SERIAL_LETTERS.length];
-  return `${letter}${toBn(Math.floor(idx / BN_SERIAL_LETTERS.length) + 1)}`;
+  if (idx < AR_SERIAL_LETTERS.length) return AR_SERIAL_LETTERS[idx];
+  const letter = AR_SERIAL_LETTERS[idx % AR_SERIAL_LETTERS.length];
+  return `${letter}${toBn(Math.floor(idx / AR_SERIAL_LETTERS.length) + 1)}`;
 };
 
 /** পরীক্ষার হেডারের এডিটেবল টেক্সট — সব কন্টেন্ট প্রশাসক দিতে পারেন। */
