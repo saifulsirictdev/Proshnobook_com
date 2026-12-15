@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import ModelTestLoginButton from "@/components/model-test-login-button";
 import ModelTestAnswerSheet from "@/components/model-test-answer-sheet";
 import type { ExamQuestion } from "@/components/LiveExamPlayer";
-import { extractQuestions } from "@/app/actions/model-test";
+import { extractQuestions } from "@/lib/model-test-header";
 
 export const dynamic = "force-dynamic";
 

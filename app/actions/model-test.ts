@@ -8,6 +8,13 @@ import { auth } from "@/auth";
 import { generateMcqQuestions } from "@/lib/model-test-ai";
 import type { AiQuestion } from "@/lib/model-test-ai";
 import { NCTB_CLASSES } from "@/lib/nctb-data";
+import {
+  HEADER_TEXT_KEYS,
+  withHeaderText,
+  extractQuestions,
+  extractHeaderText,
+  type HeaderText,
+} from "@/lib/model-test-header";
 
 const baseSchema = z.object({
   title: z.string().min(3, "টাইটেল কমপক্ষে ৩ অক্ষর হতে হবে"),
@@ -167,22 +174,7 @@ async function saveToQuestionBank(params: {
 
 // ==================== মডেল টেস্ট অ্যাকশন ====================
 
-/**
- * পরীক্ষার হেডারের এডিটেবল টেক্সট (institute/exam/className/subject/time/fullMarks)
- * প্রশ্নগুলোর সাথেই একই JSON-এ রাখা হয় — কোনো নতুন কলাম প্রয়োজন নেই।
- * আগের প্লেইন অ্যারে ফরম্যাটের টেস্টগুলো অবশ্যই ঠিক কাজ করবে।
- */
-const HEADER_TEXT_KEYS = [
-  "institute",
-  "exam",
-  "className",
-  "subject",
-  "time",
-  "fullMarks",
-] as const;
-
-type HeaderText = Partial<Record<(typeof HEADER_TEXT_KEYS)[number], string>>;
-
+/** ফরম থেকে হেডারের এডিটেবল লেখা পড়ে নেয় (lib/model-test-header.ts থেকে সাধারণ হেলপার)。 */
 function readHeaderText(fd: FormData): HeaderText {
   const header: HeaderText = {};
   for (const key of HEADER_TEXT_KEYS) {
@@ -190,35 +182,6 @@ function readHeaderText(fd: FormData): HeaderText {
     if (typeof value === "string") header[key] = value.trim();
   }
   return header;
-}
-
-/** প্রশ্ন অ্যারে + হেডার টেক্সট একটি ওয়্যার করে স্টোর করার ফরম্যাটে পাকানো। */
-function withHeaderText(questions: unknown, header: HeaderText) {
-  const anyHeader = Object.values(header).some((v) => v.length > 0);
-  if (!anyHeader) return questions;
-  return { questions, headerText: header };
-}
-
-/** ওয়্যার করা ফরম্যাট থেকে প্রশ্ন অ্যারে ফিরিয়ে দেয় (আগের ফরম্যাটও সামর্থ্য করে)。 */
-export function extractQuestions(raw: unknown): unknown[] {
-  if (Array.isArray(raw)) return raw;
-  if (
-    raw &&
-    typeof raw === "object" &&
-    Array.isArray((raw as { questions?: unknown }).questions)
-  ) {
-    return (raw as { questions: unknown[] }).questions;
-  }
-  return [];
-}
-
-/** ওয়্যার করা ফরম্যাট থেকে হেডার টেক্সট ফিরিয়ে দেয়। */
-export function extractHeaderText(raw: unknown): HeaderText {
-  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-    const header = (raw as { headerText?: unknown }).headerText;
-    if (header && typeof header === "object") return header as HeaderText;
-  }
-  return {};
 }
 
 export async function createModelTest(fd: FormData): Promise<void> {

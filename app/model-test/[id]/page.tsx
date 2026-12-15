@@ -7,7 +7,7 @@ import { hasPremium } from "@/lib/premium";
 import ModelTestLoginButton from "@/components/model-test-login-button";
 import ModelTestClient from "@/components/model-test-client";
 import type { ExamQuestion, ExamHeaderText } from "@/components/LiveExamPlayer";
-import { extractQuestions, extractHeaderText } from "@/app/actions/model-test";
+import { extractQuestions, extractHeaderText } from "@/lib/model-test-header";
 
 const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
 

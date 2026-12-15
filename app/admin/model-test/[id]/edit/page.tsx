@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import AdminModelTestForm from "@/components/admin-model-test-form";
-import { extractHeaderText } from "@/app/actions/model-test";
+import { extractHeaderText } from "@/lib/model-test-header";
 
 export const dynamic = "force-dynamic";
 
