@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, FileText, FileUp, GraduationCap, Layers, LayoutTemplate, Search, Radio } from "lucide-react";
-
-import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, FileText, FileUp, Layers, LayoutTemplate, Search, Radio, Mic } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, FileText, FileUp, GraduationCap, Layers, LayoutTemplate, Search, Radio, Mic } from "lucide-react";
 import LibraryBrowser from "@/components/ready-papers/library-browser";
 import type { LibraryFilters, LibraryPaper } from "@/lib/ready-library-search";
 import type { ReadyCatalog } from "@/components/ready-papers/class-subject";
