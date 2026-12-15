@@ -107,6 +107,8 @@ export default function QbPicker({
         );
       }
       localStorage.setItem("qb:selected", JSON.stringify(ids));
+      localStorage.removeItem("qb:premade-items");
+      localStorage.removeItem("qb:premade-model-id");
     } catch {
       alert("প্রশ্নগুলো সংরক্ষণ করা যায়নি। ব্রাউজারের স্টোরেজ পরীক্ষা করুন।");
       return;

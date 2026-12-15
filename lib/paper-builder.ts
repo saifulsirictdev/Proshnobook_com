@@ -57,6 +57,10 @@ export const settingsSchema = z.object({
       "ssc-physics-written-v1",
       "ssc-chemistry-mcq-v1",
       "ssc-chemistry-written-v1",
+      "madrasa-arabic-1st-mcq-68-v1",
+      "madrasa-arabic-1st-written-68-v1",
+      "madrasa-arabic-1st-mcq-910-v1",
+      "madrasa-arabic-1st-written-910-v1",
       "syllabus-mcq-v1",
       "syllabus-written-v1",
     ])

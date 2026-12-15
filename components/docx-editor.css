@@ -598,3 +598,254 @@ body.de-print-preview-open .ws-view-switch,
 body.de-print-preview-open #qm-social-bar-root {
   display: none !important;
 }
+
+/* Uploaded DOCX content: retain Word tables and embedded pictures without
+   inventing borders/backgrounds that were not present in the source file.
+   Mammoth's HTML output keeps explicit inline formatting when available; the
+   editor must not add a default grid to every imported question/table. */
+.de-page table {
+  border-collapse: collapse;
+  max-width: 100%;
+  width: auto;
+  max-width: 100%;
+  table-layout: auto;
+  margin: 12px 0;
+  break-inside: auto;
+}
+.de-page th,
+.de-page td {
+  padding: 5px 7px;
+  vertical-align: top;
+}
+.de-page th {
+  font-weight: 700;
+  background: transparent;
+}
+.de-page td p,
+.de-page th p {
+  margin: 0 0 6px;
+}
+.de-page img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.de-page ul,
+.de-page ol {
+  padding-inline-start: 28px;
+  margin: 8px 0 14px;
+}
+.de-page li {
+  margin: 3px 0;
+}
+.de-page blockquote {
+  margin: 12px 24px;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid #cbd5e1;
+}
+.de-page a {
+  overflow-wrap: anywhere;
+}
+
+
+/* Header-এর নিচে DOCX Upload ও Print action bar */
+.de-document-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #f8fafc;
+  border-bottom: 1px solid #dbe3ee;
+}
+.de-document-actions button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 18px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.de-document-action-upload {
+  color: #fff;
+  background: #2563eb;
+  border-color: #2563eb !important;
+}
+.de-document-action-upload:hover:not(:disabled) { background: #1d4ed8; }
+.de-document-action-print {
+  margin-left: auto;
+  color: #1e293b;
+  background: #fff;
+}
+.de-document-action-print:hover { background: #eef2ff; border-color: #93c5fd; }
+.de-document-actions button:disabled { opacity: .65; cursor: wait; }
+@media (max-width: 480px) {
+  .de-document-actions { padding: 8px 10px; gap: 8px; }
+  .de-document-actions button { flex: 1; padding: 0 10px; }
+}
+
+
+/* DOCX Editor-এর নিজস্ব print layout: শুধু A4 ডকুমেন্টটি প্রিন্ট হবে */
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  html, body {
+    width: 210mm !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+  body * { visibility: hidden !important; }
+  body .de-root,
+  body .de-root .de-document-area,
+  body .de-root .de-document-area * {
+    visibility: visible !important;
+  }
+  body .de-root {
+    position: static !important;
+    display: block !important;
+    width: 210mm !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+  body .de-root .de-document-area {
+    display: block !important;
+    position: static !important;
+    width: 210mm !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body .de-root .de-page-wrap {
+    display: block !important;
+    position: static !important;
+    width: 210mm !important;
+    max-width: none !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    transform-origin: top left !important;
+    overflow: visible !important;
+  }
+  body .de-root .de-page-sheet {
+    width: 210mm !important;
+    min-height: 297mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    break-after: auto !important;
+  }
+  body .de-root .de-page-sheet * {
+    visibility: visible !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body .de-root .de-document-actions,
+  body .de-root .de-toolbar-container,
+  body .de-root .de-toolbar,
+  body .de-root .de-header-manager,
+  body .de-root header,
+  body .de-root nav,
+  body .de-root button,
+  body .de-root input,
+  body .de-root select,
+  body .de-root textarea {
+    display: none !important;
+  }
+  body .de-root .de-document-area,
+  body .de-root .de-page-sheet,
+  body .de-root .de-page-wrap {
+    color: #000 !important;
+  }
+}
+
+
+/* আলাদা DOCX প্রিন্ট প্রিভিউ — স্ক্রিনে ফিরে যাওয়া/প্রিন্টের নিয়ন্ত্রণ */
+.de-standalone-print-root {
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+  background: #eef2f7;
+}
+.de-standalone-print-actions {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #fff;
+  border-bottom: 1px solid #dbe3ee;
+}
+.de-standalone-print-actions strong { color: #1e293b; font-size: 14px; }
+.de-standalone-print-actions button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 0 14px;
+  background: #fff;
+  color: #1e293b;
+  font-weight: 600;
+}
+.de-standalone-print-actions button.primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+.de-standalone-print-root .de-document-area {
+  flex: none;
+  min-height: 0;
+  overflow: visible;
+  padding: 18px 12px;
+}
+.de-standalone-print-root .de-page-wrap {
+  width: 794px;
+  max-width: 100%;
+}
+.de-standalone-print-root .de-page-sheet {
+  min-height: 1123px;
+}
+@media (max-width: 480px) {
+  .de-standalone-print-actions { padding: 8px; gap: 6px; }
+  .de-standalone-print-actions button { padding: 0 9px; font-size: 12px; }
+  .de-standalone-print-actions strong { font-size: 12px; }
+}
+@media print {
+  body .de-root.de-standalone-print-root {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  body .de-root.de-standalone-print-root .de-standalone-print-actions {
+    display: none !important;
+  }
+}
+
+.de-print-status {
+  flex: 1;
+  min-width: 0;
+  color: #b45309;
+  font-size: 12px;
+  line-height: 1.35;
+}

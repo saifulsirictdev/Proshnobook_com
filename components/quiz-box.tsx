@@ -239,6 +239,8 @@ export default function QuizBox({ triples = [], role = null }: { triples?: Tripl
     }
     try {
       localStorage.setItem("qb:selected", JSON.stringify(ids));
+      localStorage.removeItem("qb:premade-items");
+      localStorage.removeItem("qb:premade-model-id");
       localStorage.removeItem(DRAFT);
     } catch {}
     router.push("/question-builder/build");

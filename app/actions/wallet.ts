@@ -11,8 +11,11 @@ import {
   ensureWallet,
   MIN_RECHARGE_PAISA,
   quoteInTransaction,
+  quoteSelectionInTransaction,
   walletTransaction,
 } from "@/lib/wallet";
+import { db } from "@/lib/db";
+import { ensurePremadeTable } from "@/lib/premade-table";
 import { PAYMENT_METHODS } from "@/lib/payment-info";
 import { revalidatePath } from "next/cache";
 const idsSchema = z.array(z.string().min(1).max(100)).min(1).max(300);
@@ -80,6 +83,122 @@ export async function purchaseQuestions(raw: unknown, expectedTotal: number) {
       ok: false as const,
       error:
         e instanceof WalletError ? e.message : "Checkout হয়নি। আবার চেষ্টা করুন।",
+    };
+  }
+}
+const selectionSchema = z
+  .object({
+    dbIds: z.array(z.string().min(1).max(200)).max(300).default([]),
+    premadeModelId: z.string().max(200).default(""),
+    premadeIds: z.array(z.string().min(1).max(200)).max(300).default([]),
+  })
+  .refine(
+    (v) =>
+      v.dbIds.length + v.premadeIds.length >= 1 &&
+      v.dbIds.length + v.premadeIds.length <= 300,
+  );
+
+/**
+ * Quote a paper that contains premade (admin-imported) questions, possibly
+ * mixed with database questions. Premade items are priced at the same
+ * per-type wallet rates as database questions, verified server-side against
+ * the stored pool model.
+ */
+export async function quoteSelection(raw: unknown) {
+  try {
+    const id = await userId(),
+      input = selectionSchema.parse(raw);
+    await ensurePremadeTable(db);
+    const q = await walletTransaction((tx) =>
+      quoteSelectionInTransaction(tx, id, input),
+    );
+    const { unpaid, ...safe } = q;
+    return { ok: true as const, ...safe };
+  } catch (e) {
+    return {
+      ok: false as const,
+      error:
+        e instanceof WalletError
+          ? e.message
+          : "মূল্য বা balance যাচাই করা যায়নি। আবার চেষ্টা করুন।",
+    };
+  }
+}
+export async function purchaseSelection(raw: unknown, expectedTotal: number) {
+  try {
+    const id = await userId(),
+      input = selectionSchema.parse(raw);
+    await ensurePremadeTable(db);
+    const result = await walletTransaction(async (tx) => {
+      const q = await quoteSelectionInTransaction(tx, id, input);
+      if (q.total !== 0 && q.total !== expectedTotal)
+        throw new WalletError("মূল্য বদলেছে। আবার মূল্য দেখুন।");
+      if (!q.canAfford)
+        throw new WalletError("Balance পর্যাপ্ত নয়। কমপক্ষে ৳২০ recharge করুন।");
+      if (q.total > 0) {
+        await changeWalletFunds(tx, id, {
+          operationId: `questions:${createHash("sha256")
+            .update(JSON.stringify(q.unpaid.map((item) => item.key).sort()))
+            .digest("hex")}`,
+          direction: "DEBIT",
+          amount: q.total,
+          description: input.dbIds.length
+            ? "প্রশ্ন checkout"
+            : "প্রস্তুত মডেল checkout",
+        });
+        for (const item of q.unpaid)
+          await tx.setting.create({
+            data: {
+              key: item.key,
+              value: JSON.stringify({
+                userId: id,
+                questionId: item.key.replace(`wallet:question:${id}:`, ""),
+                amount: item.price,
+                at: new Date().toISOString(),
+              }),
+            },
+          });
+      }
+      return {
+        charged: q.total,
+        balance: q.balance - q.total,
+        premadeModelId: q.premadeModelId,
+      };
+    });
+    revalidatePath("/wallet");
+    return { ok: true as const, ...result };
+  } catch (e) {
+    return {
+      ok: false as const,
+      error:
+        e instanceof WalletError ? e.message : "Checkout হয়নি। আবার চেষ্টা করুন।",
+    };
+  }
+}
+export async function checkSelectionAccess(raw: unknown) {
+  try {
+    const id = await userId(),
+      input = selectionSchema.parse(raw);
+    await ensurePremadeTable(db);
+    const q = await walletTransaction((tx) =>
+      quoteSelectionInTransaction(tx, id, input),
+    );
+    return {
+      ok: q.total === 0,
+      premadeModelId: q.premadeModelId,
+      error:
+        q.total > 0
+          ? "আগে মূল্য দেখে Checkout করুন। Balance কম হলে /wallet থেকে recharge করুন।"
+          : "",
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      premadeModelId: "",
+      error:
+        e instanceof WalletError
+          ? e.message
+          : "প্রশ্নের payment যাচাই হয়নি। আবার চেষ্টা করুন।",
     };
   }
 }

@@ -1,5 +1,9 @@
 "use server";
-import { requirePaidQuestions } from "@/lib/wallet";
+import {
+  requirePaidQuestions,
+  requirePaidSelection,
+} from "@/lib/wallet";
+import { ensurePremadeTable } from "@/lib/premade-table";
 import { visibleQuestions } from "@/lib/paper-generation";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -17,6 +21,8 @@ const Save = z.object({
   name: z.string().trim().min(1).max(120),
   ids: z.array(z.string()).min(1).max(300),
   settings: z.unknown(),
+  premadeModelId: z.string().max(200).optional(),
+  premadeIds: z.array(z.string().min(1).max(200)).max(300).optional(),
 });
 
 export type SavedPaper = {
@@ -31,6 +37,8 @@ export type SavedPaper = {
   chapters: string[];
   typeCounts: Record<string, number>;
   updatedAt: string;
+  premadeModelId?: string;
+  premadeItems?: Record<string, unknown>[];
 };
 
 export async function savePaper(
@@ -43,7 +51,37 @@ export async function savePaper(
     return { ok: false, error: "নাম দিন এবং কমপক্ষে একটি প্রশ্ন রাখুন।" };
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   try {
-    await requirePaidQuestions(user.id!, p.data.ids);
+    const premadeIds = (p.data.premadeIds ?? []).filter((itemId) =>
+      p.data.ids.includes(itemId),
+    );
+    let premadeModelId = "";
+    let premadeItems: Record<string, unknown>[] = [];
+    if (premadeIds.length) {
+      await ensurePremadeTable(db);
+      const quote = await requirePaidSelection(user.id!, {
+        dbIds: p.data.ids.filter((itemId) => !premadeIds.includes(itemId)),
+        premadeModelId: p.data.premadeModelId ?? "",
+        premadeIds,
+      });
+      premadeModelId = quote.premadeModelId;
+      // Snapshot the paid premade items from the pool model so the saved
+      // paper still opens if the pool model is later edited or removed.
+      const model = await db.premadeModel.findUnique({
+        where: { id: premadeModelId },
+        select: { items: true },
+      });
+      const stored = Array.isArray(model?.items) ? model.items : [];
+      premadeItems = stored.filter(
+        (item: unknown): item is Record<string, unknown> =>
+          !!item &&
+          typeof item === "object" &&
+          premadeIds.includes(
+            String((item as Record<string, unknown>).id ?? ""),
+          ),
+      ) as Record<string, unknown>[];
+    } else {
+      await requirePaidQuestions(user.id!, p.data.ids);
+    }
     await db.setting.create({
       data: {
         key: `${PREFIX}${user.id}:${id}`,
@@ -52,6 +90,9 @@ export async function savePaper(
           name: p.data.name,
           ids: p.data.ids,
           settings: p.data.settings ?? null,
+          ...(premadeItems.length
+            ? { premadeModelId, premadeItems }
+            : {}),
           createdAt: new Date().toISOString(),
         }),
       },
@@ -80,6 +121,8 @@ export async function listPapers(): Promise<SavedPaper[]> {
         ids?: string[];
         settings?: unknown;
         createdAt?: string;
+        premadeModelId?: string;
+        premadeItems?: Record<string, unknown>[];
       };
       if (
         !o.name ||
@@ -100,6 +143,8 @@ export async function listPapers(): Promise<SavedPaper[]> {
         subjects: [],
         chapters: [],
         typeCounts: {},
+        premadeModelId: o.premadeModelId ?? "",
+        premadeItems: Array.isArray(o.premadeItems) ? o.premadeItems : [],
       });
     } catch {}
   }
@@ -137,6 +182,32 @@ export async function listPapers(): Promise<SavedPaper[]> {
             : "SHORT";
         paper.typeCounts[type] = (paper.typeCounts[type] || 0) + 1;
       });
+      for (const item of paper.premadeItems ?? []) {
+        const declared =
+          typeof item.type === "string"
+            ? item.type.trim().toUpperCase()
+            : "";
+        const type =
+          declared === "MCQ" || declared === "CQ"
+            ? declared
+            : declared === "SHORT" || declared === "SQ"
+              ? "SHORT"
+              : item.correct
+                ? "MCQ"
+                : item.stimulus || item.subQuestions
+                  ? "CQ"
+                  : "SHORT";
+        paper.typeCounts[type] = (paper.typeCounts[type] || 0) + 1;
+        for (const [field, list] of [
+          ["category", paper.categories],
+          ["subject", paper.subjects],
+          ["topic", paper.chapters],
+        ] as const) {
+          const value = item[field];
+          if (typeof value === "string" && value && !list.includes(value))
+            list.push(value);
+        }
+      }
     }
   }
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
