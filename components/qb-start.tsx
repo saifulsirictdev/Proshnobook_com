@@ -245,6 +245,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
             </option>
           ))}
         </select>
+        </div>
         {CHIPS.map((c) => (
           <button
             key={c}

@@ -175,7 +175,7 @@ async function saveToQuestionBank(params: {
 
 // ==================== মডেল টেস্ট অ্যাকশন ====================
 
-/** ফরম থেকে হেডারের এডিটেবল লেখা পড়ে নেয় (lib/model-test-header.ts থেকে সাধারণ হেলপার)。 */
+/** ফরম থেকে হেডারের এডিটেবল লেখা পড়ে নেয় (lib/model-test-header.ts থেকে সাধারণ হেলপার)। */
 function readHeaderText(fd: FormData): HeaderText {
   const header: HeaderText = {};
   for (const key of HEADER_TEXT_KEYS) {

@@ -6,6 +6,9 @@ import {
   quoteQuestions,
   purchaseQuestions,
   checkQuestionAccess,
+  quoteSelection,
+  purchaseSelection,
+  checkSelectionAccess,
 } from "@/app/actions/wallet";
 import AdWatch from "@/components/ads/ad-watch";
 import { ADS_ENABLED } from "@/lib/ads-config";
@@ -21,9 +24,16 @@ export default function PaidBuilderGate({
 }) {
   const [ids, setIds] = useState<string[]>([]),
     [allowed, setAllowed] = useState(false),
-    [quote, setQuote] = useState<Awaited<
-      ReturnType<typeof quoteQuestions>
-    > | null>(null),
+    [quote, setQuote] = useState<
+      | Awaited<ReturnType<typeof quoteQuestions>>
+      | Awaited<ReturnType<typeof quoteSelection>>
+      | null
+    >(null),
+    [selection, setSelection] = useState<{
+      dbIds: string[];
+      premadeModelId: string;
+      premadeIds: string[];
+    } | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [view, setView] = useState<"pay" | "watch">("pay");
@@ -36,9 +46,54 @@ export default function PaidBuilderGate({
         if (!Array.isArray(raw) || !raw.length)
           throw Error("আগে প্রশ্ন নির্বাচন করুন।");
         setIds(raw);
+        // Premade (admin-imported) model items are not question-bank DB
+        // rows, so quoteQuestions cannot price their ids. Split the
+        // selection and price premade items server-side against the
+        // stored pool model at the same per-type rates.
+        let premadeIds: string[] = [];
+        let premadeModelId = "";
+        try {
+          const premadeRaw = localStorage.getItem("qb:premade-items");
+          if (premadeRaw) {
+            const premadeItems = JSON.parse(premadeRaw);
+            const premadeIdSet = new Set(
+              Array.isArray(premadeItems)
+                ? premadeItems.map((q: { id?: unknown }) => q?.id)
+                : [],
+            );
+            premadeIds = raw.filter((id: unknown) =>
+              premadeIdSet.has(id),
+            );
+            premadeModelId =
+              localStorage.getItem("qb:premade-model-id") || "";
+          }
+        } catch {}
         // এই প্রশ্নপত্রের জন্য ad দেখা হয়ে থাকলে সরাসরি সেটআপে যান
         if (hasAdUnlock(raw)) {
           setAllowed(true);
+          return;
+        }
+        if (premadeIds.length) {
+          const input = {
+            dbIds: raw.filter(
+              (id: string) => !premadeIds.includes(id),
+            ),
+            premadeModelId,
+            premadeIds,
+          };
+          const q = await quoteSelection(input);
+          if (!live) return;
+          if (q.ok && q.premadeModelId) {
+            input.premadeModelId = q.premadeModelId;
+            try {
+              localStorage.setItem(
+                "qb:premade-model-id",
+                q.premadeModelId,
+              );
+            } catch {}
+          }
+          setSelection(input);
+          setQuote(q);
           return;
         }
         const q = await quoteQuestions(raw);
@@ -71,13 +126,23 @@ export default function PaidBuilderGate({
     setError("");
     try {
       if (!quote?.ok) throw Error("মূল্য যাচাই হয়নি। পৃষ্ঠাটি রিফ্রেশ করুন।");
-      const result = await purchaseQuestions(ids, quote.total);
-      if (!result.ok) {
-        setQuote(await quoteQuestions(ids));
-        throw Error(result.error);
+      if (selection) {
+        const result = await purchaseSelection(selection, quote.total);
+        if (!result.ok) {
+          setQuote(await quoteSelection(selection));
+          throw Error(result.error);
+        }
+        const access = await checkSelectionAccess(selection);
+        if (!access.ok) throw Error(access.error);
+      } else {
+        const result = await purchaseQuestions(ids, quote.total);
+        if (!result.ok) {
+          setQuote(await quoteQuestions(ids));
+          throw Error(result.error);
+        }
+        const access = await checkQuestionAccess(ids);
+        if (!access.ok) throw Error(access.error);
       }
-      const access = await checkQuestionAccess(ids);
-      if (!access.ok) throw Error(access.error);
       setAllowed(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "আবার চেষ্টা করুন।");

@@ -14,7 +14,10 @@ import {
 import RichPaperText from "@/components/paper-builder/rich-paper-text";
 import WalletCheckout from "@/components/wallet-checkout";
 import { checkPurchasedPaperAccess } from "@/app/actions/purchased-paper-access";
-import { checkQuestionAccess } from "@/app/actions/wallet";
+import {
+  checkQuestionAccess,
+  checkSelectionAccess,
+} from "@/app/actions/wallet";
 import Link from "next/link";
 import {
   useCallback,
@@ -264,25 +267,60 @@ export default function QbBuilder({
     try {
       ids = JSON.parse(localStorage.getItem("qb:selected") || "[]");
     } catch {}
-    if (!Array.isArray(ids) || !ids.length) {
+    const selectedIds = Array.isArray(ids)
+      ? ids.filter((id): id is string => typeof id === "string")
+      : [];
+    // Premade (admin-imported) model: items are stored directly in
+    // localStorage, not in the question-bank DB. Use only the premade
+    // items that are part of the current selection; a later database,
+    // saved paper, or quiz selection replaces qb:selected, and stale
+    // premade items must never override that new selection. A paper may
+    // also mix premade items with database questions appended later.
+    const premadeById = new Map<string, PaperItem>();
+    try {
+      const premadeRaw = localStorage.getItem("qb:premade-items");
+      if (premadeRaw) {
+        const premadeItems = JSON.parse(premadeRaw) as PaperItem[];
+        if (Array.isArray(premadeItems)) {
+          for (const q of premadeItems)
+            if (q && selectedIds.includes(q.id)) premadeById.set(q.id, q);
+        }
+        if (!premadeById.size) {
+          localStorage.removeItem("qb:premade-items");
+          localStorage.removeItem("qb:premade-model-id");
+        }
+      }
+    } catch {}
+    if (!selectedIds.length) {
+      setLoading(false);
+      return;
+    }
+    const dbIds = selectedIds.filter((id) => !premadeById.has(id));
+    if (!dbIds.length) {
+      setItems(selectedIds.map((id) => premadeById.get(id)!));
+      setReady(true);
       setLoading(false);
       return;
     }
     fetch("/api/qb/questions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids }),
+      body: JSON.stringify({ ids: dbIds }),
       signal: controller.signal,
     })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const d = await r.json();
         const loaded: PaperItem[] = Array.isArray(d.items) ? d.items : [];
-        setItems(loaded);
-        setMissingCount(
-          (ids as string[]).filter((id) => !loaded.some((q) => q.id === id))
-            .length,
+        const loadedById = new Map(loaded.map((q) => [q.id, q]));
+        const mc = dbIds.filter((id) => !loadedById.has(id)).length;
+        setItems(
+          selectedIds.flatMap((id) => {
+            const item = premadeById.get(id) ?? loadedById.get(id);
+            return item ? [item] : [];
+          }),
         );
+        setMissingCount(mc);
       })
       .catch((e) => {
         if (e.name !== "AbortError")
@@ -543,11 +581,42 @@ export default function QbBuilder({
           }
         : purchased
           ? await checkPurchasedPaperAccess(purchased.id)
-          : await checkQuestionAccess(
-              data
+          : await (async () => {
+              const allIds = data
                 .filter((q) => q.source !== "docx_import")
-                .map((q) => q.id),
-            );
+                .map((q) => q.id);
+              let premadeIds: string[] = [];
+              let premadeModelId = "";
+              try {
+                const premadeRaw =
+                  localStorage.getItem("qb:premade-items");
+                if (premadeRaw) {
+                  const premadeItems = JSON.parse(premadeRaw);
+                  const premadeIdSet = new Set(
+                    Array.isArray(premadeItems)
+                      ? premadeItems.map(
+                          (q: { id?: unknown }) => q?.id,
+                        )
+                      : [],
+                  );
+                  premadeIds = allIds.filter((id) =>
+                    premadeIdSet.has(id),
+                  );
+                  premadeModelId =
+                    localStorage.getItem("qb:premade-model-id") || "";
+                }
+              } catch {}
+              if (premadeIds.length)
+                return checkSelectionAccess({
+                  dbIds: allIds.filter(
+                    (id) => !premadeIds.includes(id),
+                  ),
+                  premadeModelId,
+                  premadeIds,
+                });
+              if (!allIds.length) return { ok: true, error: "" };
+              return checkQuestionAccess(allIds);
+            })();
       if (!access.ok) {
         setActionMessage(access.error);
         return false;
@@ -799,7 +868,35 @@ export default function QbBuilder({
         </button>
       </div>
     );
-  if (!items.length)
+  if (!items.length) {
+    // প্রশ্ন নির্বাচন করা থাকলে কিন্তু লোড হতে না পারলে স্পষ্ট জানিয়ে দিতে হবে,
+    // না হলে সাধারণ এমপ্ট স্টেট দেখে বোঝা যায় না কেন প্রশ্ন আসছে না।
+    if (missingCount > 0) {
+      return (
+        <div role="alert" className="rounded-2xl border bg-amber-50 px-6 py-16 text-center">
+          <h2 className="text-xl font-bold text-amber-900">
+            নির্বাচিত প্রশ্নগুলো লোড হয়নি
+          </h2>
+          <p className="my-3 text-amber-800">
+            আপনি {missingCount}টি প্রশ্ন নির্বাচন করেছেন, কিন্তু সেগুলো এখন ব্যবহারযোগ্য নয়। হয়তো প্রশ্নগুলো অনুমোদন হয়নি, প্রাপ্ত হয়নি বা ডিলিট হয়েছে। আবার প্রশ্ন বাছাই করুন।
+          </p>
+          <div className="mt-4 flex justify-center gap-3">
+            <button
+              onClick={() => window.location.reload()}
+              className="rounded-xl bg-amber-600 px-5 py-3 font-bold text-white"
+            >
+              আবার চেষ্টা করুন
+            </button>
+            <Link
+              href="/question-builder"
+              className="inline-flex rounded-xl bg-emerald-500 px-5 py-3 font-bold text-white"
+            >
+              + প্রশ্ন বাছাই করুন
+            </Link>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="rounded-2xl border bg-white px-6 py-16 text-center">
         <h2 className="text-xl font-bold">আপনার প্রশ্নপত্র তৈরি করুন</h2>
@@ -814,6 +911,7 @@ export default function QbBuilder({
         </Link>
       </div>
     );
+  }
   return (
     <div className="paper-builder-root qb-inline-workspace">
       <style>{style}</style>

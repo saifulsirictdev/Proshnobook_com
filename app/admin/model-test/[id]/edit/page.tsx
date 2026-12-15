@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import AdminModelTestForm from "@/components/admin-model-test-form";
-import { extractHeaderText } from "@/lib/model-test-header";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +40,6 @@ export default async function EditModelTestPage({ params }: { params: Promise<{ 
             startAt: test.startAt,
             endAt: test.endAt,
             attemptCount: test._count.attempts,
-            headerText: extractHeaderText(test.questions),
           }}
         />
       </div>

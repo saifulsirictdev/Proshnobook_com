@@ -63,6 +63,8 @@ const menuGroups = [
     title: "মডেল টেস্ট",
     links: [
       ["মডেল টেস্ট ম্যানেজ", "/admin/model-test"],
+      ["প্রস্তুত মডেল ইম্পোর্ট", "/admin/model-test/premade-import"],
+      ["প্রস্তুত মডেল পুল", "/admin/model-test/premade"],
       ["পাবলিক ফিড", "/model-test"],
       ["Global Leaderboard", "/model-test/leaderboard"],
     ],

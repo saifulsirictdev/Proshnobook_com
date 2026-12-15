@@ -7,15 +7,6 @@ import { createModelTest, updateModelTest } from "@/app/actions/model-test";
 const f = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const label = "mb-1 block text-sm font-semibold text-slate-700";
 
-type HeaderText = Partial<{
-  institute: string;
-  exam: string;
-  className: string;
-  subject: string;
-  time: string;
-  fullMarks: string;
-}>;
-
 type ExistingTest = {
   id: string;
   title: string;
@@ -30,7 +21,6 @@ type ExistingTest = {
   startAt: Date | string;
   endAt: Date | string;
   attemptCount: number;
-  headerText?: HeaderText;
 };
 
 function toLocalInputValue(d: Date | string) {
@@ -134,71 +124,6 @@ export default function AdminModelTestForm({ existing }: { existing?: ExistingTe
         <label className={label}>টেস্টের টাইটেল *</label>
         <input name="title" required defaultValue={existing?.title} className={f} placeholder="যেমন: মডেল টেস্ট - সাধারণ জ্ঞান (প্রথম পর্ব)" />
       </div>
-
-      <fieldset className="rounded-2xl border border-slate-200 p-4">
-        <legend className="px-1 text-sm font-semibold text-slate-700">
-          পরীক্ষার হেডারের লেখা (এডিটেবল)
-        </legend>
-        <p className="mb-3 text-xs text-slate-500">
-          পরীক্ষার হেডারে দেখা যায় এমন সব লেখা নিচে দিন। বাকি রইলে খালি রাখতে পারেন।
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={label}>প্রতিষ্ঠানের নাম</label>
-            <input
-              name="header_institute"
-              defaultValue={existing?.headerText?.institute ?? ""}
-              className={f}
-              placeholder="যেমন: প্রশ্নবুক.কম উচ্চ বিদ্যালয় ও কলেজ"
-            />
-          </div>
-          <div>
-            <label className={label}>পরীক্ষার নাম</label>
-            <input
-              name="header_exam"
-              defaultValue={existing?.headerText?.exam ?? ""}
-              className={f}
-              placeholder="যেমন: অর্ধ বার্ষিক পরীক্ষা - ২০২৭"
-            />
-          </div>
-          <div>
-            <label className={label}>ক্লাস / শ্রেণি</label>
-            <input
-              name="header_className"
-              defaultValue={existing?.headerText?.className ?? ""}
-              className={f}
-              placeholder="যেমন: অষ্টম শ্রেণি"
-            />
-          </div>
-          <div>
-            <label className={label}>বিষয়</label>
-            <input
-              name="header_subject"
-              defaultValue={existing?.headerText?.subject ?? ""}
-              className={f}
-              placeholder="যেমন: আরবি"
-            />
-          </div>
-          <div>
-            <label className={label}>সময়</label>
-            <input
-              name="header_time"
-              defaultValue={existing?.headerText?.time ?? ""}
-              className={f}
-              placeholder="যেমন: ৩ মিনিট"
-            />
-          </div>
-          <div>
-            <label className={label}>পুর্ণমান</label>
-            <input
-              name="header_fullMarks"
-              defaultValue={existing?.headerText?.fullMarks ?? ""}
-              className={f}
-              placeholder="যেমন: ১০০"
-            />
-          </div>
-        </div>
-      </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>

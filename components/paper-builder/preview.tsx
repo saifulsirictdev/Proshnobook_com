@@ -29,7 +29,6 @@ import {
 } from "@/lib/default-paper-header";
 import { currentHeader } from "@/lib/paper-header";
 import RichPaperText from "./rich-paper-text";
-import { isArabicText } from "@/lib/arabic-rtl";
 import {
   bn,
   preparePaperMath,
@@ -379,19 +378,12 @@ export default function PaperPreview({
     const attachment = s.attachments[baseId] || s.attachments[q.id];
     const image = safeImage(attachment?.image || "");
     const marked = s.cfg.format === "qa" || s.cfg.format === "sug";
-    // Arabic (madrasa) questions render right-to-left.
-    const rtl = isArabicText(
-      [q.text, q.stimulus, ...Object.values(q.options || {}), ...Object.values(q.subQuestions || {})]
-        .filter(Boolean)
-        .join(" "),
-    );
     return (
       <div
         data-question-id={q.id}
         data-question-fragment={flow?.partIndex ?? 0}
         data-question-number={index + 1}
         className={`paper-question ${s.show.duplicates && duplicate.has(q.id) ? "paper-duplicate" : ""}`}
-        dir={rtl ? "rtl" : undefined}
         style={{
           paddingBottom: last ? "0.7em" : "0.2em",
           breakInside: "avoid",

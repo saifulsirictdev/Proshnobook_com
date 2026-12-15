@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import QbStart from "../../components/qb-start";
+import Preparation from "../../components/auto-model-preparation";
 import PaperPreview from "../../components/paper-builder/preview";
 import { autoModelSections } from "../../lib/auto-model-paper";
 import { restoreSettings, type PaperSettings } from "../../lib/paper-builder";
@@ -25,6 +26,7 @@ function App() {
       removeEventListener("resize", resize);
     };
   }, []);
+  const params = new URLSearchParams(route.split("?")[1]);
   const s = restoreSettings(
     JSON.parse(localStorage.getItem("qb:settings") || "{}"),
   );

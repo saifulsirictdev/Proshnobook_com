@@ -1,6 +1,5 @@
 "use client";
 import { paperFontLabels } from "@/lib/paper-fonts";
-import { isArabicText } from "@/lib/arabic-rtl";
 import { useRef, useState, useEffect } from "react";
 export default function RichTextField({
   value,
@@ -15,7 +14,6 @@ export default function RichTextField({
   const root = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [toolbar, setToolbar] = useState(false);
-  const rtl = isArabicText(value);
   useEffect(() => () => clearTimeout(timer.current), []);
   function reveal() {
     clearTimeout(timer.current);
@@ -187,7 +185,6 @@ export default function RichTextField({
       <textarea
         ref={ref}
         aria-label={label}
-        dir={rtl ? "rtl" : undefined}
         className="w-full rounded border border-slate-200 p-2 text-sm"
         rows={3}
         maxLength={10000}

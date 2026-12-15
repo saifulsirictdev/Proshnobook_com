@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, FileText, FileUp, GraduationCap, Layers, LayoutTemplate, Search, Radio } from "lucide-react";
+
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Database, FilePlus2, FileText, FileUp, Layers, LayoutTemplate, Search, Radio, Mic } from "lucide-react";
 import LibraryBrowser from "@/components/ready-papers/library-browser";
 import type { LibraryFilters, LibraryPaper } from "@/lib/ready-library-search";
 import type { ReadyCatalog } from "@/components/ready-papers/class-subject";
@@ -29,6 +31,12 @@ export default function PdfLibraryHome({ papers, catalog, initial }: {
       </header>
 
       <section className="ph-create" aria-label="প্রশ্নপত্র তৈরির পদ্ধতি">
+        <Link href="/question-builder/voice" className="ph-create-card ph-create-voice">
+          <span className="ph-create-icon"><Mic size={26} aria-hidden="true" /></span>
+          <span className="ph-create-copy"><small>নির্দেশ দিন, প্রশ্ন তৈরি করুন</small><strong>কথা বলে প্রশ্ন বানান</strong><span>কথা বলে বা লিখে নির্দেশ দিন, Preview দেখে Editor-এ নিন</span></span>
+          <ArrowUpRight className="ph-create-arrow" size={23} aria-hidden="true" />
+        </Link>
+
         <Link href="/question-builder" className="ph-create-card ph-create-database">
           <span className="ph-create-icon"><Database size={26} aria-hidden="true" /></span>
           <span className="ph-create-copy"><small>প্রশ্ন বেছে তৈরি করুন</small><strong>ডাটাবেজ থেকে প্রশ্ন তৈরি করুন</strong><span>MCQ, সৃজনশীল ও সংক্ষিপ্ত প্রশ্ন সাজান</span></span>

@@ -1,5 +1,4 @@
 import { NCTB_CLASSES } from "./nctb-data";
-import { MADRASA_CLASSES } from "./madrasa-data";
 
 /** Explicit subject policies only: stock availability never invents a syllabus.
  * New subjects register their own owner/official evidence and chapter quotas.
@@ -35,11 +34,6 @@ export const CHEMISTRY_REQUIRED_CHAPTERS = [3, 4, 5, 6, 7, 11] as const;
 export const PHYSICS_REQUIRED_CHAPTERS = [2, 4, 6, 7, 8, 11] as const;
 const physicsChapters = NCTB_CLASSES.find(c => c.class === "Class 9")?.subjects.find(s => s.name === "পদার্থবিজ্ঞান")?.chapters ?? [];
 const chemistryChapters = NCTB_CLASSES.find(c => c.class === "Class 9")?.subjects.find(s => s.name === "রসায়ন")?.chapters ?? [];
-const arabic1stSubject = "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)";
-const arabic1stChapters68 = MADRASA_CLASSES.find(c => c.class === "Madrasa class_6_8")?.subjects.find(s => s.name === arabic1stSubject)?.chapters ?? [];
-const arabic1stChapters910 = MADRASA_CLASSES.find(c => c.class === "Madrasa class_9_10")?.subjects.find(s => s.name === arabic1stSubject)?.chapters ?? [];
-export const ARABIC_1ST_REQUIRED_CHAPTERS_68 = [1, 2, 3, 4, 5, 6] as const;
-export const ARABIC_1ST_REQUIRED_CHAPTERS_910 = [1, 2, 3, 4, 5] as const;
 export const SUBJECT_MODEL_POLICIES: readonly SubjectModelPolicy[] = [{
   id: "ssc-physics-owner-chapter-policy-v1",
   subject: "পদার্থবিজ্ঞান",
@@ -79,46 +73,6 @@ export const SUBJECT_MODEL_POLICIES: readonly SubjectModelPolicy[] = [{
     CQ: { id: "ssc-chemistry-written-v1", sections: [
       { kind: "CQ", offered: 7, answer: 4, marksEach: 10, requiredChapters: CHEMISTRY_REQUIRED_CHAPTERS, maxPerChapter: 1 },
       { kind: "SHORT", offered: 7, answer: 5, marksEach: 2, requiredChapters: CHEMISTRY_REQUIRED_CHAPTERS, maxPerChapter: 1 },
-    ] },
-  },
-}, {
-  id: "madrasa-arabic-1st-owner-chapter-policy-68-v1",
-  subject: arabic1stSubject,
-  categories: ["Madrasa class_6_8"],
-  diagramPathPrefix: "madrasa-arabic-1st-ch",
-  chapters: arabic1stChapters68,
-  evidence: "docs/question-bank/madrasa-arabic-1st/AUTO-MODEL-POLICY.md",
-  officialYear: null,
-  theoryMarks: 75,
-  practicalMarks: 0,
-  totalTheoryMinutes: 180,
-  cqPartMarks: [1, 2, 3, 4],
-  variants: {
-    // Full-book practice rotation across all six Arabic 1st-paper chapters.
-    MCQ: { id: "madrasa-arabic-1st-mcq-68-v1", sections: [{ kind: "MCQ", offered: 25, answer: 25, marksEach: 1, requiredChapters: ARABIC_1ST_REQUIRED_CHAPTERS_68, maxPerChapter: 5 }] },
-    CQ: { id: "madrasa-arabic-1st-written-68-v1", sections: [
-      { kind: "CQ", offered: 7, answer: 4, marksEach: 10, requiredChapters: ARABIC_1ST_REQUIRED_CHAPTERS_68, maxPerChapter: 1 },
-      { kind: "SHORT", offered: 7, answer: 5, marksEach: 2, requiredChapters: ARABIC_1ST_REQUIRED_CHAPTERS_68, maxPerChapter: 1 },
-    ] },
-  },
-}, {
-  id: "madrasa-arabic-1st-owner-chapter-policy-910-v1",
-  subject: arabic1stSubject,
-  categories: ["Madrasa class_9_10"],
-  diagramPathPrefix: "madrasa-arabic-1st-ch",
-  chapters: arabic1stChapters910,
-  evidence: "docs/question-bank/madrasa-arabic-1st/AUTO-MODEL-POLICY.md",
-  officialYear: null,
-  theoryMarks: 75,
-  practicalMarks: 0,
-  totalTheoryMinutes: 180,
-  cqPartMarks: [1, 2, 3, 4],
-  variants: {
-    // Full-book practice rotation across all five Arabic 1st-paper chapters.
-    MCQ: { id: "madrasa-arabic-1st-mcq-910-v1", sections: [{ kind: "MCQ", offered: 25, answer: 25, marksEach: 1, requiredChapters: ARABIC_1ST_REQUIRED_CHAPTERS_910, maxPerChapter: 5 }] },
-    CQ: { id: "madrasa-arabic-1st-written-910-v1", sections: [
-      { kind: "CQ", offered: 7, answer: 4, marksEach: 10, requiredChapters: ARABIC_1ST_REQUIRED_CHAPTERS_910, maxPerChapter: 1 },
-      { kind: "SHORT", offered: 7, answer: 5, marksEach: 2, requiredChapters: ARABIC_1ST_REQUIRED_CHAPTERS_910, maxPerChapter: 1 },
     ] },
   },
 }];

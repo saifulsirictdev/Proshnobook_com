@@ -22,8 +22,9 @@ import {
   Pilcrow,
   Search,
   Volume2,
+  Printer,
 } from "lucide-react";
-import { docxFileToText } from "@/lib/docx-to-text";
+import { docxFileToHtml } from "@/lib/docx-to-text";
 import { parseQuestionsEngine, toPaperItems } from "@/lib/question-parse";
 import { defaults, type PaperItem, type PaperSettings } from "@/lib/paper-builder";
 import { withDefaultHeader } from "@/lib/default-paper-header";
@@ -113,6 +114,7 @@ export default function DocxEditor({
 }) {
   const [tab, setTab] = useState<TabId>("home");
   const pageRef = useRef<HTMLDivElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const [font, setFont] = useState("Times New Roman");
   const [size, setSize] = useState("11");
   const [zoom, setZoom] = useState(1);
@@ -127,6 +129,7 @@ export default function DocxEditor({
   // (কিছু না বাছা থাকলে null — তখন শুধু হালকা হিন্ট দেখাই)
   const liveHeader = hbSettings.header.enabled ? hbSettings.header : null;
   const [busy, setBusy] = useState(false);
+  const [printHtml, setPrintHtml] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [fmt, setFmt] = useState({ bold: false, italic: false, underline: false });
   const [showMarks, setShowMarks] = useState(false);
@@ -1245,11 +1248,14 @@ export default function DocxEditor({
     setBusy(true);
     setMsg("");
     try {
-      const text = await docxFileToText(file);
+      // মূল DOCX ফাইলটি অপরিবর্তিত রেখে কাঠামোসহ HTML প্রিভিউ তৈরি করি।
+      // এতে টেবিল, এমবেড করা ছবি, তালিকা ও সাধারণ inline formatting থাকে।
+      const html = await docxFileToHtml(file);
       const el = pageRef.current;
-      if (el) el.innerHTML = textToHtml(text);
+      if (!el) throw Error("ডকুমেন্ট এডিটর পাওয়া যায়নি।");
+      el.innerHTML = html;
       updateWordCount();
-      setMsg("docx লোড হয়েছে।");
+      setMsg("DOCX লোড হয়েছে—টেবিল, ছবি ও সমর্থিত ফরম্যাটিং রাখা হয়েছে।");
     } catch (err: any) {
       setMsg(err?.message || "docx পড়তে ব্যর্থ।");
     } finally {
@@ -1283,34 +1289,146 @@ export default function DocxEditor({
     }
   }
 
-  // প্রশ্নপত্রে রূপান্তর
-  function convert() {
+  // DOCX-কে আলাদা browser tab-এ পাঠিয়ে native print চালাই।
+  // Android-এর embedded browser-এ বর্তমান React view থেকে window.print()
+  // অনেক সময় নীরবে ব্যর্থ হয়; click-এর ভেতরেই tab খুললে popup blocker-ও
+  // সাধারণত সেটিকে user-initiated হিসেবে গ্রহণ করে।
+  function printDocument() {
+    const sheet = pageRef.current?.parentElement;
+    if (!sheet) {
+      setMsg("প্রিন্ট করার ডকুমেন্ট পাওয়া যায়নি। DOCX আবার আপলোড করুন।");
+      return;
+    }
+    setMsg("");
+    setPrintHtml(sheet.innerHTML);
+  }
+
+  function printPreviewInNewTab() {
+    const sheet = document.querySelector(".de-standalone-print-root .de-page-sheet");
+    if (!sheet) {
+      setMsg("প্রিন্টের ডকুমেন্ট পাওয়া যায়নি। সম্পাদনায় ফিরে আবার চেষ্টা করুন।");
+      return;
+    }
+
+    // window.open অবশ্যই click handler-এর synchronous অংশে করতে হবে।
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      setMsg("নতুন প্রিন্ট ট্যাব খোলা যায়নি। ব্রাউজারের Pop-ups অনুমতি দিন অথবা Chrome-এ খুলুন।");
+      return;
+    }
+
+    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .map((node) => (node as HTMLElement).outerHTML)
+      .join("\n");
+    const documentHtml = sheet.innerHTML;
+    const printPage = `<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <base href="${window.location.origin}/" />
+  <title>প্রশ্নবুক — Print</title>
+  ${styles}
+  <style>
+    html, body { margin: 0; padding: 0; background: #eef2f7; }
+    .print-tab-actions { position: sticky; top: 0; z-index: 9999; display:flex; justify-content:flex-end; padding:10px 16px; background:#fff; border-bottom:1px solid #ddd; }
+    .print-tab-actions button { min-height:44px; padding:0 18px; border:0; border-radius:8px; background:#2563eb; color:#fff; font-size:15px; font-weight:600; }
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      html, body { width:210mm !important; margin:0 !important; padding:0 !important; background:#fff !important; }
+      .print-tab-actions { display:none !important; }
+      .de-root.de-standalone-print-root { min-height:0 !important; background:#fff !important; }
+      .de-document-area { padding:0 !important; overflow:visible !important; }
+      .de-page-wrap { width:210mm !important; max-width:none !important; }
+      .de-page-sheet { width:210mm !important; min-height:297mm !important; margin:0 !important; box-shadow:none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-tab-actions"><button type="button" onclick="window.focus(); window.print()">প্রিন্ট করুন</button></div>
+  <div class="de-root de-standalone-print-root">
+    <main class="de-document-area">
+      <div class="de-page-wrap"><div class="de-page-sheet">${documentHtml}</div></div>
+    </main>
+  </div>
+</body>
+</html>`;
+
+    // ছবি ও ফন্ট লোড হওয়ার পর native print dialog চালু করি।
+    const startPrint = async () => {
+      try {
+        await printWindow.document.fonts?.ready;
+        await Promise.all(
+          Array.from(printWindow.document.images).map((img) =>
+            img.complete
+              ? Promise.resolve()
+              : new Promise<void>((resolve) => {
+                  img.onload = () => resolve();
+                  img.onerror = () => resolve();
+                }),
+          ),
+        );
+        printWindow.focus();
+        printWindow.print();
+      } catch {
+        // নতুন ট্যাবে থাকা দৃশ্যমান Print button ব্যবহারকারী নিজে চাপতে পারবেন।
+      }
+    };
+    printWindow.addEventListener("load", () => { void startPrint(); }, { once: true });
+    printWindow.document.open();
+    printWindow.document.write(printPage);
+    printWindow.document.close();
+  }
+
+  // প্রশ্নপত্রে রূপান্তর — callback async হলেও সম্পন্ন হওয়া পর্যন্ত loading রাখি।
+  async function convert() {
     const el = pageRef.current;
-    if (!el) return;
+    if (!el) {
+      setMsg("ডকুমেন্ট এডিটর পাওয়া যায়নি। পেজটি Refresh করে আবার চেষ্টা করুন।");
+      return;
+    }
     const raw = el.innerText || "";
     if (!raw.trim()) {
-      setMsg("প্রশ্ন লিখুন বা docx লোড করুন।");
+      setMsg("প্রশ্ন লিখুন বা DOCX আপলোড করুন।");
       return;
     }
     setBusy(true);
-    setMsg("");
+    setMsg("প্রশ্নপত্র তৈরি হচ্ছে…");
     try {
       const { mcqs, shorts, cqs } = parseQuestionsEngine(raw);
       const items = toPaperItems({ mcqs, shorts, cqs }, `docx-${Date.now().toString(36)}`);
       if (!items.length) {
-        setMsg("প্রশ্ন আলাদা করা যায়নি। MCQ/সংক্ষিপ্ত/সৃজনশীল ফরম্যাট চেক করুন।");
-        setBusy(false);
+        setMsg("প্রশ্ন আলাদা করা যায়নি। MCQ/সংক্ষিপ্ত/সৃজনশীল প্রশ্নের নম্বর ও ফরম্যাট পরীক্ষা করুন।");
         return;
       }
-      // নির্বাচিত হেডার সেভ করে রাখি, প্রশ্নপত্রে পাঠাই — কিছু না
-      // বাছা থাকলে null যায়, builder তখন অটো ডিফল্ট হেডার বসায়
       save();
-      onConvert(items, hbSettings.header.enabled ? hbSettings.header : null);
+      await Promise.resolve(onConvert(items, hbSettings.header.enabled ? hbSettings.header : null));
+      setMsg(`সফল! ${items.length}টি প্রশ্ন প্রশ্নপত্রে পাঠানো হয়েছে।`);
     } catch (err: any) {
-      setMsg("রূপান্তর ত্রুটি: " + (err?.message || "অজানা"));
+      setMsg("প্রশ্নপত্র তৈরি করা যায়নি: " + (err?.message || "অজানা ত্রুটি"));
     } finally {
       setBusy(false);
     }
+  }
+
+  if (printHtml !== null) {
+    return (
+      <div className="de-root de-standalone-print-root">
+        <div className="de-standalone-print-actions" data-noprint>
+          <button type="button" onClick={() => setPrintHtml(null)}>← সম্পাদনায় ফিরুন</button>
+          <strong>প্রিন্ট প্রিভিউ · A4</strong>
+          {msg && <span role="status" className="de-print-status">{msg}</span>}
+          <button type="button" className="primary" onClick={printPreviewInNewTab}>
+            <Printer size={18} /> প্রিন্ট করুন
+          </button>
+        </div>
+        <main className="de-document-area">
+          <div className="de-page-wrap">
+            <div className="de-page-sheet" dangerouslySetInnerHTML={{ __html: printHtml }} />
+          </div>
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -1357,6 +1475,19 @@ export default function DocxEditor({
           compact
           repository={docxHeaderRepository}
         />
+      </div>
+
+      {/* হেডারের ঠিক নিচে DOCX আপলোড ও প্রিন্ট শর্টকাট */}
+      <div className="de-document-actions" role="toolbar" aria-label="ডকুমেন্ট অ্যাকশন">
+        <button type="button" className="de-document-action-upload" onClick={() => uploadInputRef.current?.click()} disabled={busy}>
+          <FileUp size={19} />
+          <span>{busy ? "DOCX লোড হচ্ছে…" : "DOCX Upload"}</span>
+        </button>
+        <input ref={uploadInputRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={onUpload} />
+        <button type="button" className="de-document-action-print" onClick={printDocument}>
+          <Printer size={19} />
+          <span>Print</span>
+        </button>
       </div>
 
       {/* ২. ডাইনামিক টুলবার (ট্যাব ভিত্তিক রিবন) */}
@@ -1786,6 +1917,15 @@ export default function DocxEditor({
                 🗑️
                 <span>{clearArmed ? "নিশ্চিত করুন?" : "Clear"}</span>
               </button>
+              <button
+                className="de-tool-btn"
+                onClick={() => window.print()}
+                title="ডকুমেন্ট প্রিন্ট করুন"
+                aria-label="ডকুমেন্ট প্রিন্ট করুন"
+              >
+                <Printer size={20} />
+                <span>Print</span>
+              </button>
             </div>
           </div>
         )}
@@ -2160,7 +2300,7 @@ export default function DocxEditor({
         <span className="de-convert-msg">
           {msg || `Word count: ${wordCount}`}
         </span>
-        <button onClick={convert} disabled={busy}>
+        <button type="button" onClick={convert} disabled={busy}>
           {busy ? "প্রক্রিয়া চলছে…" : "প্রশ্নপত্র বানান →"}
         </button>
       </div>
