@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { staff } from "@/lib/guard";
 import { auth } from "@/auth";
@@ -212,7 +213,7 @@ export async function createModelTest(fd: FormData): Promise<void> {
       difficulty: d.difficulty,
       language: d.language,
       minutes: d.minutes,
-      questions: withHeaderText(questions, headerText),
+      questions: withHeaderText(questions, headerText) as Prisma.InputJsonValue,
       status: d.status,
       isPaid,
       startAt,
@@ -280,7 +281,7 @@ export async function updateModelTest(fd: FormData): Promise<void> {
       db.attempt.deleteMany({ where: { testId: id } }),
       db.modelTest.update({
         where: { id },
-        data: { ...common, questions: withHeaderText(questions, mergedHeader) },
+        data: { ...common, questions: withHeaderText(questions, mergedHeader) as Prisma.InputJsonValue },
       }),
     ]);
 
@@ -302,7 +303,7 @@ export async function updateModelTest(fd: FormData): Promise<void> {
         questions: withHeaderText(
           extractQuestions(existing.questions),
           mergedHeader,
-        ),
+        ) as Prisma.InputJsonValue,
       },
     });
   }

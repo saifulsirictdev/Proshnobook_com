@@ -24,7 +24,7 @@ export type HeaderText = Partial<
 >;
 
 /** প্রশ্ন অ্যারে + হেডার টেক্সট একটি ওয়্যার করে স্টোর করার ফরম্যাটে পাকানো। */
-export function withHeaderText(questions: unknown, header: HeaderText) {
+export function withHeaderText(questions: unknown, header: HeaderText): unknown {
   const anyHeader = Object.values(header).some((v) => v.length > 0);
   if (!anyHeader) return questions;
   return { questions, headerText: header };
