@@ -4,6 +4,8 @@ export function homeCategoryMatches(selected: string, stored: string) {
   const a = normalize(selected),
     b = normalize(stored);
   if (a === b) return true;
+  // Legacy grouped Madrasah stock counts under দাখিল ৮ম শ্রেণি only.
+  if (a === "Madrasa class_8" && b === "Madrasa class_6_8") return true;
   const secondary = ["SSC", "9", "10", "9-10"];
   const higher = ["HSC", "11", "12", "11-12"];
   return (

@@ -70,6 +70,9 @@ function categoryAliases(key: string): string[] {
   }
   const madrasaKey = madrasaCategoryKey(key);
   if (madrasaKey) set.add(madrasaKey);
+  // Legacy grouped Madrasah stock is class-8 stock (read-only alias).
+  if (key === "Madrasa class_8" || key === "Madrasa class_6_8")
+    set.add("Madrasa class_6_8");
 
   return Array.from(set);
 }
@@ -89,7 +92,7 @@ export default async function CreatePage({
   const page = Math.max(1, Number(sp.page) || 1);
 
   const cats = categoryAliases(category);
-  // দাখিল ৬–৮ আরবি ১ম/২য়: only the paper-section items are listed for
+  // দাখিল ৬ষ্ঠ/৭ম/৮ম আরবি ১ম/২য়: only the paper-section items are listed for
   // selection (like English question items). Older rows under removed
   // generic topics stay in the DB but are not shown/selectable here.
   const arabicSectionConfig = arabicSectionSubjectConfig(category, subject);

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { settingsSchema, type PaperItem, type PaperSettings } from "./paper-builder";
 import { NCTB_CLASSES } from "./nctb-data";
-import { MADRASA_CLASSES, madrasaClassLabel } from "./madrasa-data";
+import { madrasaCatalog, madrasaClassLabel } from "./madrasa-data";
 
 /**
  * Admin-imported ready model tests (premade pool).
@@ -65,7 +65,7 @@ type PremadeItemInput = z.infer<typeof premadeItemSchema>;
 
 /** Subject names valid for a builder category, or null for unknown category. */
 function catalogSubjects(category: string): string[] | null {
-  const madrasa = MADRASA_CLASSES.find((c) => c.class === category);
+  const madrasa = madrasaCatalog(category);
   if (madrasa) return madrasa.subjects.map((s) => s.name);
   const key =
     category === "SSC"

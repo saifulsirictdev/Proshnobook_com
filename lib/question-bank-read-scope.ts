@@ -2,6 +2,13 @@
  * Combined SSC/HSC include legacy storage; explicit grades stay grade-specific.
  */
 export function bankReadCategoryAliases(category: string): string[] {
+  // Legacy grouped Madrasah stock (class_6_8) is class-8 stock: readable
+  // under দাখিল ৮ম শ্রেণি, never under ৬ষ্ঠ/৭ম. Read-only; stored rows are
+  // migrated only by the Arabic section re-import.
+  if (category === "Madrasa class_8")
+    return ["Madrasa class_8", "Madrasa class_6_8"];
+  if (category === "Madrasa class_6_8")
+    return ["Madrasa class_8", "Madrasa class_6_8"];
   if (/^(?:SSC|Class 9-10|9-10)$/.test(category))
     return ["SSC", "Class 9", "Class 10", "Class 9-10", "9", "10", "9-10"];
   if (/^(?:HSC|Class 11-12|11-12)$/.test(category))

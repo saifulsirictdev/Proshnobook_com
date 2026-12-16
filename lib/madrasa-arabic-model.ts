@@ -1,4 +1,7 @@
-import { MADRASA_CLASSES } from "./madrasa-data";
+import {
+  MADRASA_CLASSES,
+  MADRASA_LEGACY_68_CATEGORY,
+} from "./madrasa-data";
 
 /**
  * Madrasa Arabic 1st + 2nd paper ready-model rule (owner decision 2026-12-16).
@@ -45,8 +48,10 @@ export const MADRASA_ARABIC_NO_MODEL_MESSAGE =
   "এই বিষয়ের জন্য এখনো model তৈরি নেই।";
 
 /**
- * Owner pivot 2026-12-16 evening — দাখিল ৬ষ্ঠ–৮ম আরবি ১ম পত্র, extended
- * the same evening to আরবি ২য় পত্র (class 8 model tests).
+ * Owner pivot 2026-12-16 evening — আরবি ১ম পত্র, extended the same
+ * evening to আরবি ২য় পত্র, then split per class: দাখিল ৬ষ্ঠ, ৭ম, ৮ম
+ * are separate classes for every Madrasah subject and the imported
+ * section items belong to class 8 only (৬ষ্ঠ/৭ম items added later).
  *
  * These two subjects no longer use whole-paper ready JSON for the written
  * (CQ) variant. Each paper is fixed sections (পূর্ণমান ১০০, সময় ৩ ঘণ্টা);
@@ -61,12 +66,20 @@ export const MADRASA_ARABIC_NO_MODEL_MESSAGE =
  * ২য় পত্র sections: الف القواعد ৩০ (قسم الصرف + قسم النحو) ·
  * ب اختبار القواعد ৩০ · ج الترجمة والإنشاء ৪০.
  */
-export const ARABIC_68_CATEGORY = "Madrasa class_6_8";
-export const ARABIC_1ST_68_CATEGORY = ARABIC_68_CATEGORY;
+/** Classes with the section system (separate ৬ষ্ঠ/৭ম/৮ম since 2026-12-16). */
+export const ARABIC_SECTION_CATEGORIES = [
+  "Madrasa class_6",
+  "Madrasa class_7",
+  "Madrasa class_8",
+] as const;
+export const ARABIC_8_CATEGORY = "Madrasa class_8";
+/** Legacy grouped key; its section rows are class-8 stock. */
+export const ARABIC_68_CATEGORY = MADRASA_LEGACY_68_CATEGORY;
+export const ARABIC_1ST_68_CATEGORY = ARABIC_8_CATEGORY;
 // Derived from the catalog so the stored subject strings match verbatim.
 function catalogSubject68(prefixes: string[]): string {
   return (
-    MADRASA_CLASSES.find((c) => c.class === ARABIC_68_CATEGORY)?.subjects.find(
+    MADRASA_CLASSES.find((c) => c.class === ARABIC_8_CATEGORY)?.subjects.find(
       (s) => prefixes.some((prefix) => s.name.startsWith(prefix)),
     )?.name ?? ""
   );
@@ -128,12 +141,13 @@ export type ArabicSectionSubjectConfig = {
 
 function sectionConfig(
   paper: "1st" | "2nd",
+  category: string,
   subject: string,
   sections: readonly ArabicSection[],
 ): ArabicSectionSubjectConfig {
   return {
     paper,
-    category: ARABIC_68_CATEGORY,
+    category,
     subject,
     shortSubject: subject.split(" (")[0],
     sections,
@@ -148,20 +162,31 @@ function sectionConfig(
   };
 }
 
-export const ARABIC_1ST_68_CONFIG = sectionConfig(
+export function arabicSectionConfigFor(
+  paper: "1st" | "2nd",
+  category: string,
+): ArabicSectionSubjectConfig {
+  return sectionConfig(
+    paper,
+    category,
+    paper === "1st" ? ARABIC_1ST_68_SUBJECT : ARABIC_2ND_68_SUBJECT,
+    paper === "1st" ? ARABIC_1ST_68_SECTIONS : ARABIC_2ND_68_SECTIONS,
+  );
+}
+/** Class-8 configs (the imported stock's home); kept name for old callers. */
+export const ARABIC_1ST_68_CONFIG = arabicSectionConfigFor(
   "1st",
-  ARABIC_1ST_68_SUBJECT,
-  ARABIC_1ST_68_SECTIONS,
+  ARABIC_8_CATEGORY,
 );
-export const ARABIC_2ND_68_CONFIG = sectionConfig(
+export const ARABIC_2ND_68_CONFIG = arabicSectionConfigFor(
   "2nd",
-  ARABIC_2ND_68_SUBJECT,
-  ARABIC_2ND_68_SECTIONS,
+  ARABIC_8_CATEGORY,
 );
-export const ARABIC_SECTION_SUBJECTS: readonly ArabicSectionSubjectConfig[] = [
-  ARABIC_1ST_68_CONFIG,
-  ARABIC_2ND_68_CONFIG,
-];
+export const ARABIC_SECTION_SUBJECTS: readonly ArabicSectionSubjectConfig[] =
+  ARABIC_SECTION_CATEGORIES.flatMap((category) => [
+    arabicSectionConfigFor("1st", category),
+    arabicSectionConfigFor("2nd", category),
+  ]);
 
 export const ARABIC_1ST_68_TOTAL_MARKS = ARABIC_1ST_68_CONFIG.totalMarks;
 export const ARABIC_1ST_68_MINUTES = ARABIC_1ST_68_CONFIG.minutes;
@@ -191,18 +216,14 @@ export function isArabic1st68SectionSubject(
   category: string,
   subject: string,
 ): boolean {
-  return (
-    category === ARABIC_68_CATEGORY && subject === ARABIC_1ST_68_SUBJECT
-  );
+  return category === ARABIC_8_CATEGORY && subject === ARABIC_1ST_68_SUBJECT;
 }
 
 export function isArabic2nd68SectionSubject(
   category: string,
   subject: string,
 ): boolean {
-  return (
-    category === ARABIC_68_CATEGORY && subject === ARABIC_2ND_68_SUBJECT
-  );
+  return category === ARABIC_8_CATEGORY && subject === ARABIC_2ND_68_SUBJECT;
 }
 
 /**
@@ -221,8 +242,13 @@ export function isArabicSectionPaperItem(item: {
       // Subject, when present, must be this paper's subject (both papers
       // share the category, so category alone cannot tell them apart).
       (item.subject
-        ? item.subject === config.subject
-        : !item.category || item.category === config.category),
+        ? item.subject === config.subject &&
+          (!item.category ||
+            item.category === config.category ||
+            item.category === MADRASA_LEGACY_68_CATEGORY)
+        : !item.category ||
+          item.category === config.category ||
+          item.category === MADRASA_LEGACY_68_CATEGORY),
   );
 }
 

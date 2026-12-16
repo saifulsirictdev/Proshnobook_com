@@ -23,6 +23,22 @@ const bn = (v: string | number) =>
 const grades = ["ষষ্ঠ", "সপ্তম", "অষ্টম", "নবম", "দশম", "একাদশ", "দ্বাদশ"];
 /** Bangla display labels for Madrasa category keys stored in the DB. */
 const madrasaClassLabels: Record<string, Record<HeaderLanguage, string>> = {
+  "Madrasa class_6": {
+    bn: "দাখিল ৬ষ্ঠ শ্রেণি",
+    en: "Dakhil Class 6",
+    ar: "الداخل: الصف السادس",
+  },
+  "Madrasa class_7": {
+    bn: "দাখিল ৭ম শ্রেণি",
+    en: "Dakhil Class 7",
+    ar: "الداخل: الصف السابع",
+  },
+  "Madrasa class_8": {
+    bn: "দাখিল ৮ম শ্রেণি",
+    en: "Dakhil Class 8",
+    ar: "الداخل: الصف الثامن",
+  },
+  // Legacy grouped key (pre-split papers/rows): label unchanged.
   "Madrasa class_6_8": {
     bn: "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি",
     en: "Dakhil Class 6–8",

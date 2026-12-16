@@ -13,17 +13,20 @@ type CheckResult = {
   counts: Record<string, number>;
   total: number;
   importable: number;
+  newItems?: number;
+  updates?: { index: number; topic: string }[];
   duplicates: { index: number; topic: string }[];
   errors: string[];
 };
 type ImportResult = {
   imported: number;
+  updated?: number;
   skipped: number;
   failed: number;
   results: {
     index: number;
     topic: string;
-    status: "imported" | "skipped" | "failed";
+    status: "imported" | "updated" | "skipped" | "failed";
     error?: string;
   }[];
 };
@@ -38,6 +41,7 @@ function sectionLabels(paper: ArabicImportPaper): [string, string][] {
 
 export default function ArabicSectionImportWorkspace() {
   const [paper, setPaper] = useState<ArabicImportPaper>("1st");
+  const [category, setCategory] = useState("Madrasa class_8");
   const [json, setJson] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
@@ -46,7 +50,7 @@ export default function ArabicSectionImportWorkspace() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   function downloadTemplate() {
-    const blob = new Blob([arabicSectionImportTemplate(paper)], {
+    const blob = new Blob([arabicSectionImportTemplate(paper, category)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
@@ -77,7 +81,7 @@ export default function ArabicSectionImportWorkspace() {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, json }),
+        body: JSON.stringify({ action, json, category }),
       });
       const data = await res.json();
       if (!res.ok) throw Error(data.error || "সমস্যা হয়েছে।");
@@ -88,7 +92,7 @@ export default function ArabicSectionImportWorkspace() {
         setResult(data as ImportResult);
         setCheck(null);
         setMessage(
-          `Import শেষ: ${data.imported}টা যোগ হয়েছে (approved, live), ${data.skipped}টা বাদ (আগেই ছিল), ${data.failed}টা ব্যর্থ।`,
+          `Import শেষ: ${data.imported}টা যোগ হয়েছে (approved, live), ${data.updated ?? 0}টা update হয়েছে (আগের প্রশ্নই ঠিক করা হয়েছে), ${data.skipped}টা বাদ (আগেই ছিল), ${data.failed}টা ব্যর্থ।`,
         );
       }
     } catch (e) {
@@ -103,6 +107,35 @@ export default function ArabicSectionImportWorkspace() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold text-slate-700">কোন শ্রেণি?</span>
+        {(
+          [
+            ["Madrasa class_6", "দাখিল ৬ষ্ঠ শ্রেণি"],
+            ["Madrasa class_7", "দাখিল ৭ম শ্রেণি"],
+            ["Madrasa class_8", "দাখিল ৮ম শ্রেণি"],
+          ] as [string, string][]
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={category === value}
+            onClick={() => {
+              setCategory(value);
+              setCheck(null);
+              setResult(null);
+            }}
+            className={
+              category === value
+                ? "rounded-lg bg-blue-700 px-3 py-2 font-semibold text-white"
+                : "rounded-lg border border-slate-300 px-3 py-2 font-semibold text-slate-700"
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold text-slate-700">কোন পত্র?</span>
         {(
@@ -132,8 +165,8 @@ export default function ArabicSectionImportWorkspace() {
       </div>
 
       <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-        দাখিল ৬ষ্ঠ–৮ম {arabicImportPaperConfig(paper).shortSubject}-এর{" "}
-        {arabicImportPaperConfig(paper).sections.length} section-এর প্রশ্ন
+        {category === "Madrasa class_6" ? "দাখিল ৬ষ্ঠ" : category === "Madrasa class_7" ? "দাখিল ৭ম" : "দাখিল ৮ম"} শ্রেণির {arabicImportPaperConfig(paper, category).shortSubject}-এর{" "}
+        {arabicImportPaperConfig(paper, category).sections.length} section-এর প্রশ্ন
         JSON দিয়ে একসঙ্গে import করুন। প্রতিটা item-এ <b>section</b> (
         {arabicImportPaperKeys(paper).join(" / ")}), <b>question</b> (পুরো
         section-এর প্রশ্ন) আর <b>answer</b> (পুরো উত্তর) থাকবে। এক
@@ -204,7 +237,9 @@ export default function ArabicSectionImportWorkspace() {
             ))}
           </ul>
           <p className="mt-2">
-            মোট {check.total}টা, নতুন import হবে {check.importable}টা
+            মোট {check.total}টা, নতুন যোগ হবে {check.newItems ?? check.importable}টা
+            {(check.updates?.length ?? 0) > 0 &&
+              `, আগের প্রশ্ন update হবে ${check.updates!.length}টা (duplicate হবে না)`}
             {check.duplicates.length > 0 &&
               `, আগেই আছে বলে বাদ যাবে ${check.duplicates.length}টা`}
             ।
@@ -226,6 +261,8 @@ export default function ArabicSectionImportWorkspace() {
               {r.index + 1} নম্বর ({r.topic}):{" "}
               {r.status === "imported"
                 ? "যোগ হয়েছে (approved)"
+                : r.status === "updated"
+                  ? "update হয়েছে (approved, আগের প্রশ্নই ঠিক করা হয়েছে)"
                 : r.status === "skipped"
                   ? `বাদ — ${r.error ?? "আগেই ছিল"}`
                   : `ব্যর্থ — ${r.error ?? ""}`}

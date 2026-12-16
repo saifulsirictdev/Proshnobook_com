@@ -36,7 +36,7 @@ export const PHYSICS_REQUIRED_CHAPTERS = [2, 4, 6, 7, 8, 11] as const;
 const physicsChapters = NCTB_CLASSES.find(c => c.class === "Class 9")?.subjects.find(s => s.name === "পদার্থবিজ্ঞান")?.chapters ?? [];
 const chemistryChapters = NCTB_CLASSES.find(c => c.class === "Class 9")?.subjects.find(s => s.name === "রসায়ন")?.chapters ?? [];
 const arabic1stSubject = "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)";
-const arabic1stChapters68 = MADRASA_CLASSES.find(c => c.class === "Madrasa class_6_8")?.subjects.find(s => s.name === arabic1stSubject)?.chapters ?? [];
+const arabic1stChapters68 = MADRASA_CLASSES.find(c => c.class === "Madrasa class_8")?.subjects.find(s => s.name === arabic1stSubject)?.chapters ?? [];
 const arabic1stChapters910 = MADRASA_CLASSES.find(c => c.class === "Madrasa class_9_10")?.subjects.find(s => s.name === arabic1stSubject)?.chapters ?? [];
 // Owner decision 2026-12-16 evening: this subject's category list is ONLY
 // the four paper sections (الف/ب/ج/د); the six generic topics were removed
@@ -87,7 +87,7 @@ export const SUBJECT_MODEL_POLICIES: readonly SubjectModelPolicy[] = [{
 }, {
   id: "madrasa-arabic-1st-owner-chapter-policy-68-v1",
   subject: arabic1stSubject,
-  categories: ["Madrasa class_6_8"],
+  categories: ["Madrasa class_6", "Madrasa class_7", "Madrasa class_8"],
   diagramPathPrefix: "madrasa-arabic-1st-ch",
   chapters: arabic1stChapters68,
   evidence: "docs/question-bank/madrasa-arabic-1st/AUTO-MODEL-POLICY.md",

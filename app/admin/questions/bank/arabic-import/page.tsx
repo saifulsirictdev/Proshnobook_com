@@ -21,7 +21,7 @@ export default async function ArabicSectionImportPage() {
           <ArrowLeft size={16} /> প্রশ্নব্যাংকে ফিরে যান
         </Link>
         <h1 className="text-xl font-bold text-slate-900">
-          আরবি ১ম ও ২য় পত্র (৬ষ্ঠ–৮ম) section প্রশ্ন import
+          আরবি ১ম ও ২য় পত্র (দাখিল ৬ষ্ঠ/৭ম/৮ম) section প্রশ্ন import
         </h1>
       </div>
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">

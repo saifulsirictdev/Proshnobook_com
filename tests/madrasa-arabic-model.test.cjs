@@ -31,8 +31,9 @@ const arabic = require("../lib/madrasa-arabic-model.ts");
 const premade = require("../lib/premade-model.ts");
 const { MADRASA_CLASSES } = require("../lib/madrasa-data.ts");
 
-test("exactly the six madrasa Arabic 1st/2nd paper pairs are covered", () => {
-  assert.equal(arabic.MADRASA_ARABIC_PAPERS.length, 6);
+test("exactly the ten madrasa Arabic 1st/2nd paper pairs are covered", () => {
+  // ৬ষ্ঠ/৭ম/৮ম separate (2 each) + দাখিল ৯-১০ (2) + আলিম (2).
+  assert.equal(arabic.MADRASA_ARABIC_PAPERS.length, 10);
   for (const pair of arabic.MADRASA_ARABIC_PAPERS) {
     assert.equal(arabic.isMadrasaArabicPaper(pair.category, pair.subject), true);
     // Pair must exist verbatim in the catalog.
@@ -181,7 +182,7 @@ test("written Arabic model with SHORT + CQ counts correctly", () => {
 });
 
 test("dakhil 6-8 arabic 1st catalog has only the four section topics", () => {
-  const entry = MADRASA_CLASSES.find((c) => c.class === "Madrasa class_6_8");
+  const entry = MADRASA_CLASSES.find((c) => c.class === "Madrasa class_8");
   const subject = entry.subjects.find(
     (s) => s.name === arabic.ARABIC_1ST_68_SUBJECT,
   );
@@ -238,7 +239,7 @@ test("section pick: missing sections named, MCQ rows never eligible", () => {
   assert.match(arabic.arabicSectionMissingMessage(pick.missing), /النظم/);
 });
 
-test("only dakhil 6-8 arabic 1st+2nd written leave the ready-JSON rule", () => {
+test("only dakhil 6/7/8 arabic 1st+2nd written leave the ready-JSON rule", () => {
   const cat = arabic.ARABIC_1ST_68_CATEGORY;
   for (const sub of [arabic.ARABIC_1ST_68_SUBJECT, arabic.ARABIC_2ND_68_SUBJECT]) {
     assert.equal(arabic.isArabicSectionSubject(cat, sub), true);
@@ -250,7 +251,7 @@ test("only dakhil 6-8 arabic 1st+2nd written leave the ready-JSON rule", () => {
   assert.equal(arabic.isArabic2nd68SectionSubject(cat, arabic.ARABIC_1ST_68_SUBJECT), false);
   // Other Arabic papers unchanged for both variants.
   for (const pair of arabic.MADRASA_ARABIC_PAPERS) {
-    if (pair.category === cat && arabic.isArabicSectionSubject(pair.category, pair.subject)) continue;
+    if (arabic.isArabicSectionSubject(pair.category, pair.subject)) continue;
     assert.equal(arabic.isArabicSectionSubject(pair.category, pair.subject), false);
     assert.equal(arabic.isMadrasaArabicReadyJson(pair.category, pair.subject, "CQ"), true);
     assert.equal(arabic.isMadrasaArabicReadyJson(pair.category, pair.subject, "MCQ"), true);
@@ -258,7 +259,7 @@ test("only dakhil 6-8 arabic 1st+2nd written leave the ready-JSON rule", () => {
 });
 
 test("dakhil 6-8 arabic 2nd catalog has only the three section topics", () => {
-  const entry = MADRASA_CLASSES.find((c) => c.class === "Madrasa class_6_8");
+  const entry = MADRASA_CLASSES.find((c) => c.class === "Madrasa class_8");
   const subject = entry.subjects.find(
     (s) => s.name === arabic.ARABIC_2ND_68_SUBJECT,
   );
@@ -383,4 +384,29 @@ test("arabic section items are recognised for serial/badge suppression", () => {
     false,
   );
   assert.equal(arabic.isArabicSectionPaperItem({ category: "SSC", subject: "গণিত", topic: "১. বাস্তব সংখ্যা" }), false);
+});
+
+test("madrasah classes 6, 7, 8 separate with all subjects; 9-10/alim grouped", () => {
+  const labels = MADRASA_CLASSES.map((c) => [c.class, c.label]);
+  assert.deepEqual(labels.slice(0, 3), [
+    ["Madrasa class_6", "দাখিল ৬ষ্ঠ শ্রেণি"],
+    ["Madrasa class_7", "দাখিল ৭ম শ্রেণি"],
+    ["Madrasa class_8", "দাখিল ৮ম শ্রেণি"],
+  ]);
+  assert.equal(MADRASA_CLASSES[3].class, "Madrasa class_9_10");
+  assert.equal(MADRASA_CLASSES[4].class, "Madrasa class_11_12");
+  const names = (i) => MADRASA_CLASSES[i].subjects.map((s) => s.name);
+  assert.deepEqual(names(0), names(2));
+  assert.deepEqual(names(1), names(2));
+  assert.equal(names(2).length, 4);
+  // Section system per class; legacy grouped key is not a section class.
+  for (const cat of ["Madrasa class_6", "Madrasa class_7", "Madrasa class_8"]) {
+    assert.equal(arabic.isArabicSectionSubject(cat, arabic.ARABIC_1ST_68_SUBJECT), true);
+    assert.equal(arabic.isArabicSectionSubject(cat, arabic.ARABIC_2ND_68_SUBJECT), true);
+    assert.equal(arabic.arabicSectionSubjectConfig(cat, arabic.ARABIC_1ST_68_SUBJECT).category, cat);
+  }
+  assert.equal(arabic.isArabicSectionSubject("Madrasa class_6_8", arabic.ARABIC_1ST_68_SUBJECT), false);
+  // Ready-JSON pairs include 6/7/8 arabic papers.
+  for (const cat of ["Madrasa class_6", "Madrasa class_7", "Madrasa class_8"])
+    assert.equal(arabic.isMadrasaArabicPaper(cat, arabic.ARABIC_1ST_68_SUBJECT), true);
 });

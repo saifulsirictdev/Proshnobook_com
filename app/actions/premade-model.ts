@@ -23,7 +23,15 @@ export async function pickPremadeModelAction(category: string, subject: string, 
   try {
     await ensurePremadeTable(db);
     const rows = (await db.premadeModel.findMany({
-      where: { category, subject, variant },
+      where: {
+        // Legacy grouped pool models are class-8 models.
+        category:
+          category === "Madrasa class_8"
+            ? { in: [category, "Madrasa class_6_8"] }
+            : category,
+        subject,
+        variant,
+      },
       orderBy: { createdAt: "desc" },
     })) as unknown as PremadeModelRow[];
 

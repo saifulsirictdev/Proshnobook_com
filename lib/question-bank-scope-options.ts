@@ -1,5 +1,5 @@
 import { NCTB_CLASSES, type NctbClass } from "./nctb-data";
-import { MADRASA_CLASSES, isMadrasaCategory, madrasaCategoryKey, madrasaClassLabel } from "./madrasa-data";
+import { MADRASA_CLASSES, isMadrasaCategory, madrasaCatalog, madrasaCategoryKey, madrasaClassLabel } from "./madrasa-data";
 import { examOutlines, PREPARATION_TOPICS } from "./exam-preparation";
 import jobData from "./job-syllabuses.json";
 /** Same source catalogs and category keys as the public question builder.
@@ -90,9 +90,7 @@ export function bankScopeCatalog(
     return {
       exams: [],
       branches: [],
-      catalog: MADRASA_CLASSES.find(
-        (entry) => entry.class === category,
-      ) as unknown as NctbClass,
+      catalog: madrasaCatalog(category) as unknown as NctbClass,
     };
   }
   return {

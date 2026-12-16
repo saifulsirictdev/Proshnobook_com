@@ -1,14 +1,16 @@
 import {
-  ARABIC_1ST_68_CONFIG,
   ARABIC_1ST_68_SUBJECT,
-  ARABIC_2ND_68_CONFIG,
   ARABIC_2ND_68_SUBJECT,
-  ARABIC_68_CATEGORY,
+  ARABIC_8_CATEGORY,
+  ARABIC_SECTION_CATEGORIES,
+  arabicSectionConfigFor,
   type ArabicSectionSubjectConfig,
 } from "./madrasa-arabic-model";
+import { MADRASA_LEGACY_68_CATEGORY } from "./madrasa-data";
 
 /**
- * Admin import of whole-section items for দাখিল ৬ষ্ঠ–৮ম আরবি ১ম ও ২য় পত্র
+ * Admin import of whole-section items for দাখিল ৬ষ্ঠ/৭ম/৮ম (separate
+ * classes) আরবি ১ম ও ২য় পত্র
  * (owner request 2026-12-16 evening). SAIFUL authors one JSON file
  * following the section templates; each item is one whole section set
  * (question text + full answer) and becomes an approved SQ question-bank
@@ -17,7 +19,11 @@ import {
  *
  * Format (১ম পত্র — existing files keep working unchanged):
  * {
- *   "category": "Madrasa class_6_8",          // optional, validated if present
+ *   "category": "Madrasa class_8",            // optional; class_6/7/8,
+ *                                             // must match the UI class.
+ *                                             // Legacy "Madrasa class_6_8"
+ *                                             // accepted only with UI
+ *                                             // class 8 (its stock's home).
  *   "subject": "আরবি ১ম পত্র (...)",          // optional, validated if present
  *   "items": [
  *     { "section": "alif", "question": "...", "answer": "..." },
@@ -49,10 +55,9 @@ export const ARABIC_SECTION_IMPORT_MAX_ITEMS = 100;
 export const ARABIC_SECTION_QUESTION_MAX = 12000;
 export const ARABIC_SECTION_ANSWER_MAX = 20000;
 
-const PAPER_CONFIGS: Record<ArabicImportPaper, ArabicSectionSubjectConfig> = {
-  "1st": ARABIC_1ST_68_CONFIG,
-  "2nd": ARABIC_2ND_68_CONFIG,
-};
+export const ARABIC_IMPORT_CATEGORIES = ARABIC_SECTION_CATEGORIES;
+export type ArabicImportCategory =
+  (typeof ARABIC_SECTION_CATEGORIES)[number];
 const PAPER_KEYS: Record<ArabicImportPaper, readonly ArabicSectionKey[]> = {
   "1st": ARABIC_1ST_SECTION_KEYS,
   "2nd": ARABIC_2ND_SECTION_KEYS,
@@ -60,8 +65,9 @@ const PAPER_KEYS: Record<ArabicImportPaper, readonly ArabicSectionKey[]> = {
 
 export function arabicImportPaperConfig(
   paper: ArabicImportPaper,
+  category: string = ARABIC_8_CATEGORY,
 ): ArabicSectionSubjectConfig {
-  return PAPER_CONFIGS[paper];
+  return arabicSectionConfigFor(paper, category);
 }
 export function arabicImportPaperKeys(
   paper: ArabicImportPaper,
@@ -101,7 +107,7 @@ function resolveInPaper(
   paper: ArabicImportPaper,
   raw: string,
 ): ResolvedSection | null {
-  const config = PAPER_CONFIGS[paper];
+  const config = arabicSectionConfigFor(paper, ARABIC_8_CATEGORY);
   const keys = PAPER_KEYS[paper];
   const keyIndex = keys.indexOf(raw.toLowerCase() as ArabicSectionKey);
   const index =
@@ -150,7 +156,7 @@ function paperFromSubject(subject: unknown): ArabicImportPaper | null {
     return "1st";
   if (
     subject === ARABIC_2ND_68_SUBJECT ||
-    subject === ARABIC_2ND_68_CONFIG.shortSubject
+    subject === "আরবি ২য় পত্র" || subject === "আরবি ২য় পত্র"
   )
     return "2nd";
   return null;
@@ -158,18 +164,36 @@ function paperFromSubject(subject: unknown): ArabicImportPaper | null {
 
 export function parseArabicSectionImport(
   input: unknown,
+  options?: { category?: string },
 ): ArabicSectionImportParse {
   const errors: string[] = [];
   const items: ArabicSectionImportItem[] = [];
   let paper: ArabicImportPaper = "1st";
+  // UI-selected class wins; default class 8 (the imported stock's home).
+  let category: string =
+    options?.category &&
+    (ARABIC_SECTION_CATEGORIES as readonly string[]).includes(
+      options.category,
+    )
+      ? options.category
+      : ARABIC_8_CATEGORY;
+  if (
+    options?.category &&
+    !(ARABIC_SECTION_CATEGORIES as readonly string[]).includes(
+      options.category,
+    )
+  )
+    errors.push(
+      "শ্রেণি বাছাই ঠিক নেই: দাখিল ৬ষ্ঠ, ৭ম অথবা ৮ম শ্রেণি বাছুন।",
+    );
   const finish = (): ArabicSectionImportParse => {
     const counts: Partial<Record<ArabicSectionKey, number>> = {};
     for (const key of PAPER_KEYS[paper]) counts[key] = 0;
     for (const item of items) counts[item.sectionKey] = (counts[item.sectionKey] ?? 0) + 1;
-    const config = PAPER_CONFIGS[paper];
+    const config = arabicSectionConfigFor(paper, category);
     return {
       paper,
-      category: config.category,
+      category,
       subject: config.subject,
       items,
       errors,
@@ -193,10 +217,28 @@ export function parseArabicSectionImport(
     rawItems = value;
   } else if (value && typeof value === "object") {
     const obj = value as Record<string, unknown>;
-    if (obj.category !== undefined && obj.category !== ARABIC_68_CATEGORY)
-      errors.push(
-        `শ্রেণি মিলছে না: এই import শুধু দাখিল ৬ষ্ঠ–৮ম (${ARABIC_68_CATEGORY})-এর জন্য।`,
-      );
+    if (obj.category !== undefined) {
+      if (obj.category === MADRASA_LEGACY_68_CATEGORY) {
+        // Explicit rule: legacy grouped files are class-8 stock only.
+        if (category !== ARABIC_8_CATEGORY)
+          errors.push(
+            "এই ফাইলের শ্রেণি পুরোনো যৌথ (Madrasa class_6_8) — এগুলো অষ্টম শ্রেণির প্রশ্ন। উপরে দাখিল ৮ম শ্রেণি বেছে import করুন, অথবা ফাইলে সঠিক শ্রেণি (Madrasa class_6 / class_7 / class_8) লিখুন।",
+          );
+      } else if (
+        (ARABIC_SECTION_CATEGORIES as readonly string[]).includes(
+          String(obj.category),
+        )
+      ) {
+        if (options?.category && obj.category !== category)
+          errors.push(
+            `শ্রেণি মিলছে না: ফাইলে "${String(obj.category)}" আছে, কিন্তু উপরে অন্য শ্রেণি বাছা হয়েছে। একই শ্রেণি বাছুন।`,
+          );
+        else category = String(obj.category);
+      } else
+        errors.push(
+          `শ্রেণি মিলছে না: এই import শুধু দাখিল ৬ষ্ঠ/৭ম/৮ম (${ARABIC_SECTION_CATEGORIES.join(", ")})-এর জন্য।`,
+        );
+    }
     const paperField = parsePaperField(obj.paper);
     if (paperField === "invalid")
       errors.push('paper ঘরে "1st" (১ম পত্র) অথবা "2nd" (২য় পত্র) দিন।');
@@ -243,7 +285,7 @@ export function parseArabicSectionImport(
       }
     }
   }
-  const config = PAPER_CONFIGS[paper];
+  const config = arabicSectionConfigFor(paper, category);
   const keyList = PAPER_KEYS[paper].join('", "');
 
   const seen = new Set<string>();
@@ -295,7 +337,7 @@ export function parseArabicSectionImport(
       );
       return;
     }
-    const dupKey = `${section.topic}\n${normalizeSectionQuestion(question)}`;
+    const dupKey = `${section.topic}\n${sectionBodyKey(question)}`;
     if (seen.has(dupKey)) {
       errors.push(
         `${label} (${section.topic}): একই প্রশ্ন এই ফাইলে আগেই আছে।`,
@@ -321,9 +363,9 @@ export function parseArabicSectionImport(
 
 /** Downloadable example following the 4 section templates. Placeholder text
  * is rejected by the parser, so the template itself can never go live. */
-function arabic1stSectionImportTemplate(): string {
+function arabic1stSectionImportTemplate(category: string): string {
   const example = {
-    category: ARABIC_68_CATEGORY,
+    category,
     subject: ARABIC_1ST_68_SUBJECT,
     items: [
       {
@@ -361,9 +403,9 @@ function arabic1stSectionImportTemplate(): string {
 
 /** ২য় পত্র template: الف القواعد ৩০ · ب اختبار القواعد ৩০ ·
  * ج الترجمة والإنشاء ৪০. Placeholder text is rejected by the parser. */
-function arabic2ndSectionImportTemplate(): string {
+function arabic2ndSectionImportTemplate(category: string): string {
   const example = {
-    category: ARABIC_68_CATEGORY,
+    category,
     subject: ARABIC_2ND_68_SUBJECT,
     paper: "2nd",
     items: [
@@ -393,8 +435,121 @@ function arabic2ndSectionImportTemplate(): string {
 /** Downloadable template for the chosen paper (default ১ম পত্র). */
 export function arabicSectionImportTemplate(
   paper: ArabicImportPaper = "1st",
+  category: string = ARABIC_8_CATEGORY,
 ): string {
+  const chosen = (ARABIC_SECTION_CATEGORIES as readonly string[]).includes(
+    category,
+  )
+    ? category
+    : ARABIC_8_CATEGORY;
   return paper === "2nd"
-    ? arabic2ndSectionImportTemplate()
-    : arabic1stSectionImportTemplate();
+    ? arabic2ndSectionImportTemplate(chosen)
+    : arabic1stSectionImportTemplate(chosen);
+}
+
+/**
+ * Body identity of a section item, ignoring heading lines. Re-importing
+ * the same item with a cleaned heading (embedded paper header removed,
+ * section heading restored) or under the class-8 category (migrating a
+ * legacy grouped row) must UPDATE the existing row in place, never
+ * duplicate it. Matching is deterministic: same subject + topic and
+ * identical normalized body after stripping ONLY these heading lines:
+ * paper header (মডেল টেস্ট-*, দাখিল … শ্রেণি, আরবি … পত্র, সময়/পূর্ণমান),
+ * section heading + الدرجات line (leading), standalone قسم الانشاء.
+ */
+const PAPER_HEADER_LINE =
+  /^(?:মডেল\s*টেস্ট|model\s*test|দাখিল\s+.*শ্রেণি|অষ্টম\s+শ্রেণি|ষষ্ঠ\s+শ্রেণি|সপ্তম\s+শ্রেণি|আরবি\s+(?:প্রথম|দ্বিতীয়|দ্বিতীয়|১ম|২য়|২য়)\s+পত্র|বিষয়\s*[:：]|সময়\s*[:：]|পূর্ণমান\s*[:：])/i;
+const SECTION_HEADING_LINE =
+  /^\(?(?:الف|ب|ج|د)\)?\s+(?:القواعد|اختبار\s+القواعد|الترجمة\s+والإنشاء|النص\s+المدروس|النص\s+غير\s+المدروس|النظم|اختبار\s+المفردات\s+والكتابة)\s*$/;
+const MARKS_LINE = /^الدرجات\s*[:：]?\s*[٠-٩0-9০-৯]+\s*$/;
+const INSHAA_LINE = /^قسم\s+(?:الانشاء|الإنشاء)\s*$/;
+
+export function sectionBodyKey(text: string): string {
+  const lines = text.normalize("NFKC").split(/\r?\n/);
+  const kept: string[] = [];
+  let leading = true;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (PAPER_HEADER_LINE.test(line) || INSHAA_LINE.test(line)) continue;
+    if (leading && (SECTION_HEADING_LINE.test(line) || MARKS_LINE.test(line)))
+      continue;
+    leading = false;
+    kept.push(line);
+  }
+  return normalizeSectionQuestion(kept.join("\n"));
+}
+
+export type ArabicImportExistingRow = {
+  id: string;
+  category: string;
+  subject: string;
+  topic: string;
+  text: string;
+  approved: boolean;
+  source: string;
+};
+
+export type ArabicImportAction = "new" | "update" | "skip" | "approve";
+
+export type ArabicImportClassified = {
+  item: ArabicSectionImportItem;
+  action: ArabicImportAction;
+  row?: ArabicImportExistingRow;
+};
+
+/**
+ * Decide per item: insert new, update in place (cleaned heading and/or
+ * legacy→class-8 migration), approve an unapproved import row in place,
+ * or skip an exact approved duplicate. Legacy grouped rows match ONLY
+ * class-8 items — never assigned to ৬ষ্ঠ/৭ম.
+ */
+export function classifyArabicSectionImport(
+  items: ArabicSectionImportItem[],
+  rows: ArabicImportExistingRow[],
+): ArabicImportClassified[] {
+  return items.map((item) => {
+    const categories =
+      item.category === ARABIC_8_CATEGORY
+        ? [item.category, MADRASA_LEGACY_68_CATEGORY]
+        : [item.category];
+    const candidates = rows.filter(
+      (row) =>
+        categories.includes(row.category) &&
+        row.subject === item.subject &&
+        row.topic === item.topic,
+    );
+    const exact = candidates.filter(
+      (row) =>
+        normalizeSectionQuestion(row.text) ===
+        normalizeSectionQuestion(item.question),
+    );
+    const body =
+      exact.length > 0
+        ? exact
+        : candidates.filter(
+            (row) => sectionBodyKey(row.text) === sectionBodyKey(item.question),
+          );
+    if (!body.length) return { item, action: "new" as const };
+    // Prefer same-category, then approved, then deterministic id order.
+    const row = [...body].sort((a, b) => {
+      const rank = (r: ArabicImportExistingRow) =>
+        (r.category === item.category ? 0 : 2) + (r.approved ? 0 : 1);
+      return rank(a) - rank(b) || a.id.localeCompare(b.id);
+    })[0];
+    const sameText =
+      normalizeSectionQuestion(row.text) ===
+      normalizeSectionQuestion(item.question);
+    if (sameText && row.category === item.category) {
+      if (row.approved) return { item, action: "skip" as const, row };
+      if (row.source === "ADMIN_ARABIC_SECTION_IMPORT")
+        return { item, action: "approve" as const, row };
+      return { item, action: "skip" as const, row };
+    }
+    // Cleaned heading and/or category migration: update in place.
+    // Unapproved rows from other sources are not overwritten.
+    if (!row.approved && row.source !== "ADMIN_ARABIC_SECTION_IMPORT")
+      return { item, action: "skip" as const, row };
+    return { item, action: "update" as const, row };
+  });
 }

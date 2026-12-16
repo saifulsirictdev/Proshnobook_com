@@ -101,7 +101,7 @@ test("oversize, in-file duplicate and template placeholder rejected", () => {
 
 test("template is valid JSON with the 4 sections in order", () => {
   const value = JSON.parse(imp.arabicSectionImportTemplate());
-  assert.equal(value.category, "Madrasa class_6_8");
+  assert.equal(value.category, "Madrasa class_8");
   assert.equal(value.subject, arabic.ARABIC_1ST_68_SUBJECT);
   assert.deepEqual(
     value.items.map((i) => i.section),
@@ -240,5 +240,62 @@ test("২য় পত্র qawaid item with Bangla (ক) labels approves as SQ
       "(ب) اختبار القواعد (৩০ নম্বর)",
       "(ج) الترجمة والإنشاء (৪০ নম্বর)",
     ],
+  );
+});
+
+test("class selection: file category, UI mismatch, legacy only with class 8", () => {
+  const legacy = { category: "Madrasa class_6_8", items: [item("alif", 1)] };
+  // Legacy file + UI class 8 (default) -> class 8.
+  const okLegacy = imp.parseArabicSectionImport(legacy, { category: "Madrasa class_8" });
+  assert.deepEqual(okLegacy.errors, []);
+  assert.equal(okLegacy.category, "Madrasa class_8");
+  assert.equal(okLegacy.items[0].category, "Madrasa class_8");
+  // Legacy file + UI class 6 -> explicit Bengali error.
+  const badLegacy = imp.parseArabicSectionImport(legacy, { category: "Madrasa class_6" });
+  assert.ok(badLegacy.errors.some((e) => e.includes("অষ্টম শ্রেণির প্রশ্ন")));
+  // File class 7 + UI class 7 ok; UI class 8 mismatch error.
+  const c7 = { category: "Madrasa class_7", items: [item("ba", 1)] };
+  assert.equal(imp.parseArabicSectionImport(c7, { category: "Madrasa class_7" }).category, "Madrasa class_7");
+  assert.ok(imp.parseArabicSectionImport(c7, { category: "Madrasa class_8" }).errors.some((e) => e.includes("শ্রেণি মিলছে না")));
+  // No category anywhere defaults class 8; template reflects chosen class.
+  assert.equal(imp.parseArabicSectionImport({ items: [item("dal", 1)] }).category, "Madrasa class_8");
+  assert.equal(JSON.parse(imp.arabicSectionImportTemplate("2nd", "Madrasa class_6")).category, "Madrasa class_6");
+});
+
+test("cleaned-heading re-import updates in place; exact duplicate skips; new inserts", () => {
+  const body = "১। যে কোনো ২টি প্রশ্নের উত্তর দাও : ৫×২=১০\n(ক) إعلال কয় প্রকার ও কী কী? বর্ণনা কর।";
+  const oldText = `মডেল টেস্ট-৫\nদাখিল অষ্টম শ্রেণি\nআরবি দ্বিতীয় পত্র\nসময় : ৩ ঘণ্টা\nপূর্ণমান : ১০০\n(الف) القواعد\nالدرجات: ٣٠\n${body}`;
+  const cleaned = `(الف) القواعد\nالدرجات: ٣٠\n${body}`;
+  assert.equal(imp.sectionBodyKey(oldText), imp.sectionBodyKey(cleaned));
+  const parsed = imp.parseArabicSectionImport({
+    category: "Madrasa class_8",
+    paper: "2nd",
+    items: [
+      { section: "qawaid", question: cleaned, answer: "উত্তর" },
+      { section: "ikhtibar", question: "(ب) اختبار القواعد\nالدرجات: ٣٠\n৩। নতুন প্রশ্ন", answer: "উত্তর" },
+      { section: "tarjama", question: "(ج) الترجمة والإنشاء\nالدرجات: ٤٠\n৪। অনুবাদ কর", answer: "উত্তর" },
+    ],
+  }, { category: "Madrasa class_8" });
+  assert.deepEqual(parsed.errors, []);
+  const rows = [
+    // Legacy grouped approved row, embedded header -> update + migrate.
+    { id: "old1", category: "Madrasa class_6_8", subject: parsed.subject, topic: parsed.items[0].topic, text: oldText, approved: true, source: "ADMIN_ARABIC_SECTION_IMPORT" },
+    // Exact approved duplicate in class 8 -> skip.
+    { id: "old2", category: "Madrasa class_8", subject: parsed.subject, topic: parsed.items[1].topic, text: parsed.items[1].question, approved: true, source: "ADMIN_ARABIC_SECTION_IMPORT" },
+  ];
+  const classified = imp.classifyArabicSectionImport(parsed.items, rows);
+  assert.deepEqual(classified.map((c) => c.action), ["update", "skip", "new"]);
+  assert.equal(classified[0].row.id, "old1");
+  // Same cleaned item for class 6 must NOT match legacy/class-8 rows.
+  const parsed6 = imp.parseArabicSectionImport({
+    category: "Madrasa class_6", paper: "2nd",
+    items: [{ section: "qawaid", question: cleaned, answer: "উত্তর" }],
+  }, { category: "Madrasa class_6" });
+  assert.equal(imp.classifyArabicSectionImport(parsed6.items, rows)[0].action, "new");
+  // Tarjama heading restored (old only قسم الانشاء) still body-matches.
+  const tarjamaBody = "৪। বাংলায় অনুবাদ কর\n(الف) الرجل الكاذب مذموم";
+  assert.equal(
+    imp.sectionBodyKey(`মডেল টেস্ট-৬\nقسم الانشاء\n${tarjamaBody}`),
+    imp.sectionBodyKey(`(ج) الترجمة والإنشاء\nالدرجات: ٤٠\n${tarjamaBody}`),
   );
 });

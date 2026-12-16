@@ -1,102 +1,308 @@
 {
   "madrasah_curriculum": [
     {
-      "class_id": "class_6_8",
-      "class_name_bn": "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি",
-      "class_name_en": "Dakhil Class 6 - 8",
+      "class_id": "class_6",
+      "class_name_bn": "দাখিল ৬ষ্ঠ শ্রেণি",
+      "class_name_en": "Dakhil Class 6",
       "subjects": [
         {
-          "id": "d68_quran",
+          "id": "d6_quran",
           "slug": "quran-majid-o-tajweed",
           "subject_bn": "কুরআন মাজিদ ও তাজভিদ",
           "subject_ar": "الْقُرْآنُ الْمَجِيدُ وَالتَّجْوِيدُ",
           "question_items": [
             {
-              "id": "d68_q_cq",
+              "id": "d6_q_cq",
               "name": "সৃজনশীল প্রশ্ন (অনুবাদ, শানে নুযুল ও ব্যাখ্যা)"
             },
             {
-              "id": "d68_q_mcq",
+              "id": "d6_q_mcq",
               "name": "বহুনির্বাচনি প্রশ্ন (MCQ)"
             },
             {
-              "id": "d68_q_tajweed",
+              "id": "d6_q_tajweed",
               "name": "তাজভিদ সংক্রান্ত প্রশ্ন (মাখরাজ, সিফাত, মাদ্দ, গুন্নাহ)"
             },
             {
-              "id": "d68_q_vocab",
+              "id": "d6_q_vocab",
               "name": "শব্দার্থ ও বাক্য গঠন"
             },
             {
-              "id": "d68_q_short",
+              "id": "d6_q_short",
               "name": "সংক্ষিপ্ত প্রশ্নোত্তর"
             }
           ]
         },
         {
-          "id": "d68_aqaid",
+          "id": "d6_aqaid",
           "slug": "aqaid-o-fiqh",
           "subject_bn": "আকাইদ ও ফিকহ",
           "subject_ar": "الْعَقَائِدُ وَالْفِقْهُ",
           "question_items": [
             {
-              "id": "d68_a_cq",
+              "id": "d6_a_cq",
               "name": "সৃজনশীল প্রশ্ন (CQ)"
             },
             {
-              "id": "d68_a_mcq",
+              "id": "d6_a_mcq",
               "name": "বহুনির্বাচনি প্রশ্ন (MCQ)"
             },
             {
-              "id": "d68_a_masala",
+              "id": "d6_a_masala",
               "name": "মাসআলা ও ফিকহি সমাধান"
             },
             {
-              "id": "d68_a_short",
+              "id": "d6_a_short",
               "name": "সংক্ষিপ্ত প্রশ্নোত্তর"
             }
           ]
         },
         {
-          "id": "d68_arabic_1",
+          "id": "d6_arabic_1",
           "slug": "arabic-1st-paper",
           "subject_bn": "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)",
           "subject_ar": "اللُّغَةُ الْعَرَبِيَّةُ الْاِتِّصَالِيَّةُ",
           "question_items": [
             {
-              "id": "d68_ar1_sec_madrus",
+              "id": "d6_ar1_sec_madrus",
               "name": "(الف) النص المدروس (৩২ নম্বর)"
             },
             {
-              "id": "d68_ar1_sec_ghayr_madrus",
+              "id": "d6_ar1_sec_ghayr_madrus",
               "name": "(ب) النص غير المدروس (১৮ নম্বর)"
             },
             {
-              "id": "d68_ar1_sec_nazm",
+              "id": "d6_ar1_sec_nazm",
               "name": "(ج) النظم (২০ নম্বর)"
             },
             {
-              "id": "d68_ar1_sec_mufradat",
+              "id": "d6_ar1_sec_mufradat",
               "name": "(د) اختبار المفردات والكتابة (৩০ নম্বর)"
             }
           ]
         },
         {
-          "id": "d68_arabic_2",
+          "id": "d6_arabic_2",
           "slug": "arabic-2nd-paper",
           "subject_bn": "আরবি ২য় পত্র (কাওয়াইদুল লুগাতিল আরাবিয়্যাহ)",
           "subject_ar": "قَوَاعِدُ اللُّغَةِ الْعَرَبِيَّةِ",
           "question_items": [
             {
-              "id": "d68_ar2_sec_qawaid",
+              "id": "d6_ar2_sec_qawaid",
               "name": "(الف) القواعد (৩০ নম্বর)"
             },
             {
-              "id": "d68_ar2_sec_ikhtibar",
+              "id": "d6_ar2_sec_ikhtibar",
               "name": "(ب) اختبار القواعد (৩০ নম্বর)"
             },
             {
-              "id": "d68_ar2_sec_tarjama",
+              "id": "d6_ar2_sec_tarjama",
+              "name": "(ج) الترجمة والإنشاء (৪০ নম্বর)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "class_id": "class_7",
+      "class_name_bn": "দাখিল ৭ম শ্রেণি",
+      "class_name_en": "Dakhil Class 7",
+      "subjects": [
+        {
+          "id": "d7_quran",
+          "slug": "quran-majid-o-tajweed",
+          "subject_bn": "কুরআন মাজিদ ও তাজভিদ",
+          "subject_ar": "الْقُرْآنُ الْمَجِيدُ وَالتَّجْوِيدُ",
+          "question_items": [
+            {
+              "id": "d7_q_cq",
+              "name": "সৃজনশীল প্রশ্ন (অনুবাদ, শানে নুযুল ও ব্যাখ্যা)"
+            },
+            {
+              "id": "d7_q_mcq",
+              "name": "বহুনির্বাচনি প্রশ্ন (MCQ)"
+            },
+            {
+              "id": "d7_q_tajweed",
+              "name": "তাজভিদ সংক্রান্ত প্রশ্ন (মাখরাজ, সিফাত, মাদ্দ, গুন্নাহ)"
+            },
+            {
+              "id": "d7_q_vocab",
+              "name": "শব্দার্থ ও বাক্য গঠন"
+            },
+            {
+              "id": "d7_q_short",
+              "name": "সংক্ষিপ্ত প্রশ্নোত্তর"
+            }
+          ]
+        },
+        {
+          "id": "d7_aqaid",
+          "slug": "aqaid-o-fiqh",
+          "subject_bn": "আকাইদ ও ফিকহ",
+          "subject_ar": "الْعَقَائِدُ وَالْفِقْهُ",
+          "question_items": [
+            {
+              "id": "d7_a_cq",
+              "name": "সৃজনশীল প্রশ্ন (CQ)"
+            },
+            {
+              "id": "d7_a_mcq",
+              "name": "বহুনির্বাচনি প্রশ্ন (MCQ)"
+            },
+            {
+              "id": "d7_a_masala",
+              "name": "মাসআলা ও ফিকহি সমাধান"
+            },
+            {
+              "id": "d7_a_short",
+              "name": "সংক্ষিপ্ত প্রশ্নোত্তর"
+            }
+          ]
+        },
+        {
+          "id": "d7_arabic_1",
+          "slug": "arabic-1st-paper",
+          "subject_bn": "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)",
+          "subject_ar": "اللُّغَةُ الْعَرَبِيَّةُ الْاِتِّصَالِيَّةُ",
+          "question_items": [
+            {
+              "id": "d7_ar1_sec_madrus",
+              "name": "(الف) النص المدروس (৩২ নম্বর)"
+            },
+            {
+              "id": "d7_ar1_sec_ghayr_madrus",
+              "name": "(ب) النص غير المدروس (১৮ নম্বর)"
+            },
+            {
+              "id": "d7_ar1_sec_nazm",
+              "name": "(ج) النظم (২০ নম্বর)"
+            },
+            {
+              "id": "d7_ar1_sec_mufradat",
+              "name": "(د) اختبار المفردات والكتابة (৩০ নম্বর)"
+            }
+          ]
+        },
+        {
+          "id": "d7_arabic_2",
+          "slug": "arabic-2nd-paper",
+          "subject_bn": "আরবি ২য় পত্র (কাওয়াইদুল লুগাতিল আরাবিয়্যাহ)",
+          "subject_ar": "قَوَاعِدُ اللُّغَةِ الْعَرَبِيَّةِ",
+          "question_items": [
+            {
+              "id": "d7_ar2_sec_qawaid",
+              "name": "(الف) القواعد (৩০ নম্বর)"
+            },
+            {
+              "id": "d7_ar2_sec_ikhtibar",
+              "name": "(ب) اختبار القواعد (৩০ নম্বর)"
+            },
+            {
+              "id": "d7_ar2_sec_tarjama",
+              "name": "(ج) الترجمة والإنشاء (৪০ নম্বর)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "class_id": "class_8",
+      "class_name_bn": "দাখিল ৮ম শ্রেণি",
+      "class_name_en": "Dakhil Class 8",
+      "subjects": [
+        {
+          "id": "d8_quran",
+          "slug": "quran-majid-o-tajweed",
+          "subject_bn": "কুরআন মাজিদ ও তাজভিদ",
+          "subject_ar": "الْقُرْآنُ الْمَجِيدُ وَالتَّجْوِيدُ",
+          "question_items": [
+            {
+              "id": "d8_q_cq",
+              "name": "সৃজনশীল প্রশ্ন (অনুবাদ, শানে নুযুল ও ব্যাখ্যা)"
+            },
+            {
+              "id": "d8_q_mcq",
+              "name": "বহুনির্বাচনি প্রশ্ন (MCQ)"
+            },
+            {
+              "id": "d8_q_tajweed",
+              "name": "তাজভিদ সংক্রান্ত প্রশ্ন (মাখরাজ, সিফাত, মাদ্দ, গুন্নাহ)"
+            },
+            {
+              "id": "d8_q_vocab",
+              "name": "শব্দার্থ ও বাক্য গঠন"
+            },
+            {
+              "id": "d8_q_short",
+              "name": "সংক্ষিপ্ত প্রশ্নোত্তর"
+            }
+          ]
+        },
+        {
+          "id": "d8_aqaid",
+          "slug": "aqaid-o-fiqh",
+          "subject_bn": "আকাইদ ও ফিকহ",
+          "subject_ar": "الْعَقَائِدُ وَالْفِقْهُ",
+          "question_items": [
+            {
+              "id": "d8_a_cq",
+              "name": "সৃজনশীল প্রশ্ন (CQ)"
+            },
+            {
+              "id": "d8_a_mcq",
+              "name": "বহুনির্বাচনি প্রশ্ন (MCQ)"
+            },
+            {
+              "id": "d8_a_masala",
+              "name": "মাসআলা ও ফিকহি সমাধান"
+            },
+            {
+              "id": "d8_a_short",
+              "name": "সংক্ষিপ্ত প্রশ্নোত্তর"
+            }
+          ]
+        },
+        {
+          "id": "d8_arabic_1",
+          "slug": "arabic-1st-paper",
+          "subject_bn": "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)",
+          "subject_ar": "اللُّغَةُ الْعَرَبِيَّةُ الْاِتِّصَالِيَّةُ",
+          "question_items": [
+            {
+              "id": "d8_ar1_sec_madrus",
+              "name": "(الف) النص المدروس (৩২ নম্বর)"
+            },
+            {
+              "id": "d8_ar1_sec_ghayr_madrus",
+              "name": "(ب) النص غير المدروس (১৮ নম্বর)"
+            },
+            {
+              "id": "d8_ar1_sec_nazm",
+              "name": "(ج) النظم (২০ নম্বর)"
+            },
+            {
+              "id": "d8_ar1_sec_mufradat",
+              "name": "(د) اختبار المفردات والكتابة (৩০ নম্বর)"
+            }
+          ]
+        },
+        {
+          "id": "d8_arabic_2",
+          "slug": "arabic-2nd-paper",
+          "subject_bn": "আরবি ২য় পত্র (কাওয়াইদুল লুগাতিল আরাবিয়্যাহ)",
+          "subject_ar": "قَوَاعِدُ اللُّغَةِ الْعَرَبِيَّةِ",
+          "question_items": [
+            {
+              "id": "d8_ar2_sec_qawaid",
+              "name": "(الف) القواعد (৩০ নম্বর)"
+            },
+            {
+              "id": "d8_ar2_sec_ikhtibar",
+              "name": "(ب) اختبار القواعد (৩০ নম্বর)"
+            },
+            {
+              "id": "d8_ar2_sec_tarjama",
               "name": "(ج) الترجمة والإنشاء (৪০ নম্বর)"
             }
           ]

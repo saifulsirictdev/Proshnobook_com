@@ -69,6 +69,8 @@ function categoryAliases(key: string): string[] {
   }
   const madrasaKey = madrasaCategoryKey(key);
   if (madrasaKey) set.add(madrasaKey);
+  if (key === "Madrasa class_8" || key === "Madrasa class_6_8")
+    set.add("Madrasa class_6_8");
   return Array.from(set);
 }
 
@@ -76,7 +78,11 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
   const router = useRouter();
   const search = useSearchParams();
   const append = search.get("append") === "1";
-  const [category, setCategory] = useState(search.get("category") || "");
+  const [category, setCategory] = useState(() => {
+    const raw = search.get("category") || "";
+    // Legacy grouped link lands on দাখিল ৮ম শ্রেণি (its stock's home).
+    return raw === "Madrasa class_6_8" ? "Madrasa class_8" : raw;
+  });
   const [examId, setExamId] = useState("");
   const [branchId, setBranchId] = useState("");
   const isJob = category === "Job";

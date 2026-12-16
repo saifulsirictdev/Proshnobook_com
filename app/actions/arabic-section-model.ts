@@ -8,7 +8,7 @@ import {
 } from "@/lib/madrasa-arabic-model";
 
 /**
- * দাখিল ৬ষ্ঠ–৮ম আরবি ১ম ও ২য় পত্র written Auto Model (owner pivot
+ * দাখিল ৬ষ্ঠ/৭ম/৮ম আরবি ১ম ও ২য় পত্র written Auto Model (owner pivot
  * 2026-12-16). Like the English item blueprint: randomly pick ONE
  * approved question-bank item from EACH paper-section category and
  * assemble the full 100-mark model (১ম: الف/ب/ج/د; ২য়: الف/ب/ج).
@@ -32,7 +32,11 @@ export async function assembleArabicSectionModel(
   try {
     const rows = await db.question.findMany({
       where: {
-        category,
+        // Legacy grouped rows are class-8 stock until re-import migrates.
+        category:
+          category === "Madrasa class_8"
+            ? { in: [category, "Madrasa class_6_8"] }
+            : category,
         subject,
         approved: true,
         topic: { in: config.sections.map((s) => s.topic) },
