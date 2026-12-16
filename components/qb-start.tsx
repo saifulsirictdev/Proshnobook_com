@@ -328,16 +328,18 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
               ? "SSC (নবম-দশম)"
               : c === "HSC"
                 ? "HSC (একাদশ-দ্বাদশ)"
-                : c}
+                : c === "Madrasa"
+                  ? "Madrasah"
+                  : c}
           </button>
         ))}
       </div>
 
       {(category === "Madrasa" || isMadrasaCategory(category)) && (
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-600">মাদরাসা শ্রেণি (Madrasa Class)</span>
+          <span className="mb-1 block text-xs font-medium text-slate-600">মাদরাসা শ্রেণি (Madrasah Class)</span>
           <select
-            aria-label="Madrasa Class"
+            aria-label="Madrasah Class"
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm"
             value={isMadrasaCategory(category) ? category.replace(/^Madrasa\s+/i, "") : ""}
             onChange={(e) => {
