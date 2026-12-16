@@ -33,7 +33,9 @@ import { isMadrasaCategory } from "@/lib/madrasa-data";
 import {
   ARABIC_1ST_68_SECTIONS,
   isArabic1st68SectionSubject,
+  restrictArabic1st68Topics,
 } from "@/lib/madrasa-arabic-model";
+import { paperClassLabel } from "@/lib/default-paper-header";
 import MathText from "@/components/MathText";
 import {
   bankReadCategoryAliases,
@@ -186,8 +188,11 @@ export function ScopeFields({
         ? hscGroupSubjects(subjects, stream)
         : sscGroupSubjects(subjects, stream)
       : subjects;
-  const topics = unique([
-    ...(s?.chapters ?? []),
+  const topics = restrictArabic1st68Topics(
+    value.category,
+    value.subject,
+    unique([
+      ...(s?.chapters ?? []),
     ...(s?.subCategories
       ?.filter((g) => !chapterGroup || g.category === chapterGroup)
       .flatMap((g) => g.topics) ?? []),
@@ -201,8 +206,9 @@ export function ScopeFields({
               ?.find((group) => group.category === chapterGroup)
               ?.topics.includes(entry.topic)),
       )
-      .map((s) => s.topic),
-  ]);
+        .map((s) => s.topic),
+    ]),
+  );
   return (
     <>
       <ScopeSelect
@@ -1111,7 +1117,11 @@ function Editor({
             </span>
           </div>
           <p className="mb-4 text-xs text-slate-500">
-            {[draft.category, draft.subject, draft.topic]
+            {[
+              draft.category ? paperClassLabel(draft.category) : "",
+              draft.subject,
+              draft.topic,
+            ]
               .filter(Boolean)
               .join(" / ") || "শ্রেণি ও বিষয় নির্বাচন করুন"}
           </p>

@@ -266,3 +266,24 @@ test("section subject is exempt from AI preparation quota, others are not", () =
   assert.equal(arabic.arabicSectionPreparationTopics("Madrasa class_9_10", sub), null);
   assert.equal(arabic.arabicSectionPreparationTopics("SSC", "গণিত"), null);
 });
+
+test("admin topic list for dakhil 6-8 arabic 1st keeps only the four sections", () => {
+  const cat = arabic.ARABIC_1ST_68_CATEGORY;
+  const sub = arabic.ARABIC_1ST_68_SUBJECT;
+  const sections = arabic.ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+  const merged = [
+    ...sections,
+    "একবচন ও বহুবচন (المفرد والجمع)",
+    "নস (গদ্যাংশ ও পদ্যাংশ) থেকে প্রশ্নোত্তর",
+  ];
+  assert.deepEqual(arabic.restrictArabic1st68Topics(cat, sub, merged), sections);
+  // Other subjects keep their merged catalog+DB topic list untouched.
+  assert.deepEqual(
+    arabic.restrictArabic1st68Topics(cat, "আকাইদ ও ফিকহ", merged),
+    merged,
+  );
+  assert.deepEqual(
+    arabic.restrictArabic1st68Topics("Madrasa class_9_10", sub, merged),
+    merged,
+  );
+});

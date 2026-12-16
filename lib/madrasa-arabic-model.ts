@@ -94,6 +94,21 @@ export function isArabic1st68SectionSubject(
 }
 
 /**
+ * Admin topic list for this subject: ONLY the four section topics.
+ * Catalog topics are already just the sections, but DB scope topics from
+ * older stock (e.g. একবচন ও বহুবচন) must not leak back into the list.
+ * Every other subject keeps its merged catalog+DB topics unchanged.
+ */
+export function restrictArabic1st68Topics(
+  category: string,
+  subject: string,
+  topics: string[],
+): string[] {
+  if (!isArabic1st68SectionSubject(category, subject)) return topics;
+  return ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+}
+
+/**
  * Preparation exemption for the section subject: returns the section topics
  * to list (requested subset or all four) when AI preparation must be skipped
  * entirely — no generation, no daily preparation-batch quota — or null for
