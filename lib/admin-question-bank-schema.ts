@@ -120,16 +120,29 @@ export function bankKind(q: {
   correct: string;
   options: unknown;
   text: string;
+  source?: string;
 }): "MCQ" | "CQ" | "SQ" {
   const o =
     q.options && typeof q.options === "object" && !Array.isArray(q.options)
       ? (q.options as Record<string, unknown>)
       : {};
-  return q.correct?.trim()
-    ? "MCQ"
-    : o.stimulus || o.subQuestions || o.k || o.ক || q.text.includes("(ক)")
-      ? "CQ"
-      : "SQ";
+  if (q.correct?.trim()) return "MCQ";
+  // Arabic section-import items are whole-section SQ sets whose text
+  // legitimately contains Bangla sub-labels like "(ক)"; the text heuristic
+  // below must not reclassify them as CQ (that blocked approval of the
+  // ২য় পত্র القواعد items, 2026-12-16).
+  const provenance =
+    o._provenance && typeof o._provenance === "object"
+      ? (o._provenance as Record<string, unknown>)
+      : null;
+  if (
+    provenance?.kind === "ARABIC_SECTION_IMPORT" ||
+    q.source === "ADMIN_ARABIC_SECTION_IMPORT"
+  )
+    return "SQ";
+  return o.stimulus || o.subQuestions || o.k || o.ক || q.text.includes("(ক)")
+    ? "CQ"
+    : "SQ";
 }
 export function normalizeBankStem(text: string) {
   return text

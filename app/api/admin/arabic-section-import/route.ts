@@ -6,7 +6,11 @@ import {
   bankReply,
   bankRequestBytes,
 } from "@/lib/question-bank-http";
-import { mutateBank } from "@/lib/admin-question-bank";
+import { bankRevision, mutateBank } from "@/lib/admin-question-bank";
+import {
+  bankDraftSchema,
+  bankKind,
+} from "@/lib/admin-question-bank-schema";
 import {
   arabicImportPaperConfig,
   normalizeSectionQuestion,
@@ -26,25 +30,66 @@ const inputSchema = z
   })
   .strict();
 
-async function existingKeys(
+type ExistingRow = {
+  id: string;
+  category: string;
+  subject: string;
+  topic: string;
+  lang: string;
+  difficulty: string;
+  text: string;
+  options: unknown;
+  correct: string;
+  explanation: string;
+  approved: boolean;
+  source: string;
+  createdAt: Date;
+};
+
+async function existingRows(
   parsed: ArabicSectionImportParse,
-): Promise<Set<string>> {
+): Promise<Map<string, ExistingRow>> {
   const config = arabicImportPaperConfig(parsed.paper);
-  const rows = await db.question.findMany({
+  const rows = (await db.question.findMany({
     where: {
       category: parsed.category,
       subject: parsed.subject,
       topic: { in: config.sections.map((s) => s.topic) },
     },
-    select: { topic: true, text: true },
     take: 20001,
-  });
-  return new Set(
-    rows.map(
-      (r: { topic: string; text: string }) =>
-        `${parsed.subject}\n${r.topic}\n${normalizeSectionQuestion(r.text)}`,
-    ),
+  })) as ExistingRow[];
+  return new Map(
+    rows.map((r) => [
+      `${parsed.subject}\n${r.topic}\n${normalizeSectionQuestion(r.text)}`,
+      r,
+    ]),
   );
+}
+
+/** Check and import must agree: simulate the create draft plus the
+ * approval completeness re-validation (bankKind + schema) per item. */
+function itemApprovalError(item: ArabicSectionImportItem): string | null {
+  const options = { _provenance: { kind: "ARABIC_SECTION_IMPORT" } };
+  const check = bankDraftSchema.safeParse({
+    category: item.category,
+    subject: item.subject,
+    topic: item.topic,
+    type: bankKind({
+      correct: "",
+      options,
+      text: item.question,
+      source: "ADMIN_ARABIC_SECTION_IMPORT",
+    }),
+    lang: "Arabic",
+    difficulty: "MEDIUM",
+    text: item.question,
+    explanation: item.answer,
+    options,
+    correct: "",
+  });
+  return check.success && item.answer.trim()
+    ? null
+    : `${item.index + 1} নম্বর item (${item.topic}): অনুমোদনের যাচাইয়ে আটকাবে — প্রশ্ন/উত্তর সম্পূর্ণ করুন।`;
 }
 
 function itemKey(item: ArabicSectionImportItem): string {
@@ -66,13 +111,22 @@ export async function POST(req: Request) {
       JSON.parse((await bankRequestBytes(req, 2_100_000)).toString("utf8")),
     );
     const parsed = parseArabicSectionImport(input.json);
-    const existing = await existingKeys(parsed);
-    const duplicates = parsed.items.filter((item) =>
-      existing.has(itemKey(item)),
-    );
-    const fresh = parsed.items.filter(
-      (item) => !existing.has(itemKey(item)),
-    );
+    const existing = await existingRows(parsed);
+    // A previous failed import may have created unapproved rows; those are
+    // not duplicates to skip — re-import approves them in place.
+    const pendingDuplicates = parsed.items.filter((item) => {
+      const row = existing.get(itemKey(item));
+      return row && !row.approved && row.source === "ADMIN_ARABIC_SECTION_IMPORT";
+    });
+    const duplicates = parsed.items.filter((item) => {
+      const row = existing.get(itemKey(item));
+      return row && !pendingDuplicates.includes(item);
+    });
+    const fresh = parsed.items.filter((item) => !existing.has(itemKey(item)));
+    const approvalErrors = parsed.items
+      .map(itemApprovalError)
+      .filter((e): e is string => !!e);
+    const allErrors = [...parsed.errors, ...approvalErrors];
 
     if (input.action === "check") {
       return bankReply({
@@ -80,25 +134,24 @@ export async function POST(req: Request) {
         subject: parsed.subject,
         counts: parsed.counts,
         total: parsed.items.length,
-        importable: fresh.length,
+        importable: fresh.length + pendingDuplicates.length,
         duplicates: duplicates.map((item) => ({
           index: item.index,
           topic: item.topic,
         })),
-        errors: parsed.errors,
+        errors: allErrors,
       });
     }
 
-    if (parsed.errors.length > 0)
+    if (allErrors.length > 0)
       return bankReply(
         {
-          error:
-            "যাচাইয়ে ভুল আছে, আগে ঠিক করুন: " + parsed.errors.join(" "),
-          errors: parsed.errors,
+          error: "যাচাইয়ে ভুল আছে, আগে ঠিক করুন: " + allErrors.join(" "),
+          errors: allErrors,
         },
         400,
       );
-    if (fresh.length === 0)
+    if (fresh.length === 0 && pendingDuplicates.length === 0)
       return bankReply(
         {
           error:
@@ -120,6 +173,32 @@ export async function POST(req: Request) {
       status: "skipped" as const,
       error: "একই প্রশ্ন আগেই আছে।",
     }));
+
+    for (const item of pendingDuplicates) {
+      try {
+        const row = existing.get(itemKey(item))!;
+        await mutateBank(actor.id, {
+          operation: "approve",
+          id: row.id,
+          revision: bankRevision(row),
+        });
+        results.push({
+          index: item.index,
+          topic: item.topic,
+          status: "imported",
+        });
+      } catch (e) {
+        results.push({
+          index: item.index,
+          topic: item.topic,
+          status: "failed",
+          error:
+            e instanceof Error && /^[\u0980-\u09ff]/.test(e.message)
+              ? e.message
+              : "সেভ হয়নি; duplicate বা সমস্যা হতে পারে। আবার যাচাই করুন।",
+        });
+      }
+    }
 
     for (const item of fresh) {
       try {

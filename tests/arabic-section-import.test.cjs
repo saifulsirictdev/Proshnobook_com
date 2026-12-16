@@ -185,3 +185,60 @@ test("2nd paper template is valid JSON, placeholders rejected", () => {
   assert.equal(parsed.items.length, 0);
   assert.equal(parsed.errors.length, 3);
 });
+
+test("২য় পত্র qawaid item with Bangla (ক) labels approves as SQ", () => {
+  const schema = require("../lib/admin-question-bank-schema.ts");
+  const question =
+    "(الف) القواعد\nقسم الصرف\n(ক) صرف কাকে বলে? (খ) اسم-এর প্রকার লিখ।";
+  const options = { _provenance: { kind: "ARABIC_SECTION_IMPORT" } };
+  // Without provenance the legacy heuristic still treats (ক) text as CQ.
+  assert.equal(
+    schema.bankKind({ correct: "", options: {}, text: question }),
+    "CQ",
+  );
+  assert.equal(
+    schema.bankKind({
+      correct: "",
+      options,
+      text: question,
+      source: "ADMIN_ARABIC_SECTION_IMPORT",
+    }),
+    "SQ",
+  );
+  const parsed = imp.parseArabicSectionImport(
+    JSON.stringify({
+      subject: arabic.ARABIC_2ND_68_SUBJECT,
+      items: [{ section: "qawaid", question, answer: "(ক) উত্তর (খ) উত্তর" }],
+    }),
+  );
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.paper, "2nd");
+  assert.equal(parsed.items[0].topic, "(الف) القواعد (৩০ নম্বর)");
+  assert.deepEqual(
+    Object.keys(parsed.counts).sort(),
+    ["ikhtibar", "qawaid", "tarjama"],
+  );
+  // Approval completeness simulation (create draft + bankKind) passes.
+  const draft = schema.bankDraftSchema.safeParse({
+    category: parsed.items[0].category,
+    subject: parsed.items[0].subject,
+    topic: parsed.items[0].topic,
+    type: "SQ",
+    lang: "Arabic",
+    difficulty: "MEDIUM",
+    text: question,
+    explanation: "(ক) উত্তর (খ) উত্তর",
+    options,
+    correct: "",
+  });
+  assert.equal(draft.success, true);
+  // ২য় পত্র section labels/marks are the catalog topics.
+  assert.deepEqual(
+    arabic.ARABIC_2ND_68_SECTIONS.map((s) => s.topic),
+    [
+      "(الف) القواعد (৩০ নম্বর)",
+      "(ب) اختبار القواعد (৩০ নম্বর)",
+      "(ج) الترجمة والإنشاء (৪০ নম্বর)",
+    ],
+  );
+});
