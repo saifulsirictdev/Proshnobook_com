@@ -1,11 +1,15 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs'), ts = require('typescript'), Module = require('node:module');
-const m = new Module('written-flow', module);
-m._compile(ts.transpileModule(fs.readFileSync('lib/written-flow.ts','utf8'), {
-  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
-}).outputText, 'written-flow.js');
-const {writtenFlowBlocks:flow} = m.exports;
+const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), Module = require('node:module');
+const root = path.resolve(__dirname, '..'), resolve = Module._resolveFilename;
+Module._resolveFilename = function (id, parent, ...rest) {
+  return resolve.call(this, id.startsWith('@/') ? path.join(root, id.slice(2)) : id, parent, ...rest);
+};
+require.extensions['.ts'] = (m, file) => m._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true},
+}).outputText, file);
+const {writtenFlowBlocks:flow, arabicSectionFragments} = require('../lib/written-flow.ts');
+const arabic = require('../lib/madrasa-arabic-model.ts');
 const cq = {q:{id:'cq1',text:'Stimulus',stimulus:'Text\n![figure](https://example.com/figure.svg)',
  subQuestions:{k:'Part A',kh:'Part B',g:'Part C',gh:'Part D'},answers:{k:'Answer A'},source:'AI_PENDING:u',type:'CQ'}};
 
@@ -47,4 +51,15 @@ test('paper integration uses original questions for auxiliary answer sheets, not
  assert.match(code,/writtenFlowBlocks/);
  assert.doesNotMatch(code,/- 11px/);
  assert.doesNotMatch(code,/paddingLeft:.*10/);
+});
+
+test('arabic section SQ items fragment by line for column flow, tables stay together',()=>{
+ const item={q:{id:'ar1',type:'SHORT',category:arabic.ARABIC_1ST_68_CATEGORY,subject:arabic.ARABIC_1ST_68_SUBJECT,topic:arabic.ARABIC_1ST_68_SECTIONS[1].topic,text:'(ب) النص غير المدروس\nالدرجات: ١٨\n| (الف) | (ب) |\n|---|---|\n| أ | ب |\n٣- أجب'}};
+ const blocks=flow([item],'SHORT',true);
+ assert.deepEqual(blocks.map(v=>v.writtenFlow.fragmentText),['(ب) النص غير المدروس','الدرجات: ١٨','| (الف) | (ب) |\n|---|---|\n| أ | ب |','٣- أجب']);
+ assert.deepEqual(blocks.map(v=>v.writtenFlow.first),[true,false,false,false]);
+ assert.deepEqual(blocks.map(v=>v.writtenFlow.last),[false,false,false,true]);
+ assert.deepEqual(arabicSectionFragments('a\n\nb'),['a','b']);
+ // Non-arabic SQ never fragments.
+ assert.equal(flow([{q:{id:'s1',type:'SHORT',text:'a\nb'}}],'SHORT',true).length,1);
 });

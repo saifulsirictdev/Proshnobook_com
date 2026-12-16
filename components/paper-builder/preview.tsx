@@ -138,7 +138,9 @@ export default function PaperPreview({
         englishFlowBlocks(v.q).map((q) => ({ ...v, q })),
       ),
       kind,
-      mode === "questions" && s.cfg.format === "q",
+      mode === "questions" &&
+        (s.cfg.format === "q" ||
+          list.some((v) => isArabicSectionPaperItem(v.q))),
       startNumber,
     );
   const questions = useMemo(
@@ -161,6 +163,11 @@ export default function PaperPreview({
   useEffect(() => setFittedFont(s.cfg.fontSize), [s, questions]);
   const measure = useRef<HTMLDivElement>(null);
   const [width, height] = paperContentDimensions(s);
+  // Arabic section paper: either column control (MCQ or CQ/SQ) set to 2
+  // must actually produce 2 columns.
+  const arabicSectionPaper =
+    originalQuestions.length > 0 &&
+    originalQuestions.every((v) => isArabicSectionPaperItem(v.q));
   const cols =
     s.cfg.orientation === "landscape"
       ? 1
@@ -168,9 +175,11 @@ export default function PaperPreview({
         ? 3
         : mode === "answers" && type === "MCQ"
           ? 4
-          : type === "MCQ"
-            ? s.cfg.cols
-            : s.cfg.cqColumns;
+          : arabicSectionPaper
+            ? Math.max(s.cfg.cols, s.cfg.cqColumns)
+            : type === "MCQ"
+              ? s.cfg.cols
+              : s.cfg.cqColumns;
   const numberToAnswer = Math.min(
     originalQuestions.length,
     (type === "MCQ"
@@ -536,7 +545,10 @@ export default function PaperPreview({
                   </span>
                 );
               })()}
-            {first && (
+            {flow?.fragmentText !== undefined ? (
+              <PaperMathText text={flow.fragmentText} inlineImages />
+            ) : (
+              first && (
               <span>
                 {s.show.important && attachment?.important && (
                   <b aria-label="গুরুত্বপূর্ণ প্রশ্ন">★ </b>
@@ -583,6 +595,7 @@ export default function PaperPreview({
                     </span>
                   ))}
               </span>
+              )
             )}
 
             {first && image && (
@@ -799,11 +812,13 @@ export default function PaperPreview({
   const sectionColumns = (_section: PreviewSection) =>
     s.cfg.orientation === "landscape"
       ? 1
-      : continuousColumnCount(
-          (sections ?? []).map((section) => section.type),
-          s.cfg.cols,
-          s.cfg.cqColumns,
-        );
+      : arabicSectionPaper
+        ? Math.max(s.cfg.cols, s.cfg.cqColumns)
+        : continuousColumnCount(
+            (sections ?? []).map((section) => section.type),
+            s.cfg.cols,
+            s.cfg.cqColumns,
+          );
   useEffect(() => {
     const root = measure.current;
     if (!root) return;
@@ -1134,6 +1149,7 @@ export default function PaperPreview({
               <div className="relative z-[1]">
                 {page === 0 && header(true)}
                 <div
+                  dir={arabicSectionPaper && cols > 1 ? "rtl" : undefined}
                   style={{
                     display: "grid",
                     gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`,
