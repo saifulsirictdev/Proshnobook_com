@@ -180,7 +180,7 @@ test("written Arabic model with SHORT + CQ counts correctly", () => {
   assert.equal(model.settings.cfg.expectedSHORT, 1);
 });
 
-test("dakhil 6-8 arabic 1st sections are catalog topics, old topics kept", () => {
+test("dakhil 6-8 arabic 1st catalog has only the four section topics", () => {
   const entry = MADRASA_CLASSES.find((c) => c.class === "Madrasa class_6_8");
   const subject = entry.subjects.find(
     (s) => s.name === arabic.ARABIC_1ST_68_SUBJECT,
@@ -193,9 +193,10 @@ test("dakhil 6-8 arabic 1st sections are catalog topics, old topics kept", () =>
   );
   assert.equal(arabic.ARABIC_1ST_68_TOTAL_MARKS, 100);
   assert.equal(arabic.ARABIC_1ST_68_MINUTES, 180);
-  // Existing generic topics (and their stock) are not orphaned.
-  assert.equal(subject.chapters.length, 10);
-  assert.ok(subject.chapters.includes("নস (গদ্যাংশ ও পদ্যাংশ) থেকে প্রশ্নোত্তর"));
+  // Owner decision: category list is ONLY Alif-Dal; generic topics removed
+  // from the catalog (their DB rows remain, just unlisted/unselectable).
+  assert.equal(subject.chapters.length, 4);
+  assert.deepEqual(subject.chapters, arabic.ARABIC_1ST_68_SECTIONS.map((s) => s.topic));
 });
 
 test("section pick: one random item per section, order preserved", () => {
@@ -250,4 +251,18 @@ test("only dakhil 6-8 arabic 1st written leaves the ready-JSON rule", () => {
     assert.equal(arabic.isMadrasaArabicReadyJson(pair.category, pair.subject, "CQ"), true);
     assert.equal(arabic.isMadrasaArabicReadyJson(pair.category, pair.subject, "MCQ"), true);
   }
+});
+
+test("section subject is exempt from AI preparation quota, others are not", () => {
+  const cat = arabic.ARABIC_1ST_68_CATEGORY;
+  const sub = arabic.ARABIC_1ST_68_SUBJECT;
+  const sections = arabic.ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+  assert.deepEqual(arabic.arabicSectionPreparationTopics(cat, sub), sections);
+  assert.deepEqual(
+    arabic.arabicSectionPreparationTopics(cat, sub, [sections[0], "পুরোনো টপিক"]),
+    [sections[0]],
+  );
+  assert.equal(arabic.arabicSectionPreparationTopics(cat, "আকাইদ ও ফিকহ"), null);
+  assert.equal(arabic.arabicSectionPreparationTopics("Madrasa class_9_10", sub), null);
+  assert.equal(arabic.arabicSectionPreparationTopics("SSC", "গণিত"), null);
 });

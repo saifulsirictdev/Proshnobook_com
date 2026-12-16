@@ -38,9 +38,10 @@ const chemistryChapters = NCTB_CLASSES.find(c => c.class === "Class 9")?.subject
 const arabic1stSubject = "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)";
 const arabic1stChapters68 = MADRASA_CLASSES.find(c => c.class === "Madrasa class_6_8")?.subjects.find(s => s.name === arabic1stSubject)?.chapters ?? [];
 const arabic1stChapters910 = MADRASA_CLASSES.find(c => c.class === "Madrasa class_9_10")?.subjects.find(s => s.name === arabic1stSubject)?.chapters ?? [];
-// The four paper-section categories (الف/ب/ج/د) were added before the six
-// original topics on 2026-12-16; this policy still maps to those six topics.
-export const ARABIC_1ST_REQUIRED_CHAPTERS_68 = [5, 6, 7, 8, 9, 10] as const;
+// Owner decision 2026-12-16 evening: this subject's category list is ONLY
+// the four paper sections (الف/ب/ج/د); the six generic topics were removed
+// from the catalog (existing DB rows under them are untouched, just unlisted).
+export const ARABIC_1ST_REQUIRED_CHAPTERS_68 = [1, 2, 3, 4] as const;
 export const ARABIC_1ST_REQUIRED_CHAPTERS_910 = [1, 2, 3, 4, 5] as const;
 export const SUBJECT_MODEL_POLICIES: readonly SubjectModelPolicy[] = [{
   id: "ssc-physics-owner-chapter-policy-v1",

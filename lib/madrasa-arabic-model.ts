@@ -93,6 +93,25 @@ export function isArabic1st68SectionSubject(
   );
 }
 
+/**
+ * Preparation exemption for the section subject: returns the section topics
+ * to list (requested subset or all four) when AI preparation must be skipped
+ * entirely — no generation, no daily preparation-batch quota — or null for
+ * every other subject, which keeps the existing preparation flow.
+ */
+export function arabicSectionPreparationTopics(
+  category: string,
+  subject: string,
+  requested: string[] = [],
+): string[] | null {
+  if (!isArabic1st68SectionSubject(category, subject)) return null;
+  const sections = ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+  const subset = [...new Set(requested)].filter((topic) =>
+    sections.includes(topic as (typeof sections)[number]),
+  );
+  return subset.length ? subset : sections;
+}
+
 /** Ready-JSON pool rule, excluding the section-assembled written variant. */
 export function isMadrasaArabicReadyJson(
   category: string,

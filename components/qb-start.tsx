@@ -274,6 +274,13 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
     } else if (topic) {
       p.set("topic", topic);
     }
+    // দাখিল ৬–৮ আরবি ১ম: section items are whole written sets in the bank.
+    // Like English items, show them for direct selection — no AI preparation
+    // step and no daily preparation-batch quota for plain DB selection.
+    if (isArabic1st68SectionSubject(category, subject)) {
+      router.push(`/question-builder/create?${p.toString()}`);
+      return;
+    }
     router.push(`/question-builder/prepare?${p.toString()}`);
   }
 

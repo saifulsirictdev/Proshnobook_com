@@ -21,6 +21,10 @@ import { questionTypeWhere } from "@/lib/question-types";
 import { selectedQuestionTypes } from "@/lib/question-type-options";
 import { NCTB_CLASSES } from "@/lib/nctb-data";
 import { MADRASA_CLASSES, isMadrasaCategory } from "@/lib/madrasa-data";
+import {
+  arabicSectionPreparationTopics,
+  isArabic1st68SectionSubject,
+} from "@/lib/madrasa-arabic-model";
 import { homeCategoryMatches } from "@/lib/home-data";
 
 export async function checkPaperTopics(
@@ -34,6 +38,14 @@ export async function checkPaperTopics(
       ok: false,
       error: "শ্রেণি, বিষয় ও সর্বোচ্চ ১২টি অধ্যায় নির্বাচন করুন।",
     };
+  // দাখিল ৬–৮ আরবি ১ম section items are authored whole sets in the bank:
+  // no AI preparation and no daily batch quota, exactly like English items.
+  const sectionTopics = arabicSectionPreparationTopics(
+    p.data.category,
+    p.data.subject,
+    p.data.topics,
+  );
+  if (sectionTopics) return { ok: true, topics: sectionTopics };
   try {
     let topics = [...new Set(p.data.topics)];
     if (!topics.length) {
@@ -86,6 +98,19 @@ export async function preparePaperTopic(
   const { category, subject } = p.data,
     topic = p.data.topics[0],
     source = pendingSource(user.id);
+  // Section-item subject: never AI-generate, never reserve quota batches.
+  if (isArabic1st68SectionSubject(category, subject)) {
+    const count = await db.question.count({
+      where: {
+        category: { in: categoryAliases(category) },
+        subject,
+        topic,
+        AND: [questionTypeWhere(p.data.questionType)],
+        ...visibleQuestions(user.id),
+      },
+    });
+    return { ok: true, generated: false, count };
+  }
   // Arabic (madrasa) questions are authored in Arabic, not Bangla.
   const isArabic = /arabic|আরবি/i.test(subject) || isMadrasaCategory(category);
   const genLang = isArabic ? "Arabic" : /english/i.test(subject) ? "English" : "Bangla";
