@@ -138,3 +138,12 @@
   .default-header-print-only { display: block; }
   .default-header-editor { position: static; }
 }
+
+.custom-paper-header[dir="rtl"] .header-note,
+.custom-paper-header[dir="rtl"] .header-note-box,
+.custom-paper-header[dir="rtl"] .header-student-row {
+  text-align: right;
+}
+.default-paper-header[dir="rtl"] .default-header-meta-row {
+  direction: rtl;
+}

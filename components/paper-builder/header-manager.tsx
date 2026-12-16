@@ -10,8 +10,10 @@ import {
   applyHeader,
   currentHeader,
   headerFieldDefinitions,
+  headerLanguages,
   newHeader,
   type HeaderKey,
+  type HeaderLanguage,
   type PaperHeaderConfig,
 } from "@/lib/paper-header";
 import type { PaperSettings } from "@/lib/paper-builder";
@@ -19,6 +21,43 @@ import HeaderPreview from "./header-preview";
 import {paperClassLabel, withDefaultHeader} from "@/lib/default-paper-header";
 const input =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-green-500";
+const languageNames: Record<HeaderLanguage, string> = {
+  bn: "বাংলা",
+  en: "English",
+  ar: "العربية",
+};
+function HeaderFormatSelector({
+  value,
+  onChange,
+}: {
+  value: HeaderLanguage;
+  onChange: (language: HeaderLanguage) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm font-medium text-slate-700">
+        Header format:
+      </span>
+      <div role="group" aria-label="Header format" className="flex gap-1">
+        {headerLanguages.map((language) => (
+          <button
+            key={language}
+            type="button"
+            aria-pressed={value === language}
+            onClick={() => onChange(language)}
+            className={`rounded-lg border px-3 py-1.5 text-sm font-semibold ${
+              value === language
+                ? "border-green-600 bg-green-600 text-white"
+                : "border-slate-300 bg-white text-slate-700"
+            }`}
+          >
+            {languageNames[language]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 export default function HeaderManager({
   settings: s,
   update,
@@ -113,6 +152,7 @@ export default function HeaderManager({
     }
     setDraft({
       ...h,
+      language: s.defaultHeader?.language ?? s.header.language ?? h.language,
       enabled: true,
       mode: tab,
       name: "",
@@ -228,6 +268,24 @@ export default function HeaderManager({
         id="header-template-panel"
         aria-labelledby={`header-tab-${tab}`}
       >
+        <div className="mb-3">
+          <HeaderFormatSelector
+            value={s.defaultHeader?.language ?? s.header.language ?? "bn"}
+            onChange={(language) =>
+              update({
+                ...s,
+                header: { ...s.header, language },
+                ...(s.defaultHeader
+                  ? { defaultHeader: { ...s.defaultHeader, language } }
+                  : {}),
+              })
+            }
+          />
+          <p className="mt-1 text-[11px] text-slate-500">
+            Default লেখাগুলো এই format-এ translate হবে; আপনার নিজের লেখা
+            বদলাবে না।
+          </p>
+        </div>
         {options.length > 0 || selected ? (
           <div className="flex flex-wrap gap-2">
             <select
@@ -419,6 +477,14 @@ export default function HeaderManager({
               )}
               {modal === "editor" && (
                 <>
+                  <div className="mb-4">
+                    <HeaderFormatSelector
+                      value={draft.language ?? "bn"}
+                      onChange={(language) =>
+                        setDraft({ ...draft, language })
+                      }
+                    />
+                  </div>
                   <div
                     className="mb-5 overflow-x-auto rounded-lg border border-slate-200 bg-white p-3"
                     aria-label="হেডারের লাইভ প্রিভিউ"

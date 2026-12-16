@@ -2,6 +2,7 @@ import type {
   DefaultHeaderKey,
   DefaultHeaderValues,
 } from "@/lib/default-paper-header";
+import { headerLabels, type HeaderLanguage } from "@/lib/paper-header";
 export const defaultHeaderLabels: Record<DefaultHeaderKey, string> = {
   institute: "প্রতিষ্ঠানের নাম",
   exam: "পরীক্ষার নাম",
@@ -15,28 +16,31 @@ export const defaultHeaderLabels: Record<DefaultHeaderKey, string> = {
 export default function DefaultHeaderPreview({
   values,
   renderField,
+  language = "bn",
 }: {
   values: DefaultHeaderValues;
   renderField?: (key: DefaultHeaderKey, value: string) => React.ReactNode;
+  language?: HeaderLanguage;
 }) {
+  const labels = headerLabels[language];
   const field = (key: DefaultHeaderKey) => (
     <span className={`default-header-value default-header-${key}`}>
       {renderField ? renderField(key, values[key]) : values[key]}
     </span>
   );
   return (
-    <div className="default-paper-header" aria-label="ডিফল্ট প্রশ্নপত্র হেডার">
+    <div className="default-paper-header" dir={language === "ar" ? "rtl" : undefined} aria-label="ডিফল্ট প্রশ্নপত্র হেডার">
       <div className="default-header-institute-row">{field("institute")}</div>
       <div className="default-header-exam-row">{field("exam")}</div>
       <div className="default-header-class-row">{field("className")}</div>
       <div className="default-header-subject-row">{field("subject")}</div>
       <div className="default-header-meta-row">
         <div>
-          <span>সময়: </span>
+          <span>{labels.time}: </span>
           {field("time")}
         </div>
         <div>
-          <span>পূর্ণমান: </span>
+          <span>{labels.fullMarks}: </span>
           {field("fullMarks")}
         </div>
       </div>

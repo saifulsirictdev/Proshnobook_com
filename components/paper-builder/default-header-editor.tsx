@@ -142,6 +142,7 @@ export default function DefaultHeaderEditor({
             className="min-w-0"
           >
             <DefaultHeaderPreview
+              language={s.defaultHeader?.language ?? s.header.language ?? "bn"}
               values={values}
               renderField={(key, value) =>
                 editing ? (
@@ -230,7 +231,7 @@ export default function DefaultHeaderEditor({
         )}
       </div>
       <div className="default-header-print-only" aria-hidden="true">
-        <DefaultHeaderPreview values={resolveDefaultHeader(s, items)} />
+        <DefaultHeaderPreview language={s.defaultHeader?.language ?? s.header.language ?? "bn"} values={resolveDefaultHeader(s, items)} />
       </div>
     </section>
   );

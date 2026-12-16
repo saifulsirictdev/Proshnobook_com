@@ -27,7 +27,7 @@ import {
   usesDefaultHeader,
   type DefaultHeaderValues,
 } from "@/lib/default-paper-header";
-import { currentHeader } from "@/lib/paper-header";
+import { currentHeader, headerLabels } from "@/lib/paper-header";
 import RichPaperText from "./rich-paper-text";
 import { isArabicText } from "@/lib/arabic-rtl";
 import { isArabicSectionPaperItem } from "@/lib/madrasa-arabic-model";
@@ -165,6 +165,9 @@ export default function PaperPreview({
   const [width, height] = paperContentDimensions(s);
   // Arabic section paper: either column control (MCQ or CQ/SQ) set to 2
   // must actually produce 2 columns.
+  const headerLanguage =
+    s.defaultHeader?.language ?? s.header.language ?? "bn";
+  const hLabels = headerLabels[headerLanguage];
   const arabicSectionPaper =
     originalQuestions.length > 0 &&
     originalQuestions.every((v) => isArabicSectionPaperItem(v.q));
@@ -192,10 +195,10 @@ export default function PaperPreview({
     <div className="paper-heading text-center">
       {s.show.title && (
         <h2 style={{ fontSize: "1.65em", fontWeight: 700, margin: 0 }}>
-          {s.info.inst || "আপনার প্রতিষ্ঠানের নাম"}
+          {s.info.inst || (headerLanguage === "en" ? "Your Institution Name" : headerLanguage === "ar" ? "اسم مؤسستك" : "আপনার প্রতিষ্ঠানের নাম")}
         </h2>
       )}
-      {s.show.address && <p>{s.info.address || "প্রতিষ্ঠানের ঠিকানা"}</p>}
+      {s.show.address && <p>{s.info.address || (headerLanguage === "en" ? "Institution Address" : headerLanguage === "ar" ? "عنوان المؤسسة" : "প্রতিষ্ঠানের ঠিকানা")}</p>}
       {s.show.exam && s.info.exam && (
         <p className="font-semibold">{s.info.exam}</p>
       )}
@@ -205,20 +208,20 @@ export default function PaperPreview({
           .join(" — ")}
       </p>
       {s.show.chapter && s.info.chapter && <p>({s.info.chapter})</p>}
-      {s.show.subjCode && <p>বিষয় কোড: {s.info.code || "…………"}</p>}
+      {s.show.subjCode && <p>{hLabels.subjectCode}: {s.info.code || "…………"}</p>}
       <div className="my-2 flex justify-between border-y-2 border-black py-1 font-bold">
-        <span>সময়– {s.info.minutes || "…………"}</span>
-        <span>{(s.show.setCode || s.show.autoSet) && `সেট ${setName}`}</span>
-        <span>পূর্ণমান– {s.info.marks || "…………"}</span>
+        <span>{hLabels.time}– {s.info.minutes || "…………"}</span>
+        <span>{(s.show.setCode || s.show.autoSet) && `${hLabels.set} ${setName}`}</span>
+        <span>{hLabels.fullMarks}– {s.info.marks || "…………"}</span>
       </div>
       {s.show.examinee && (
         <p className="my-2 text-left">
-          নাম: …………………………… রোল: …………… শাখা: ……………
+          {hLabels.name}: …………………………… {hLabels.roll}: …………… {hLabels.branch}: ……………
         </p>
       )}
       {s.show.obtained && (
         <div className="mb-2 border border-black p-2 text-right">
-          প্রাপ্ত নম্বর: ……………
+          {hLabels.obtainedMarks}: ……………
         </div>
       )}
       {s.show.instr && <p className="mb-2 italic">{s.info.instr}</p>}
@@ -260,7 +263,7 @@ export default function PaperPreview({
         defaultHeaderEditor ? (
           defaultHeaderEditor
         ) : (
-          <DefaultHeaderPreview values={resolvedDefaultHeader} />
+          <DefaultHeaderPreview values={resolvedDefaultHeader} language={headerLanguage} />
         )}
       </div>
     ) : s.header.enabled ? (
@@ -293,12 +296,12 @@ export default function PaperPreview({
           !s.header.fields.studentName.enabled &&
           !s.header.fields.studentRoll.enabled && (
             <p className="my-2 text-left">
-              নাম: …………………………… রোল: …………… শাখা: ……………
+              {hLabels.name}: …………………………… {hLabels.roll}: …………… {hLabels.branch}: ……………
             </p>
           )}
         {s.show.obtained && (
           <div className="mb-2 border border-black p-2 text-right">
-            প্রাপ্ত নম্বর: ……………
+            {hLabels.obtainedMarks}: ……………
           </div>
         )}
         {mode === "questions" &&

@@ -1,4 +1,8 @@
-import { defaultPaperHeaderSchema } from "./paper-header";
+import {
+  defaultPaperHeaderSchema,
+  headerLabels,
+  type HeaderLanguage,
+} from "./paper-header";
 import type { z } from "zod";
 import type { PaperItem, PaperSettings } from "./paper-builder";
 
@@ -18,24 +22,70 @@ const bn = (v: string | number) =>
   String(v).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
 const grades = ["ষষ্ঠ", "সপ্তম", "অষ্টম", "নবম", "দশম", "একাদশ", "দ্বাদশ"];
 /** Bangla display labels for Madrasa category keys stored in the DB. */
-const madrasaClassLabels: Record<string, string> = {
-  "Madrasa class_6_8": "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি",
-  "Madrasa class_9_10": "দাখিল ৯ম - ১০ম শ্রেণি",
-  "Madrasa class_11_12": "আলিম ১১শ - ১২শ শ্রেণি",
+const madrasaClassLabels: Record<string, Record<HeaderLanguage, string>> = {
+  "Madrasa class_6_8": {
+    bn: "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি",
+    en: "Dakhil Class 6–8",
+    ar: "الداخل: الصفوف ٦–٨",
+  },
+  "Madrasa class_9_10": {
+    bn: "দাখিল ৯ম - ১০ম শ্রেণি",
+    en: "Dakhil Class 9–10",
+    ar: "الداخل: الصفوف ٩–١٠",
+  },
+  "Madrasa class_11_12": {
+    bn: "আলিম ১১শ - ১২শ শ্রেণি",
+    en: "Alim Class 11–12",
+    ar: "العالم: الصفوف ١١–١٢",
+  },
 };
 /** Paper-header class label: never print a raw category code. */
-export function paperClassLabel(text: string) {
+export function paperClassLabel(
+  text: string,
+  language: HeaderLanguage = "bn",
+) {
   const trimmed = text.trim();
   const madrasa = madrasaClassLabels[trimmed];
-  if (madrasa) return madrasa;
+  if (madrasa) return madrasa[language];
   const match = /^(?:class|grade)\s*(6|7|8|9|10|11|12)$/i.exec(trimmed);
-  return match ? `${grades[Number(match[1]) - 6]} শ্রেণি` : text;
+  if (!match) return text;
+  return language === "en"
+    ? `Class ${match[1]}`
+    : language === "ar"
+      ? `الصف ${match[1].replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)])}`
+      : `${grades[Number(match[1]) - 6]} শ্রেণি`;
 }
-function subjectLabel(text: string) {
+function subjectLabel(text: string, language: HeaderLanguage = "bn") {
+  if (language === "en") return text;
+  const first = language === "ar" ? "اللغة الإنجليزية: الورقة الأولى" : "ইংরেজি প্রথম পত্র";
+  const second = language === "ar" ? "اللغة الإنجليزية: الورقة الثانية" : "ইংরেজি দ্বিতীয় পত্র";
   return text
-    .replace(/^English\s+(?:1st|First)\s+Paper$/i, "ইংরেজি প্রথম পত্র")
-    .replace(/^English\s+(?:2nd|Second)\s+Paper$/i, "ইংরেজি দ্বিতীয় পত্র");
+    .replace(/^English\s+(?:1st|First)\s+Paper$/i, first)
+    .replace(/^English\s+(?:2nd|Second)\s+Paper$/i, second);
 }
+const defaultHeaderTexts: Record<
+  HeaderLanguage,
+  { institute: string; exam: string; className: string; subject: string }
+> = {
+  bn: {
+    institute: "প্রশ্নবুক.কম উচ্চ বিদ্যালয় ও কলেজ",
+    exam: "অর্ধ বার্ষিক/বার্ষিক পরীক্ষা -২০২৭",
+    className: "শ্রেণি নির্ধারিত নয়",
+    subject: "বিষয় নির্ধারিত নয়",
+  },
+  en: {
+    institute: "Proshnobook.com High School and College",
+    exam: "Half-Yearly/Annual Examination -2027",
+    className: "Class not set",
+    subject: "Subject not set",
+  },
+  ar: {
+    institute: "مدرسة وكلية برشنوبوك.كوم الثانوية",
+    exam: "امتحان نصف السنة/السنوي -٢٠٢٧",
+    className: "الصف غير محدد",
+    subject: "المادة غير محددة",
+  },
+};
 const unique = (items: PaperItem[], key: "category" | "subject") => [
   ...new Set(items.map((q) => q[key]?.trim()).filter((x): x is string => !!x)),
 ];
@@ -46,6 +96,9 @@ const unique = (items: PaperItem[], key: "category" | "subject") => [
 export function automaticDefaultHeader(
   s: PaperSettings,
   items: PaperItem[],
+  language: HeaderLanguage = s.defaultHeader?.language ??
+    s.header.language ??
+    "bn",
 ): DefaultHeaderValues {
   const types = { MCQ: 0, CQ: 0, SHORT: 0 };
   let marks = 0;
@@ -81,23 +134,30 @@ export function automaticDefaultHeader(
       Math.min(types[type], requested || types[type]) *
       (type === "CQ" ? 10 : 1);
   }
+  const defaults = defaultHeaderTexts[language];
   return {
-    institute: s.info.inst.trim() || "প্রশ্নবুক.কম উচ্চ বিদ্যালয় ও কলেজ",
-    exam: s.info.exam.trim() || "অর্ধ বার্ষিক/বার্ষিক পরীক্ষা -২০২৭",
+    institute: s.info.inst.trim() || defaults.institute,
+    exam: s.info.exam.trim() || defaults.exam,
     className:
-      unique(items, "category").map(paperClassLabel).join(" / ") ||
-      paperClassLabel(s.info.cls.trim()) ||
-      "শ্রেণি নির্ধারিত নয়",
+      unique(items, "category")
+        .map((v) => paperClassLabel(v, language))
+        .join(" / ") ||
+      paperClassLabel(s.info.cls.trim(), language) ||
+      defaults.className,
     subject:
-      unique(items, "subject").map(subjectLabel).join(" / ") ||
+      unique(items, "subject")
+        .map((v) => subjectLabel(v, language))
+        .join(" / ") ||
       s.info.subject.trim() ||
-      "বিষয় নির্ধারিত নয়",
-    time: s.info.minutes.trim() ? bn(s.info.minutes.trim()) : "নির্ধারিত নয়",
+      defaults.subject,
+    time: s.info.minutes.trim()
+      ? bn(s.info.minutes.trim())
+      : headerLabels[language].notSet,
     fullMarks: s.info.marks.trim()
       ? bn(s.info.marks.trim())
       : marks
         ? bn(marks)
-        : "নির্ধারিত নয়",
+        : headerLabels[language].notSet,
   };
 }
 export function resolveDefaultHeader(s: PaperSettings, items: PaperItem[]) {
@@ -118,6 +178,7 @@ export function withDefaultHeader(
     header: { ...s.header, enabled: false },
     defaultHeader: {
       enabled: true,
+      language: s.defaultHeader?.language ?? s.header.language ?? "bn",
       overrides: { ...s.defaultHeader?.overrides },
     },
   };

@@ -176,3 +176,54 @@ test("madrasa category codes print as Bangla class labels, general labels unchan
   ]);
   assert.equal(h.className, "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি");
 });
+
+test("header format: labels and untouched defaults translate, user text stays", () => {
+  const {
+    headerLabels,
+    translateDefaultHeaderValue,
+    translateDefaultBranding,
+  } = require("../lib/paper-header.ts");
+  assert.equal(headerLabels.bn.fullMarks, "পূর্ণমান");
+  assert.equal(headerLabels.en.fullMarks, "Full Marks");
+  assert.equal(headerLabels.ar.fullMarks, "الدرجات الكاملة");
+  assert.equal(headerLabels.ar.class, "الصف");
+  assert.equal(headerLabels.en.subjectCode, "Subject Code");
+  const h = paperHeaderSchema.parse({});
+  assert.equal(h.language, "bn"); // old saved headers default to Bangla
+  assert.equal(
+    translateDefaultHeaderValue("program", h.fields.program.value, "en"),
+    "Model Test",
+  );
+  assert.equal(
+    translateDefaultHeaderValue("program", "আমার পরীক্ষা", "ar"),
+    "আমার পরীক্ষা",
+  );
+  assert.equal(
+    translateDefaultBranding(h.branding, "ar"),
+    "أسئلة دقيقة لأفضل استعداد",
+  );
+  assert.equal(translateDefaultBranding("Custom", "en"), "Custom");
+});
+test("header format: default header values follow selected language", () => {
+  const { paperClassLabel } = require("../lib/default-paper-header.ts");
+  assert.equal(paperClassLabel("Madrasa class_6_8"), "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি");
+  assert.equal(paperClassLabel("Madrasa class_6_8", "en"), "Dakhil Class 6–8");
+  assert.equal(paperClassLabel("Class 8", "ar"), "الصف ٨");
+  const s = withDefaultHeader(defaults());
+  s.defaultHeader.language = "en";
+  const en = resolveDefaultHeader(s, items);
+  assert.equal(en.institute, "Proshnobook.com High School and College");
+  assert.equal(en.className, "Class 8");
+  assert.equal(en.subject, "English 2nd Paper");
+  assert.equal(en.time, "Not set");
+  s.defaultHeader.language = "ar";
+  const ar = resolveDefaultHeader(s, items);
+  assert.equal(ar.className, "الصف ٨");
+  assert.equal(ar.time, "غير محدد");
+  s.info.inst = "আমার মাদরাসা";
+  assert.equal(resolveDefaultHeader(s, items).institute, "আমার মাদরাসা");
+  // Bangla default unchanged
+  const bn = resolveDefaultHeader(withDefaultHeader(defaults()), items);
+  assert.equal(bn.institute, "প্রশ্নবুক.কম উচ্চ বিদ্যালয় ও কলেজ");
+  assert.equal(bn.time, "নির্ধারিত নয়");
+});

@@ -50,8 +50,94 @@ const baseFields = Object.fromEntries(
     },
   ]),
 ) as Record<HeaderKey, z.infer<typeof entry>>;
+export const headerLanguages = ["bn", "en", "ar"] as const;
+export type HeaderLanguage = (typeof headerLanguages)[number];
+/** Default header label texts per format. User-entered values never change;
+ * only these labels and untouched default placeholder texts translate. */
+export const headerLabels: Record<
+  HeaderLanguage,
+  {
+    class: string; subject: string; subjectCode: string; set: string;
+    time: string; fullMarks: string; exam: string; date: string;
+    roll: string; name: string; section: string; branch: string;
+    obtainedMarks: string; notSet: string;
+  }
+> = {
+  bn: {
+    class: "শ্রেণি", subject: "বিষয়", subjectCode: "বিষয় কোড", set: "সেট",
+    time: "সময়", fullMarks: "পূর্ণমান", exam: "পরীক্ষা", date: "তারিখ",
+    roll: "রোল", name: "নাম", section: "বিভাগ", branch: "শাখা",
+    obtainedMarks: "প্রাপ্ত নম্বর", notSet: "নির্ধারিত নয়",
+  },
+  en: {
+    class: "Class", subject: "Subject", subjectCode: "Subject Code", set: "Set",
+    time: "Time", fullMarks: "Full Marks", exam: "Exam", date: "Date",
+    roll: "Roll", name: "Name", section: "Section", branch: "Branch",
+    obtainedMarks: "Marks Obtained", notSet: "Not set",
+  },
+  ar: {
+    class: "الصف", subject: "المادة", subjectCode: "رمز المادة", set: "المجموعة",
+    time: "الوقت", fullMarks: "الدرجات الكاملة", exam: "الامتحان", date: "التاريخ",
+    roll: "الرقم", name: "الاسم", section: "الشعبة", branch: "الفرع",
+    obtainedMarks: "الدرجات المحصلة", notSet: "غير محدد",
+  },
+};
+const defaultFieldTexts: Partial<
+  Record<HeaderKey, Partial<Record<HeaderLanguage, string>>>
+> = {
+  institute: { en: "Your Institution Name", ar: "اسم مؤسستك" },
+  program: { en: "Model Test", ar: "اختبار نموذجي" },
+  class: { en: "Class / Exam", ar: "الصف / الامتحان" },
+  subject: { en: "Subject / Syllabus", ar: "المادة / المنهج" },
+  setCode: { en: "Set Ka", ar: "المجموعة ك" },
+  time: { en: "30 minutes", ar: "٣٠ دقيقة" },
+  questionType: { en: "Multiple Choice", ar: "اختيار من متعدد" },
+  note: {
+    en: "Note: Fill in the circle for the correct answer.",
+    ar: "ملاحظة: املأ دائرة الإجابة الصحيحة.",
+  },
+  extraInfo: {
+    en: "Do not make any mark or sign on the question paper.",
+    ar: "لا تضع أي علامة على ورقة الأسئلة.",
+  },
+  addNew: {
+    en: "Batch, date, mobile number, address, branding, etc.",
+    ar: "الدفعة، التاريخ، رقم الجوال، العنوان، العلامة التجارية، إلخ",
+  },
+  studentName: {
+    en: "Student Name: ................................",
+    ar: "اسم الطالب: ................................",
+  },
+  studentRoll: { en: "Roll: ................", ar: "الرقم: ................" },
+};
+const defaultBrandingTexts: Partial<Record<HeaderLanguage, string>> = {
+  en: "Accurate questions for the best preparation",
+  ar: "أسئلة دقيقة لأفضل استعداد",
+};
+/** Translate a field value only while it is still the untouched default. */
+export function translateDefaultHeaderValue(
+  key: HeaderKey,
+  value: string,
+  language: HeaderLanguage,
+) {
+  if (language === "bn") return value;
+  const field = baseFields[key];
+  return value === field.value
+    ? (defaultFieldTexts[key]?.[language] ?? value)
+    : value;
+}
+export function translateDefaultBranding(
+  value: string,
+  language: HeaderLanguage,
+) {
+  if (language === "bn" || value !== "নির্ভুল প্রশ্নে হোক শ্রেষ্ঠ প্রস্তুতি")
+    return value;
+  return defaultBrandingTexts[language] ?? value;
+}
 export const paperHeaderSchema = z.object({
   enabled: z.boolean().default(false),
+  // Header format; old saved headers without it stay Bangla.
+  language: z.enum(headerLanguages).default("bn"),
   mode: z.enum(["smart", "dynamic"]).default("smart"),
   layout: z.enum(["header", "branded"]).default("header"),
   name: z.string().trim().max(120).default(""),
@@ -74,6 +160,7 @@ export const paperHeaderSchema = z.object({
 const defaultHeaderText = z.string().max(2000);
 export const defaultPaperHeaderSchema = z.object({
   enabled:z.boolean(),
+  language:z.enum(headerLanguages).optional(),
   // Missing means automatic; an explicit empty string is an intentional edit.
   overrides:z.object({institute:defaultHeaderText.optional(),exam:defaultHeaderText.optional(),className:defaultHeaderText.optional(),subject:defaultHeaderText.optional(),time:defaultHeaderText.optional(),fullMarks:defaultHeaderText.optional()}).strict(),
 }).strict();
