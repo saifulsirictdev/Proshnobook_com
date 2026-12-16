@@ -179,3 +179,75 @@ test("written Arabic model with SHORT + CQ counts correctly", () => {
   assert.equal(model.settings.cfg.expectedCQ, 1);
   assert.equal(model.settings.cfg.expectedSHORT, 1);
 });
+
+test("dakhil 6-8 arabic 1st sections are catalog topics, old topics kept", () => {
+  const entry = MADRASA_CLASSES.find((c) => c.class === "Madrasa class_6_8");
+  const subject = entry.subjects.find(
+    (s) => s.name === arabic.ARABIC_1ST_68_SUBJECT,
+  );
+  assert.ok(subject, "subject must exist verbatim in catalog");
+  // Four section categories first, in الف→ب→ج→د order, marks total 100.
+  assert.deepEqual(
+    subject.chapters.slice(0, 4),
+    arabic.ARABIC_1ST_68_SECTIONS.map((s) => s.topic),
+  );
+  assert.equal(arabic.ARABIC_1ST_68_TOTAL_MARKS, 100);
+  assert.equal(arabic.ARABIC_1ST_68_MINUTES, 180);
+  // Existing generic topics (and their stock) are not orphaned.
+  assert.equal(subject.chapters.length, 10);
+  assert.ok(subject.chapters.includes("নস (গদ্যাংশ ও পদ্যাংশ) থেকে প্রশ্নোত্তর"));
+});
+
+test("section pick: one random item per section, order preserved", () => {
+  const topics = arabic.ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+  const rows = topics.flatMap((topic, i) => [
+    { id: `s${i}a`, topic, correct: "", options: { stimulus: "নস", subQuestions: { k: "ক" } } },
+    { id: `s${i}b`, topic, correct: "", options: {} },
+  ]);
+  // random()=0 picks first of each pool; order is section order.
+  assert.deepEqual(arabic.pickArabicSectionItems(rows, () => 0), {
+    ok: true,
+    ids: ["s0a", "s1a", "s2a", "s3a"],
+  });
+  // random near 1 picks last of each pool.
+  assert.deepEqual(arabic.pickArabicSectionItems(rows, () => 0.999).ids, [
+    "s0b",
+    "s1b",
+    "s2b",
+    "s3b",
+  ]);
+});
+
+test("section pick: missing sections named, MCQ rows never eligible", () => {
+  const topics = arabic.ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+  const rows = [
+    { id: "a", topic: topics[0], correct: "", options: {} },
+    // MCQ row in section ب must not count as a section item.
+    {
+      id: "mcq",
+      topic: topics[1],
+      correct: "A",
+      options: { A: "ক", B: "খ", C: "গ", D: "ঘ" },
+    },
+    { id: "old", topic: "নস (গদ্যাংশ ও পদ্যাংশ) থেকে প্রশ্নোত্তর", correct: "", options: {} },
+  ];
+  const pick = arabic.pickArabicSectionItems(rows, () => 0);
+  assert.equal(pick.ok, false);
+  assert.deepEqual(pick.missing, [topics[1], topics[2], topics[3]]);
+  assert.match(arabic.arabicSectionMissingMessage(pick.missing), /النظم/);
+});
+
+test("only dakhil 6-8 arabic 1st written leaves the ready-JSON rule", () => {
+  const cat = arabic.ARABIC_1ST_68_CATEGORY;
+  const sub = arabic.ARABIC_1ST_68_SUBJECT;
+  assert.equal(arabic.isArabic1st68SectionSubject(cat, sub), true);
+  assert.equal(arabic.isMadrasaArabicReadyJson(cat, sub, "CQ"), false);
+  assert.equal(arabic.isMadrasaArabicReadyJson(cat, sub, "MCQ"), true);
+  // Other Arabic papers unchanged for both variants.
+  for (const pair of arabic.MADRASA_ARABIC_PAPERS) {
+    if (pair.category === cat && pair.subject === sub) continue;
+    assert.equal(arabic.isArabic1st68SectionSubject(pair.category, pair.subject), false);
+    assert.equal(arabic.isMadrasaArabicReadyJson(pair.category, pair.subject, "CQ"), true);
+    assert.equal(arabic.isMadrasaArabicReadyJson(pair.category, pair.subject, "MCQ"), true);
+  }
+});

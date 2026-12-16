@@ -4,8 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { autoModelBlueprint, isAcademicCategory, AUTO_MODEL_NOTICE, type AutoModelVariant } from "@/lib/auto-model";
 import { prepareAutoModel } from "@/app/actions/auto-model";
 import { pickPremadeModelAction } from "@/app/actions/premade-model";
-import { isMadrasaArabicPaper, MADRASA_ARABIC_NO_MODEL_MESSAGE } from "@/lib/madrasa-arabic-model";
-import { autoModelSettings } from "@/lib/auto-model-paper";
+import { assembleArabicSectionModel } from "@/app/actions/arabic-section-model";
+import { isMadrasaArabicPaper, isArabic1st68SectionSubject, MADRASA_ARABIC_NO_MODEL_MESSAGE } from "@/lib/madrasa-arabic-model";
+import { autoModelSettings, arabicSectionModelSettings } from "@/lib/auto-model-paper";
 import { ACADEMIC_SUBJECT_GROUPS, sscGroupSubjects, hscGroupSubjects } from "@/lib/academic-subject-groups";
 import { QUESTION_TYPE_OPTIONS } from "@/lib/question-type-options";
 import { englishQuestionItemGroups, englishLessonOptions } from "@/lib/english/topic-options";
@@ -113,6 +114,10 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
   // Madrasa Arabic 1st/2nd paper: Auto Model serves a ready JSON model from
   // the admin pool only (random pick); no blueprint, no DB assembly.
   const arabicPaper = isMadrasaArabicPaper(category, subject);
+  // দাখিল ৬–৮ আরবি ১ম লিখিত: four section categories, one random approved
+  // item from each (English-style item assembly), not whole-paper JSON.
+  const arabicSectionModel =
+    isArabic1st68SectionSubject(category, subject) && modelVariant === "CQ";
 
   const selectedClassData = useMemo(() => findClassData(category), [category]);
 
@@ -176,6 +181,20 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
       if (modelVariant !== "MCQ" && modelVariant !== "CQ") return;
       setPrep({ open: true, stage: 0, error: "", gaps: [] });
       try {
+        if (arabicSectionModel) {
+          const assembled = await assembleArabicSectionModel(category, subject);
+          if (!assembled.ok) {
+            setPrep({ open: true, stage: 1, error: assembled.error, gaps: [] });
+            return;
+          }
+          localStorage.setItem("qb:settings", JSON.stringify(arabicSectionModelSettings()));
+          localStorage.setItem("qb:selected", JSON.stringify(assembled.ids));
+          localStorage.removeItem("qb:premade-items");
+          localStorage.removeItem("qb:premade-model-id");
+          setPrep({ open: true, stage: 2, error: "", gaps: [] });
+          router.replace("/question-builder/build");
+          return;
+        }
         const premade = await pickPremadeModelAction(category, subject, modelVariant);
         if (!premade.ok) {
           setPrep({
@@ -459,7 +478,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
         {selectionMode==="auto" && <>
           <p className="text-sm font-semibold text-slate-700">{hasSubjectGroups ? "৫" : "৪"} · মডেলের ধরন</p>
           <div className="grid grid-cols-2 gap-3">{[{id:"MCQ",title:"MCQ",desc:"নৈর্ব্যক্তিক"},{id:"CQ",title:"CQ",desc:"সৃজনশীল / লিখিত"}].map(o=><button type="button" key={o.id} aria-pressed={modelVariant===o.id} onClick={()=>setModelVariant(o.id)} className={`rounded-lg border p-3 text-left ${modelVariant===o.id?"border-emerald-600 bg-emerald-100 text-emerald-950":"border-slate-200 bg-white"}`}><b>{o.title}</b><span className="block text-xs">{o.desc}</span></button>)}</div>
-          {arabicPaper && modelVariant ? <div className="rounded-lg border border-emerald-200 bg-white p-3 text-sm"><h3 className="font-bold text-emerald-900">{subject} — {modelVariant === "MCQ" ? "MCQ" : "লিখিত"} ready model</h3><p className="my-2">প্রস্তুত model থেকে random একটি হুবহু editor-এ খুলবে। পূর্ণমান ও সময় model-এর ভেতরেই নির্ধারিত।</p><p className="mt-3 text-xs text-slate-500">{AUTO_MODEL_NOTICE}</p></div> : modelPlan ? <div className="rounded-lg border border-emerald-200 bg-white p-3 text-sm"><h3 className="font-bold text-emerald-900">{modelPlan.title}</h3><p className="my-2">পূর্ণমান {modelPlan.totalMarks} · সময় {modelPlan.minutes}</p><p>{modelPlan.offered}</p>{subject === "পদার্থবিজ্ঞান" && <p className="mt-2 text-xs text-slate-600">আপনার নির্ধারিত অধ্যায়-কোটা ও পূর্ণ ১৪ অধ্যায়ের অনুশীলনভিত্তিক কাঠামো। MCQ-তে প্রতি অধ্যায় ১–২টি একটি ভারসাম্যপূর্ণ বাছাই-পদ্ধতি; সরকারি অধ্যায়-কোটা নয়।</p>}<p className="mt-2">{modelPlan.instructions}</p><p className="mt-3 text-xs text-slate-500">{AUTO_MODEL_NOTICE}</p></div> : modelVariant && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">এই শ্রেণি ও বিষয়ের নিজস্ব পূর্ণ মডেল কাঠামো এখনও প্রস্তুত নয়। অন্য বিষয়ের কাঠামো এখানে ব্যবহার করা হবে না। আপাতত Chapter থেকে প্রশ্ন বাছুন।</p>}
+          {arabicPaper && modelVariant ? <div className="rounded-lg border border-emerald-200 bg-white p-3 text-sm"><h3 className="font-bold text-emerald-900">{subject} — {modelVariant === "MCQ" ? "MCQ" : "লিখিত"} {arabicSectionModel ? "section model" : "ready model"}</h3>{arabicSectionModel ? <p className="my-2">পূর্ণমান ১০০ · সময় ৩ ঘণ্টা। (الف) النص المدروس ৩২ · (ب) النص غير المدروس ১৮ · (ج) النظم ২০ · (د) اختبار المفردات والكتابة ৩০ — প্রতিটি অংশ থেকে random একটি করে প্রশ্ন নিয়ে পূর্ণ model তৈরি হবে। কোনো অংশে অনুমোদিত প্রশ্ন না থাকলে সেই অংশের নাম জানিয়ে model আটকে যাবে।</p> : <p className="my-2">প্রস্তুত model থেকে random একটি হুবহু editor-এ খুলবে। পূর্ণমান ও সময় model-এর ভেতরেই নির্ধারিত।</p>}<p className="mt-3 text-xs text-slate-500">{AUTO_MODEL_NOTICE}</p></div> : modelPlan ? <div className="rounded-lg border border-emerald-200 bg-white p-3 text-sm"><h3 className="font-bold text-emerald-900">{modelPlan.title}</h3><p className="my-2">পূর্ণমান {modelPlan.totalMarks} · সময় {modelPlan.minutes}</p><p>{modelPlan.offered}</p>{subject === "পদার্থবিজ্ঞান" && <p className="mt-2 text-xs text-slate-600">আপনার নির্ধারিত অধ্যায়-কোটা ও পূর্ণ ১৪ অধ্যায়ের অনুশীলনভিত্তিক কাঠামো। MCQ-তে প্রতি অধ্যায় ১–২টি একটি ভারসাম্যপূর্ণ বাছাই-পদ্ধতি; সরকারি অধ্যায়-কোটা নয়।</p>}<p className="mt-2">{modelPlan.instructions}</p><p className="mt-3 text-xs text-slate-500">{AUTO_MODEL_NOTICE}</p></div> : modelVariant && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">এই শ্রেণি ও বিষয়ের নিজস্ব পূর্ণ মডেল কাঠামো এখনও প্রস্তুত নয়। অন্য বিষয়ের কাঠামো এখানে ব্যবহার করা হবে না। আপাতত Chapter থেকে প্রশ্ন বাছুন।</p>}
         </>}
       </fieldset>}
       {(!english || append) && (!academic || selectionMode === "chapter") && <>

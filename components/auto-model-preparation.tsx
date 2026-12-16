@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { prepareAutoModel } from "@/app/actions/auto-model";
 import { pickPremadeModelAction } from "@/app/actions/premade-model";
+import { assembleArabicSectionModel } from "@/app/actions/arabic-section-model";
 import { appendModelHistory, modelHistoryKey } from "@/lib/auto-model-insights";
 import { resolveSyllabusSelection } from "@/lib/auto-model-syllabus";
 import type { SyllabusSelection } from "@/lib/auto-model-syllabus-schema";
 import { type AutoModelVariant } from "@/lib/auto-model";
-import { autoModelSettings } from "@/lib/auto-model-paper";
+import { autoModelSettings, arabicSectionModelSettings } from "@/lib/auto-model-paper";
 import {
   isMadrasaArabicPaper,
+  isArabic1st68SectionSubject,
   MADRASA_ARABIC_NO_MODEL_MESSAGE,
 } from "@/lib/madrasa-arabic-model";
 import PreparationPopup from "./preparation-popup";
@@ -58,6 +60,28 @@ export default function AutoModelPreparation({
       }
       try {
         setStage(1);
+
+        // দাখিল ৬–৮ আরবি ১ম লিখিত: section-category assembly (one random
+        // approved item per الف/ب/ج/د section), never whole-paper JSON.
+        if (isArabic1st68SectionSubject(category, subject) && variant === "CQ") {
+          const assembled = await assembleArabicSectionModel(category, subject);
+          if (!assembled.ok) {
+            setError(assembled.error);
+            return;
+          }
+          try {
+            localStorage.setItem("qb:settings", JSON.stringify(arabicSectionModelSettings()));
+            localStorage.setItem("qb:selected", JSON.stringify(assembled.ids));
+            localStorage.removeItem("qb:premade-items");
+            localStorage.removeItem("qb:premade-model-id");
+          } catch {
+            setError("ব্রাউজারে নির্বাচন সংরক্ষণ করা যায়নি। স্টোরেজ পরীক্ষা করুন।");
+            return;
+          }
+          setStage(2);
+          router.replace("/question-builder/build");
+          return;
+        }
 
         // Try the admin-imported premade pool first. If a ready model exists
         // for this category/subject/variant, pick it randomly and load it into

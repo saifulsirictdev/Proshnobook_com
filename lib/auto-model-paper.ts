@@ -81,6 +81,42 @@ export function autoModelSettings(
   };
   return s;
 }
+/**
+ * Editor settings for the দাখিল ৬–৮ আরবি ১ম পত্র section model:
+ * four section items (৩২+১৮+২০+৩০ = ১০০), সময় ৩ ঘণ্টা, Bangla class
+ * label instead of the raw "Madrasa class_6_8" code, chapter (section
+ * topic) shown so each part is labelled الف/ب/ج/د in the editor.
+ */
+export function arabicSectionModelSettings(): PaperSettings {
+  const s = defaults();
+  s.defaultHeader = { enabled: true, overrides: {} };
+  s.info = {
+    ...s.info,
+    cls: "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি",
+    subject: "আরবি ১ম পত্র",
+    exam: "মডেল টেস্ট — অনুশীলন",
+    minutes: "৩ ঘণ্টা",
+    marks: "100",
+    instr:
+      "(الف) النص المدروس ৩২ · (ب) النص غير المدروس ১৮ · (ج) النظم ২০ · (د) اختبار المفردات والكتابة ৩০। প্রতিটি অংশের নির্দেশনা অনুযায়ী উত্তর দাও।",
+    section: "লিখিত প্রশ্ন",
+  };
+  s.show.chapter = true;
+  s.show.marks = true;
+  s.cfg = {
+    ...s.cfg,
+    expectedMCQ: 0,
+    expectedCQ: 4,
+    expectedSHORT: 0,
+    mcqAnswer: 0,
+    cqAnswer: 4,
+    shortAnswer: 0,
+    cols: 1,
+    cqColumns: 1,
+    fontSize: 14,
+  };
+  return s;
+}
 export function autoModelIssues(
   items: PaperItem[],
   s: PaperSettings,
