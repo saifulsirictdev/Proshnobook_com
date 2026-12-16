@@ -87,8 +87,9 @@ export function autoModelSettings(
   return s;
 }
 /**
- * Editor settings for a দাখিল ৬ষ্ঠ/৭ম/৮ম আরবি section model (১ম পত্র: four
+ * Editor settings for an আরবি section model (৬-৮ ১ম পত্র: four
  * section items ৩২+১৮+২০+৩০; ২য় পত্র: three section items ৩০+৩০+৪০;
+ * দাখিল ৯-১০ ১ম পত্র: five section items ২০×৫;
  * both পূর্ণমান ১০০, সময় ৩ ঘণ্টা), Bangla class label instead of the raw
  * raw category code, chapter (section topic) shown so each part
  * is labelled in the editor. Defaults to ১ম পত্র for old callers.

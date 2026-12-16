@@ -114,7 +114,14 @@ function userError(message: string): never {
 export async function mutateBank(
   actorId: string,
   raw: unknown,
-  context?: { id: string; source: string; provenance: Record<string, unknown> },
+  // Server-owned context (never browser input): id/source for creates,
+  // provenance merged into options._provenance on create AND edit (so a
+  // re-import can flip e.g. autoModelEligible in place).
+  context?: {
+    id?: string;
+    source?: string;
+    provenance: Record<string, unknown>;
+  },
 ) {
   let command = bankMutationSchema.parse(raw);
   const requestedOperation = command.operation;
@@ -181,9 +188,14 @@ export async function mutateBank(
         );
         for (const [key, value] of Object.entries(oldOptions))
           if (key.startsWith("_")) options[key] = value;
-        if (!old && context)
+        if (context)
           options._provenance = {
             kind: "ADMIN_REVIEWED_IMPORT",
+            ...(options._provenance &&
+            typeof options._provenance === "object" &&
+            !Array.isArray(options._provenance)
+              ? (options._provenance as Record<string, unknown>)
+              : {}),
             ...context.provenance,
           };
         // Only server-uploaded image references are allowed; arbitrary external
@@ -230,7 +242,7 @@ export async function mutateBank(
           : await tx.question.create({
               data: {
                 ...data,
-                ...(context ? { id: context.id } : {}),
+                ...(context?.id ? { id: context.id } : {}),
                 source: context?.source ?? "ADMIN_MANUAL",
               },
             });

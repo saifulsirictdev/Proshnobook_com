@@ -65,6 +65,18 @@ export const MADRASA_ARABIC_NO_MODEL_MESSAGE =
  * ج النظم ২০ · د اختبار المفردات والكتابة ৩০.
  * ২য় পত্র sections: الف القواعد ৩০ (قسم الصرف + قسم النحو) ·
  * ب اختبار القواعد ৩০ · ج الترجمة والإنشاء ৪০.
+ *
+ * Owner extension 2026-12-16 night — দাখিল ৯ম-১০ম আরবি ১ম পত্র joins
+ * the same system with FIVE ২০-mark sections (পূর্ণমান ১০০, সময় ৩
+ * ঘণ্টা): الف النص المدروس · ب النص غير المدروس · ج قسم النظم ·
+ * د اختبار المفردات · هـ اختبار الكتابة. Written only, no MCQ.
+ * Note-source single questions may live in these section topics for
+ * chapter selection but are NOT whole ২০-mark sections: they carry
+ * options._provenance.autoModelEligible=false (set at import) and
+ * Auto Model assembly only picks eligible full-section items. Rows
+ * without that marker (board full sections, admin manual adds) are
+ * eligible by default. দাখিল ৯-১০ আরবি ২য় পত্র is unchanged
+ * (ready-JSON rule).
  */
 /** Classes with the section system (separate ৬ষ্ঠ/৭ম/৮ম since 2026-12-16). */
 export const ARABIC_SECTION_CATEGORIES = [
@@ -73,51 +85,112 @@ export const ARABIC_SECTION_CATEGORIES = [
   "Madrasa class_8",
 ] as const;
 export const ARABIC_8_CATEGORY = "Madrasa class_8";
+export const ARABIC_910_CATEGORY = "Madrasa class_9_10";
 /** Legacy grouped key; its section rows are class-8 stock. */
 export const ARABIC_68_CATEGORY = MADRASA_LEGACY_68_CATEGORY;
 export const ARABIC_1ST_68_CATEGORY = ARABIC_8_CATEGORY;
 // Derived from the catalog so the stored subject strings match verbatim.
-function catalogSubject68(prefixes: string[]): string {
+function catalogSubject(category: string, prefixes: string[]): string {
   return (
-    MADRASA_CLASSES.find((c) => c.class === ARABIC_8_CATEGORY)?.subjects.find(
-      (s) => prefixes.some((prefix) => s.name.startsWith(prefix)),
+    MADRASA_CLASSES.find((c) => c.class === category)?.subjects.find((s) =>
+      prefixes.some((prefix) => s.name.startsWith(prefix)),
     )?.name ?? ""
   );
 }
-export const ARABIC_1ST_68_SUBJECT = catalogSubject68(["আরবি ১ম পত্র"]);
-export const ARABIC_2ND_68_SUBJECT = catalogSubject68([
+export const ARABIC_1ST_68_SUBJECT = catalogSubject(ARABIC_8_CATEGORY, [
+  "আরবি ১ম পত্র",
+]);
+export const ARABIC_2ND_68_SUBJECT = catalogSubject(ARABIC_8_CATEGORY, [
   "আরবি ২য় পত্র",
   "আরবি ২য় পত্র",
 ]);
+/** দাখিল ৯-১০ আরবি ১ম পত্র subject, verbatim from the catalog. */
+export const ARABIC_1ST_910_SUBJECT = catalogSubject(ARABIC_910_CATEGORY, [
+  "আরবি ১ম পত্র",
+]);
 
-export type ArabicSection = { id: string; topic: string; marks: number };
+export type ArabicSection = {
+  id: string;
+  /** Import key, e.g. "alif" / "ha" / "qawaid". */
+  key: string;
+  topic: string;
+  marks: number;
+};
 
 export const ARABIC_1ST_68_SECTIONS: readonly ArabicSection[] = [
-  { id: "d68_ar1_sec_madrus", topic: "(الف) النص المدروس (৩২ নম্বর)", marks: 32 },
+  {
+    id: "d68_ar1_sec_madrus",
+    key: "alif",
+    topic: "(الف) النص المدروس (৩২ নম্বর)",
+    marks: 32,
+  },
   {
     id: "d68_ar1_sec_ghayr_madrus",
+    key: "ba",
     topic: "(ب) النص غير المدروس (১৮ নম্বর)",
     marks: 18,
   },
-  { id: "d68_ar1_sec_nazm", topic: "(ج) النظم (২০ নম্বর)", marks: 20 },
+  { id: "d68_ar1_sec_nazm", key: "jim", topic: "(ج) النظم (২০ নম্বর)", marks: 20 },
   {
     id: "d68_ar1_sec_mufradat",
+    key: "dal",
     topic: "(د) اختبار المفردات والكتابة (৩০ নম্বর)",
     marks: 30,
   },
 ];
 
 export const ARABIC_2ND_68_SECTIONS: readonly ArabicSection[] = [
-  { id: "d68_ar2_sec_qawaid", topic: "(الف) القواعد (৩০ নম্বর)", marks: 30 },
+  {
+    id: "d68_ar2_sec_qawaid",
+    key: "qawaid",
+    topic: "(الف) القواعد (৩০ নম্বর)",
+    marks: 30,
+  },
   {
     id: "d68_ar2_sec_ikhtibar",
+    key: "ikhtibar",
     topic: "(ب) اختبار القواعد (৩০ নম্বর)",
     marks: 30,
   },
   {
     id: "d68_ar2_sec_tarjama",
+    key: "tarjama",
     topic: "(ج) الترجمة والإنشاء (৪০ নম্বর)",
     marks: 40,
+  },
+];
+
+/** দাখিল ৯-১০ আরবি ১ম পত্র: five ২০-mark sections, الف→ب→ج→د→هـ. */
+export const ARABIC_1ST_910_SECTIONS: readonly ArabicSection[] = [
+  {
+    id: "d910_ar1_sec_alif",
+    key: "alif",
+    topic: "(الف) النص المدروس (২০ নম্বর)",
+    marks: 20,
+  },
+  {
+    id: "d910_ar1_sec_ba",
+    key: "ba",
+    topic: "(ب) النص غير المدروس (২০ নম্বর)",
+    marks: 20,
+  },
+  {
+    id: "d910_ar1_sec_jim",
+    key: "jim",
+    topic: "(ج) قسم النظم (২০ নম্বর)",
+    marks: 20,
+  },
+  {
+    id: "d910_ar1_sec_dal",
+    key: "dal",
+    topic: "(د) اختبار المفردات (২০ নম্বর)",
+    marks: 20,
+  },
+  {
+    id: "d910_ar1_sec_ha",
+    key: "ha",
+    topic: "(هـ) اختبار الكتابة (২০ নম্বর)",
+    marks: 20,
   },
 ];
 
@@ -166,6 +239,15 @@ export function arabicSectionConfigFor(
   paper: "1st" | "2nd",
   category: string,
 ): ArabicSectionSubjectConfig {
+  // দাখিল ৯-১০: only আরবি ১ম পত্র is section-assembled (five sections);
+  // its ২য় পত্র keeps the ready-JSON rule and has no section config.
+  if (category === ARABIC_910_CATEGORY && paper === "1st")
+    return sectionConfig(
+      paper,
+      category,
+      ARABIC_1ST_910_SUBJECT,
+      ARABIC_1ST_910_SECTIONS,
+    );
   return sectionConfig(
     paper,
     category,
@@ -182,11 +264,17 @@ export const ARABIC_2ND_68_CONFIG = arabicSectionConfigFor(
   "2nd",
   ARABIC_8_CATEGORY,
 );
-export const ARABIC_SECTION_SUBJECTS: readonly ArabicSectionSubjectConfig[] =
-  ARABIC_SECTION_CATEGORIES.flatMap((category) => [
+export const ARABIC_1ST_910_CONFIG = arabicSectionConfigFor(
+  "1st",
+  ARABIC_910_CATEGORY,
+);
+export const ARABIC_SECTION_SUBJECTS: readonly ArabicSectionSubjectConfig[] = [
+  ...ARABIC_SECTION_CATEGORIES.flatMap((category) => [
     arabicSectionConfigFor("1st", category),
     arabicSectionConfigFor("2nd", category),
-  ]);
+  ]),
+  ARABIC_1ST_910_CONFIG,
+];
 
 export const ARABIC_1ST_68_TOTAL_MARKS = ARABIC_1ST_68_CONFIG.totalMarks;
 export const ARABIC_1ST_68_MINUTES = ARABIC_1ST_68_CONFIG.minutes;
@@ -224,6 +312,13 @@ export function isArabic2nd68SectionSubject(
   subject: string,
 ): boolean {
   return category === ARABIC_8_CATEGORY && subject === ARABIC_2ND_68_SUBJECT;
+}
+
+export function isArabic1st910SectionSubject(
+  category: string,
+  subject: string,
+): boolean {
+  return category === ARABIC_910_CATEGORY && subject === ARABIC_1ST_910_SUBJECT;
 }
 
 /**
@@ -312,6 +407,28 @@ const ALL_SECTION_TOPICS = ARABIC_SECTION_SUBJECTS.flatMap((config) =>
 );
 
 /**
+ * Auto Model eligibility of a section-topic row. Note-source single
+ * questions are stored in the same section topics (chapter selection
+ * shows them) but are NOT whole sections, so import marks them
+ * options._provenance.autoModelEligible=false and assembly must never
+ * pick them. No marker = eligible: board full-section imports
+ * (autoModelEligible true/absent) and admin manual adds default in.
+ * Storage reuses the existing server-owned provenance JSON — no schema
+ * migration, and browser-supplied drafts cannot forge it (mutateBank
+ * strips "_"-prefixed option keys and preserves server provenance).
+ */
+export function arabicSectionAutoModelEligible(options: unknown): boolean {
+  if (!options || typeof options !== "object" || Array.isArray(options))
+    return true;
+  const provenance = (options as Record<string, unknown>)._provenance;
+  if (!provenance || typeof provenance !== "object" || Array.isArray(provenance))
+    return true;
+  return (
+    (provenance as Record<string, unknown>).autoModelEligible !== false
+  );
+}
+
+/**
  * A section item is a whole written set stored as ONE question-bank row
  * under the section topic: CQ (stimulus + sub-questions) or SHORT (the
  * full section text). MCQ rows are never section items.
@@ -335,13 +452,27 @@ export function isArabicSectionItem(
   return choices.length < 4;
 }
 
+/** Section item Auto Model may assemble: whole-section shape AND eligible. */
+export function isArabicSectionAutoModelItem(
+  row: ArabicSectionRow,
+  sections: readonly ArabicSection[] = [],
+): boolean {
+  return (
+    isArabicSectionItem(row, sections) &&
+    arabicSectionAutoModelEligible(row.options)
+  );
+}
+
 export type ArabicSectionPick =
   | { ok: true; ids: string[] }
   | { ok: false; missing: string[] };
 
 /**
- * Pick one random item per section, preserving section order
- * (الف→ب→ج→د for ১ম পত্র, الف→ب→ج for ২য় পত্র).
+ * Pick one random ELIGIBLE full-section item per section, preserving
+ * section order (الف→ب→ج→د for ৬-৮ ১ম পত্র, الف→ب→ج for ২য় পত্র,
+ * الف→ب→ج→د→هـ for দাখিল ৯-১০ ১ম পত্র). Note items
+ * (autoModelEligible=false) never enter the pool, so a section holding
+ * only note questions is reported missing like an empty section.
  */
 export function pickArabicSectionItems(
   rows: ArabicSectionRow[],
@@ -354,7 +485,7 @@ export function pickArabicSectionItems(
     const pool = rows.filter(
       (row) =>
         row.topic === section.topic &&
-        isArabicSectionItem(row, config.sections),
+        isArabicSectionAutoModelItem(row, config.sections),
     );
     if (!pool.length) {
       missing.push(section.topic);

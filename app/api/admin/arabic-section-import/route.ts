@@ -28,7 +28,8 @@ const inputSchema = z
   .object({
     action: z.enum(["check", "import"]),
     json: z.string().min(1).max(2_000_000),
-    // UI-selected class (Madrasa class_6/7/8); legacy files need class 8.
+    // UI-selected class (Madrasa class_6/7/8, class_9_10 for ১ম পত্র);
+    // legacy files need class 8.
     category: z.string().max(60).optional(),
   })
   .strict();
@@ -96,7 +97,24 @@ function itemApprovalError(item: ArabicSectionImportItem): string | null {
 }
 
 function itemKey(item: ArabicSectionImportItem): string {
-  return `${item.subject}\n${item.topic}\n${normalizeSectionQuestion(item.question)}`;
+  // Category included: the same section text in class 8 and ৯-১০ (or
+  // ৬ষ্ঠ/৭ম) is a different row, never an id collision.
+  return `${item.category}\n${item.subject}\n${item.topic}\n${normalizeSectionQuestion(item.question)}`;
+}
+
+function itemProvenance(item: ArabicSectionImportItem) {
+  return {
+    kind: "ARABIC_SECTION_IMPORT",
+    paper: item.paper,
+    category: item.category,
+    section: item.sectionKey,
+    // false = note single question (chapter only, no Auto Model);
+    // true = full-section item Auto Model may assemble.
+    autoModelEligible: item.autoModelEligible,
+    importedAt: new Date().toISOString(),
+    providedByAdmin: true,
+    independentlyVerified: false,
+  };
 }
 
 export async function POST(req: Request) {
@@ -132,15 +150,19 @@ export async function POST(req: Request) {
     if (input.action === "check") {
       return bankReply({
         paper: parsed.paper,
+        category: parsed.category,
         subject: parsed.subject,
         counts: parsed.counts,
         total: parsed.items.length,
+        eligibleItems: parsed.items.filter((i) => i.autoModelEligible).length,
+        noteItems: parsed.items.filter((i) => !i.autoModelEligible).length,
         importable:
           fresh.length + pendingDuplicates.length + updates.length,
         newItems: fresh.length,
         updates: updates.map((c) => ({
           index: c.item.index,
           topic: c.item.topic,
+          autoModelEligible: c.item.autoModelEligible,
         })),
         duplicates: duplicates.map((item) => ({
           index: item.index,
@@ -230,7 +252,7 @@ export async function POST(req: Request) {
             options: {},
             correct: "",
           },
-        });
+        }, { provenance: itemProvenance(item) });
         await mutateBank(actor.id, {
           operation: "approve",
           id: edited.id,
@@ -280,14 +302,7 @@ export async function POST(req: Request) {
           {
             id,
             source: "ADMIN_ARABIC_SECTION_IMPORT",
-            provenance: {
-              kind: "ARABIC_SECTION_IMPORT",
-              paper: item.paper,
-              section: item.sectionKey,
-              importedAt: new Date().toISOString(),
-              providedByAdmin: true,
-              independentlyVerified: false,
-            },
+            provenance: itemProvenance(item),
           },
         );
         // Owner import = live (decision 2026-12-16): approve immediately so
@@ -320,6 +335,7 @@ export async function POST(req: Request) {
     const imported = results.filter((r) => r.status === "imported").length;
     return bankReply({
       paper: parsed.paper,
+      category: parsed.category,
       subject: parsed.subject,
       imported,
       updated: results.filter((r) => r.status === "updated").length,

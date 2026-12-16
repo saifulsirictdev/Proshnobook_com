@@ -239,7 +239,7 @@ test("section pick: missing sections named, MCQ rows never eligible", () => {
   assert.match(arabic.arabicSectionMissingMessage(pick.missing), /النظم/);
 });
 
-test("only dakhil 6/7/8 arabic 1st+2nd written leave the ready-JSON rule", () => {
+test("only section subjects (6/7/8 1st+2nd, 9-10 1st) written leave the ready-JSON rule", () => {
   const cat = arabic.ARABIC_1ST_68_CATEGORY;
   for (const sub of [arabic.ARABIC_1ST_68_SUBJECT, arabic.ARABIC_2ND_68_SUBJECT]) {
     assert.equal(arabic.isArabicSectionSubject(cat, sub), true);
@@ -336,7 +336,11 @@ test("section subject is exempt from AI preparation quota, others are not", () =
     [sections[0]],
   );
   assert.equal(arabic.arabicSectionPreparationTopics(cat, "আকাইদ ও ফিকহ"), null);
-  assert.equal(arabic.arabicSectionPreparationTopics("Madrasa class_9_10", sub), null);
+  // দাখিল ৯-১০ আরবি ১ম is now a section subject too (five sections).
+  assert.deepEqual(
+    arabic.arabicSectionPreparationTopics("Madrasa class_9_10", sub),
+    arabic.ARABIC_1ST_910_SECTIONS.map((x) => x.topic),
+  );
   assert.equal(arabic.arabicSectionPreparationTopics("SSC", "গণিত"), null);
 });
 
@@ -355,9 +359,10 @@ test("admin topic list for dakhil 6-8 arabic 1st keeps only the four sections", 
     arabic.restrictArabic1st68Topics(cat, "আকাইদ ও ফিকহ", merged),
     merged,
   );
+  // ৯-১০ আরবি ১ম topic list is only its five sections as well.
   assert.deepEqual(
     arabic.restrictArabic1st68Topics("Madrasa class_9_10", sub, merged),
-    merged,
+    arabic.ARABIC_1ST_910_SECTIONS.map((x) => x.topic),
   );
 });
 
@@ -409,4 +414,144 @@ test("madrasah classes 6, 7, 8 separate with all subjects; 9-10/alim grouped", (
   // Ready-JSON pairs include 6/7/8 arabic papers.
   for (const cat of ["Madrasa class_6", "Madrasa class_7", "Madrasa class_8"])
     assert.equal(arabic.isMadrasaArabicPaper(cat, arabic.ARABIC_1ST_68_SUBJECT), true);
+});
+
+test("dakhil 9-10 arabic 1st catalog has only the five 20-mark sections", () => {
+  const entry = MADRASA_CLASSES.find((c) => c.class === "Madrasa class_9_10");
+  const subject = entry.subjects.find(
+    (s) => s.name === arabic.ARABIC_1ST_910_SUBJECT,
+  );
+  assert.ok(subject, "subject must exist verbatim in catalog");
+  assert.deepEqual(subject.chapters, [
+    "(الف) النص المدروس (২০ নম্বর)",
+    "(ب) النص غير المدروس (২০ নম্বর)",
+    "(ج) قسم النظم (২০ নম্বর)",
+    "(د) اختبار المفردات (২০ নম্বর)",
+    "(هـ) اختبار الكتابة (২০ নম্বর)",
+  ]);
+  assert.deepEqual(
+    arabic.ARABIC_1ST_910_SECTIONS.map((s) => [s.id, s.key, s.marks]),
+    [
+      ["d910_ar1_sec_alif", "alif", 20],
+      ["d910_ar1_sec_ba", "ba", 20],
+      ["d910_ar1_sec_jim", "jim", 20],
+      ["d910_ar1_sec_dal", "dal", 20],
+      ["d910_ar1_sec_ha", "ha", 20],
+    ],
+  );
+  const config = arabic.ARABIC_1ST_910_CONFIG;
+  assert.equal(config.category, "Madrasa class_9_10");
+  assert.equal(config.totalMarks, 100);
+  assert.equal(config.minutes, 180);
+  assert.equal(arabic.isArabic1st910SectionSubject(config.category, config.subject), true);
+  assert.equal(arabic.isArabicSectionSubject(config.category, config.subject), true);
+  // Written section-assembled, not ready-JSON; MCQ variant stays out of
+  // the section rule (written-only subject, MCQ button hidden upstream).
+  assert.equal(arabic.isMadrasaArabicReadyJson(config.category, config.subject, "CQ"), false);
+  // ৯-১০ আরবি ২য় পত্র unchanged: ready-JSON, no section config.
+  const second = entry.subjects.find((s) => s.name.startsWith("আরবি ২"));
+  assert.equal(arabic.isArabicSectionSubject(config.category, second.name), false);
+  assert.equal(arabic.isMadrasaArabicReadyJson(config.category, second.name, "CQ"), true);
+  // Admin topic list + serial/badge suppression cover the five sections.
+  assert.deepEqual(
+    arabic.restrictArabicSectionTopics(config.category, config.subject, [
+      ...subject.chapters,
+      "পঠিত ও অপঠিত নস (গদ্যাংশ) থেকে প্রশ্নোত্তর",
+    ]),
+    subject.chapters,
+  );
+  for (const section of arabic.ARABIC_1ST_910_SECTIONS)
+    assert.equal(
+      arabic.isArabicSectionPaperItem({
+        category: config.category,
+        subject: config.subject,
+        topic: section.topic,
+      }),
+      true,
+    );
+  // Class-8 dal topic under ৯-১০ (and vice versa) is not this paper.
+  assert.equal(
+    arabic.isArabicSectionPaperItem({
+      category: config.category,
+      subject: config.subject,
+      topic: arabic.ARABIC_1ST_68_SECTIONS[3].topic,
+    }),
+    false,
+  );
+});
+
+test("9-10 section pick: order الف→هـ, note items never eligible", () => {
+  const config = arabic.ARABIC_1ST_910_CONFIG;
+  const topics = config.sections.map((s) => s.topic);
+  const note = (id, topic) => ({
+    id,
+    topic,
+    correct: "",
+    options: { _provenance: { kind: "ARABIC_SECTION_IMPORT", autoModelEligible: false } },
+  });
+  const full = (id, topic) => ({
+    id,
+    topic,
+    correct: "",
+    options: { _provenance: { kind: "ARABIC_SECTION_IMPORT", autoModelEligible: true } },
+  });
+  // Note item first in every pool: pick must skip it for the full section.
+  const rows = topics.flatMap((topic, i) => [
+    note(`note${i}`, topic),
+    full(`full${i}`, topic),
+    // Admin manual add (no provenance) is eligible by default.
+    { id: `manual${i}`, topic, correct: "", options: {} },
+  ]);
+  assert.deepEqual(arabic.pickArabicSectionItems(rows, () => 0, config), {
+    ok: true,
+    ids: ["full0", "full1", "full2", "full3", "full4"],
+  });
+  assert.deepEqual(
+    arabic.pickArabicSectionItems(rows, () => 0.999, config).ids,
+    ["manual0", "manual1", "manual2", "manual3", "manual4"],
+  );
+  // A section with only note questions is missing, named in Bengali.
+  const noteOnly = topics.map((topic, i) => note(`n${i}`, topic));
+  const pick = arabic.pickArabicSectionItems(noteOnly, () => 0, config);
+  assert.equal(pick.ok, false);
+  assert.deepEqual(pick.missing, topics);
+  assert.match(arabic.arabicSectionMissingMessage(pick.missing), /اختبار الكتابة/);
+  // Eligibility helper: absent/true in, explicit false out.
+  assert.equal(arabic.arabicSectionAutoModelEligible(undefined), true);
+  assert.equal(arabic.arabicSectionAutoModelEligible({}), true);
+  assert.equal(
+    arabic.arabicSectionAutoModelEligible({ _provenance: { autoModelEligible: true } }),
+    true,
+  );
+  assert.equal(
+    arabic.arabicSectionAutoModelEligible({ _provenance: { autoModelEligible: false } }),
+    false,
+  );
+  // Class 8 pick also respects the marker (same storage, no regression).
+  const topics68 = arabic.ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+  const rows68 = topics68.flatMap((topic, i) => [
+    note(`xnote${i}`, topic),
+    { id: `xfull${i}`, topic, correct: "", options: {} },
+  ]);
+  assert.deepEqual(arabic.pickArabicSectionItems(rows68, () => 0).ids, [
+    "xfull0",
+    "xfull1",
+    "xfull2",
+    "xfull3",
+  ]);
+});
+
+test("9-10 section model settings: header class, 100 marks, 3 hours, 5 items", () => {
+  const { arabicSectionModelSettings } = require("../lib/auto-model-paper.ts");
+  const s = arabicSectionModelSettings(
+    "Madrasa class_9_10",
+    arabic.ARABIC_1ST_910_SUBJECT,
+  );
+  assert.equal(s.info.cls, "দাখিল ৯ম - ১০ম শ্রেণি");
+  assert.equal(s.info.subject, "আরবি ১ম পত্র");
+  assert.equal(s.info.marks, "100");
+  assert.equal(s.info.minutes, "৩ ঘণ্টা");
+  assert.equal(s.cfg.expectedCQ, 5);
+  assert.equal(s.cfg.expectedMCQ, 0);
+  assert.match(s.info.instr, /اختبار الكتابة ২০/);
 });

@@ -532,7 +532,8 @@ function Editor({
     partKeys.map((k, i) => [k, partKeys.length === 3 ? [2, 4, 4][i] : i + 1]),
   );
   const parts = (draft.options.subQuestions ?? {}) as Record<string, string>;
-  // দাখিল ৬–৮ আরবি ১ম/২য় section item: whole section set + its answer.
+  // Arabic section item (৬-৮ ১ম/২য়, ৯-১০ ১ম): whole set + answer.
+  // Written only — no MCQ type button for these subjects.
   const arabicSectionConfig = arabicSectionSubjectConfig(
     draft.category,
     draft.subject,
@@ -744,11 +745,16 @@ function Editor({
                 “প্রশ্ন” ঘরে অংশের সব প্রশ্ন লিখুন, আর নিচের
                 “উত্তর / সমাধান ও ব্যাখ্যা” ঘরে এই অংশের পুরো উত্তর লিখুন।
                 উত্তর প্রশ্নপত্রে দেখা যাবে না — শুধু উত্তরসহ (qa/ans)
-                format বাছলেই editor/print-এ আসবে।
+                format বাছলেই editor/print-এ আসবে। হাতে যোগ করা পুরো
+                section Auto Model-এ আসবে; note-এর একক প্রশ্ন যোগ করতে
+                Arabic section import-এ "autoModelEligible": false ব্যবহার
+                করুন।
               </p>
             )}
             <div className="flex gap-2">
-              {(["MCQ", "CQ", "SQ"] as const).map((type) => (
+              {((arabicSectionConfig && draft.type !== "MCQ"
+                ? ["CQ", "SQ"]
+                : ["MCQ", "CQ", "SQ"]) as ("MCQ" | "CQ" | "SQ")[]).map((type) => (
                 <button
                   type="button"
                   key={type}

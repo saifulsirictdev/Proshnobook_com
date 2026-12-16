@@ -1,8 +1,11 @@
 import {
   ARABIC_1ST_68_SUBJECT,
+  ARABIC_1ST_910_SUBJECT,
   ARABIC_2ND_68_SUBJECT,
   ARABIC_8_CATEGORY,
+  ARABIC_910_CATEGORY,
   ARABIC_SECTION_CATEGORIES,
+  arabicSectionAutoModelEligible,
   arabicSectionConfigFor,
   type ArabicSectionSubjectConfig,
 } from "./madrasa-arabic-model";
@@ -10,8 +13,8 @@ import { MADRASA_LEGACY_68_CATEGORY } from "./madrasa-data";
 
 /**
  * Admin import of whole-section items for দাখিল ৬ষ্ঠ/৭ম/৮ম (separate
- * classes) আরবি ১ম ও ২য় পত্র
- * (owner request 2026-12-16 evening). SAIFUL authors one JSON file
+ * classes) আরবি ১ম ও ২য় পত্র and দাখিল ৯ম-১০ম আরবি ১ম পত্র
+ * (owner requests 2026-12-16). SAIFUL authors one JSON file
  * following the section templates; each item is one whole section set
  * (question text + full answer) and becomes an approved SQ question-bank
  * row under that section topic, so Auto Model can randomly assemble the
@@ -19,8 +22,9 @@ import { MADRASA_LEGACY_68_CATEGORY } from "./madrasa-data";
  *
  * Format (১ম পত্র — existing files keep working unchanged):
  * {
- *   "category": "Madrasa class_8",            // optional; class_6/7/8,
- *                                             // must match the UI class.
+ *   "category": "Madrasa class_8",            // optional; class_6/7/8 or
+ *                                             // class_9_10 (৯-১০, ১ম পত্র
+ *                                             // only), must match UI class.
  *                                             // Legacy "Madrasa class_6_8"
  *                                             // accepted only with UI
  *                                             // class 8 (its stock's home).
@@ -30,22 +34,36 @@ import { MADRASA_LEGACY_68_CATEGORY } from "./madrasa-data";
  *     { "section": "(ب) النص غير المدروس (১৮ নম্বর)", "question": "...", "answer": "..." }
  *   ]
  * }
- * Format (২য় পত্র): same shape with "paper": "2nd" and/or the ২য় পত্র
- * subject; section keys "qawaid" (الف القواعد ৩০), "ikhtibar"
+ * Format (২য় পত্র, ৬-৮ only): same shape with "paper": "2nd" and/or the
+ * ২য় পত্র subject; section keys "qawaid" (الف القواعد ৩০), "ikhtibar"
  * (ب اختبار القواعد ৩০), "tarjama" (ج الترجمة والإنشاء ৪০).
+ * Format (দাখিল ৯-১০ ১ম পত্র): "category": "Madrasa class_9_10" plus the
+ * ১ম পত্র subject; section keys "alif"/"ba"/"jim"/"dal"/"ha" for the
+ * five ২০-mark sections (category+subject disambiguate the shared
+ * alif..dal keys from class 6-8).
+ * An item may carry "autoModelEligible": false for note-source single
+ * questions (chapter selection only, never Auto Model); true or absent
+ * means a full-section item Auto Model may assemble.
  * Section may be the key, the catalog id, or the exact topic string.
  * The paper is taken from "paper"/"subject" when present, otherwise
  * inferred from the section keys/topics (default ১ম পত্র). Partial files
  * (only some sections) and multiple items per section are allowed.
  */
 export const ARABIC_1ST_SECTION_KEYS = ["alif", "ba", "jim", "dal"] as const;
+export const ARABIC_1ST_910_SECTION_KEYS = [
+  "alif",
+  "ba",
+  "jim",
+  "dal",
+  "ha",
+] as const;
 export const ARABIC_2ND_SECTION_KEYS = [
   "qawaid",
   "ikhtibar",
   "tarjama",
 ] as const;
 export const ARABIC_SECTION_KEYS = [
-  ...ARABIC_1ST_SECTION_KEYS,
+  ...ARABIC_1ST_910_SECTION_KEYS,
   ...ARABIC_2ND_SECTION_KEYS,
 ] as const;
 export type ArabicSectionKey = (typeof ARABIC_SECTION_KEYS)[number];
@@ -55,13 +73,20 @@ export const ARABIC_SECTION_IMPORT_MAX_ITEMS = 100;
 export const ARABIC_SECTION_QUESTION_MAX = 12000;
 export const ARABIC_SECTION_ANSWER_MAX = 20000;
 
-export const ARABIC_IMPORT_CATEGORIES = ARABIC_SECTION_CATEGORIES;
-export type ArabicImportCategory =
-  (typeof ARABIC_SECTION_CATEGORIES)[number];
-const PAPER_KEYS: Record<ArabicImportPaper, readonly ArabicSectionKey[]> = {
-  "1st": ARABIC_1ST_SECTION_KEYS,
-  "2nd": ARABIC_2ND_SECTION_KEYS,
-};
+export const ARABIC_IMPORT_CATEGORIES = [
+  ...ARABIC_SECTION_CATEGORIES,
+  ARABIC_910_CATEGORY,
+] as const;
+export type ArabicImportCategory = (typeof ARABIC_IMPORT_CATEGORIES)[number];
+
+function keysFor(
+  paper: ArabicImportPaper,
+  category: string,
+): readonly ArabicSectionKey[] {
+  return arabicSectionConfigFor(paper, category).sections.map(
+    (s) => s.key as ArabicSectionKey,
+  );
+}
 
 export function arabicImportPaperConfig(
   paper: ArabicImportPaper,
@@ -71,8 +96,9 @@ export function arabicImportPaperConfig(
 }
 export function arabicImportPaperKeys(
   paper: ArabicImportPaper,
+  category: string = ARABIC_8_CATEGORY,
 ): readonly ArabicSectionKey[] {
-  return PAPER_KEYS[paper];
+  return keysFor(paper, category);
 }
 
 export type ArabicSectionImportItem = {
@@ -85,6 +111,8 @@ export type ArabicSectionImportItem = {
   marks: number;
   question: string;
   answer: string;
+  /** false = note single question (chapter only); true = full section. */
+  autoModelEligible: boolean;
 };
 
 export type ArabicSectionImportParse = {
@@ -98,6 +126,7 @@ export type ArabicSectionImportParse = {
 
 type ResolvedSection = {
   paper: ArabicImportPaper;
+  category: string;
   key: ArabicSectionKey;
   topic: string;
   marks: number;
@@ -106,9 +135,10 @@ type ResolvedSection = {
 function resolveInPaper(
   paper: ArabicImportPaper,
   raw: string,
+  category: string = ARABIC_8_CATEGORY,
 ): ResolvedSection | null {
-  const config = arabicSectionConfigFor(paper, ARABIC_8_CATEGORY);
-  const keys = PAPER_KEYS[paper];
+  const config = arabicSectionConfigFor(paper, category);
+  const keys = keysFor(paper, category);
   const keyIndex = keys.indexOf(raw.toLowerCase() as ArabicSectionKey);
   const index =
     keyIndex >= 0
@@ -118,17 +148,40 @@ function resolveInPaper(
         );
   if (index < 0) return null;
   const section = config.sections[index];
-  return { paper, key: keys[index], topic: section.topic, marks: section.marks };
+  return {
+    paper,
+    category,
+    key: keys[index],
+    topic: section.topic,
+    marks: section.marks,
+  };
 }
 
 export function resolveArabicSection(
   value: unknown,
   paper?: ArabicImportPaper,
+  category?: string,
 ): ResolvedSection | null {
   if (typeof value !== "string") return null;
   const raw = value.trim();
-  if (paper) return resolveInPaper(paper, raw);
-  return resolveInPaper("1st", raw) ?? resolveInPaper("2nd", raw);
+  if (paper && category) return resolveInPaper(paper, raw, category);
+  if (paper)
+    return (
+      resolveInPaper(paper, raw) ??
+      (paper === "1st" ? resolveInPaper(paper, raw, ARABIC_910_CATEGORY) : null)
+    );
+  if (category)
+    return (
+      resolveInPaper("1st", raw, category) ??
+      (category === ARABIC_910_CATEGORY
+        ? null
+        : resolveInPaper("2nd", raw, category))
+    );
+  return (
+    resolveInPaper("1st", raw) ??
+    resolveInPaper("2nd", raw) ??
+    resolveInPaper("1st", raw, ARABIC_910_CATEGORY)
+  );
 }
 
 export function normalizeSectionQuestion(text: string): string {
@@ -152,7 +205,11 @@ function parsePaperField(value: unknown): ArabicImportPaper | "invalid" | null {
 }
 
 function paperFromSubject(subject: unknown): ArabicImportPaper | null {
-  if (subject === ARABIC_1ST_68_SUBJECT || subject === "আরবি ১ম পত্র")
+  if (
+    subject === ARABIC_1ST_68_SUBJECT ||
+    subject === ARABIC_1ST_910_SUBJECT ||
+    subject === "আরবি ১ম পত্র"
+  )
     return "1st";
   if (
     subject === ARABIC_2ND_68_SUBJECT ||
@@ -172,23 +229,23 @@ export function parseArabicSectionImport(
   // UI-selected class wins; default class 8 (the imported stock's home).
   let category: string =
     options?.category &&
-    (ARABIC_SECTION_CATEGORIES as readonly string[]).includes(
+    (ARABIC_IMPORT_CATEGORIES as readonly string[]).includes(
       options.category,
     )
       ? options.category
       : ARABIC_8_CATEGORY;
   if (
     options?.category &&
-    !(ARABIC_SECTION_CATEGORIES as readonly string[]).includes(
+    !(ARABIC_IMPORT_CATEGORIES as readonly string[]).includes(
       options.category,
     )
   )
     errors.push(
-      "শ্রেণি বাছাই ঠিক নেই: দাখিল ৬ষ্ঠ, ৭ম অথবা ৮ম শ্রেণি বাছুন।",
+      "শ্রেণি বাছাই ঠিক নেই: দাখিল ৬ষ্ঠ, ৭ম, ৮ম অথবা ৯ম-১০ম শ্রেণি বাছুন।",
     );
   const finish = (): ArabicSectionImportParse => {
     const counts: Partial<Record<ArabicSectionKey, number>> = {};
-    for (const key of PAPER_KEYS[paper]) counts[key] = 0;
+    for (const key of keysFor(paper, category)) counts[key] = 0;
     for (const item of items) counts[item.sectionKey] = (counts[item.sectionKey] ?? 0) + 1;
     const config = arabicSectionConfigFor(paper, category);
     return {
@@ -225,7 +282,7 @@ export function parseArabicSectionImport(
             "এই ফাইলের শ্রেণি পুরোনো যৌথ (Madrasa class_6_8) — এগুলো অষ্টম শ্রেণির প্রশ্ন। উপরে দাখিল ৮ম শ্রেণি বেছে import করুন, অথবা ফাইলে সঠিক শ্রেণি (Madrasa class_6 / class_7 / class_8) লিখুন।",
           );
       } else if (
-        (ARABIC_SECTION_CATEGORIES as readonly string[]).includes(
+        (ARABIC_IMPORT_CATEGORIES as readonly string[]).includes(
           String(obj.category),
         )
       ) {
@@ -236,7 +293,7 @@ export function parseArabicSectionImport(
         else category = String(obj.category);
       } else
         errors.push(
-          `শ্রেণি মিলছে না: এই import শুধু দাখিল ৬ষ্ঠ/৭ম/৮ম (${ARABIC_SECTION_CATEGORIES.join(", ")})-এর জন্য।`,
+          `শ্রেণি মিলছে না: এই import শুধু দাখিল ৬ষ্ঠ/৭ম/৮ম ও ৯ম-১০ম (${ARABIC_IMPORT_CATEGORIES.join(", ")})-এর জন্য।`,
         );
     }
     const paperField = parsePaperField(obj.paper);
@@ -273,20 +330,31 @@ export function parseArabicSectionImport(
 
   // Paper: declared wins; otherwise infer from the first recognisable
   // section (default ১ম পত্র, so old files without subject/paper work).
+  // Category disambiguates shared keys: alif..dal under class_9_10 are
+  // the five ২০-mark sections, under class_6/7/8 the ৩২/১৮/২০/৩০ ones.
   if (declaredPaper) paper = declaredPaper;
   else {
     for (const raw of rawItems) {
       if (!raw || typeof raw !== "object") continue;
       const obj = raw as Record<string, unknown>;
-      const resolved = resolveArabicSection(obj.section ?? obj.topic);
+      const resolved = resolveArabicSection(
+        obj.section ?? obj.topic,
+        undefined,
+        category,
+      );
       if (resolved) {
         paper = resolved.paper;
         break;
       }
     }
   }
+  // দাখিল ৯-১০ section import is আরবি ১ম পত্র only; ২য় পত্র unchanged.
+  if (category === ARABIC_910_CATEGORY && paper === "2nd")
+    errors.push(
+      "দাখিল ৯ম-১০ম শ্রেণিতে এই import শুধু আরবি ১ম পত্রের জন্য — আরবি ২য় পত্রের section import এখানে হবে না। শ্রেণি অথবা পত্র ঠিক করুন।",
+    );
   const config = arabicSectionConfigFor(paper, category);
-  const keyList = PAPER_KEYS[paper].join('", "');
+  const keyList = keysFor(paper, category).join('", "');
 
   const seen = new Set<string>();
   rawItems.forEach((raw, i) => {
@@ -296,16 +364,32 @@ export function parseArabicSectionImport(
       return;
     }
     const obj = raw as Record<string, unknown>;
-    const section = resolveArabicSection(obj.section ?? obj.topic, paper);
+    const section = resolveArabicSection(
+      obj.section ?? obj.topic,
+      paper,
+      category,
+    );
     if (!section) {
       const other = resolveArabicSection(obj.section ?? obj.topic);
       errors.push(
-        other
-          ? `${label}: এই section ${other.paper === "1st" ? "১ম" : "২য়"} পত্রের, কিন্তু ফাইলটি ${paper === "1st" ? "১ম" : "২য়"} পত্রের। এক ফাইলে এক পত্রের item দিন।`
-          : `${label}: section চেনা যাচ্ছে না। "${keyList}" অথবা হুবহু topic নাম দিন।`,
+        other && other.category === ARABIC_910_CATEGORY && category !== ARABIC_910_CATEGORY
+          ? `${label}: এই section দাখিল ৯ম-১০ম আরবি ১ম পত্রের (যেমন "ha"), কিন্তু ফাইলের শ্রেণি "${category}"। উপরে দাখিল ৯ম-১০ম বাছুন এবং ফাইলে "category": "Madrasa class_9_10" দিন।`
+          : other && other.paper !== paper
+            ? `${label}: এই section ${other.paper === "1st" ? "১ম" : "২য়"} পত্রের, কিন্তু ফাইলটি ${paper === "1st" ? "১ম" : "২য়"} পত্রের। এক ফাইলে এক পত্রের item দিন।`
+            : `${label}: section চেনা যাচ্ছে না। "${keyList}" অথবা হুবহু topic নাম দিন।`,
       );
       return;
     }
+    if (
+      obj.autoModelEligible !== undefined &&
+      typeof obj.autoModelEligible !== "boolean"
+    ) {
+      errors.push(
+        `${label} (${section.topic}): "autoModelEligible" ঘরে true অথবা false দিন (note-এর একক প্রশ্ন হলে false, পুরো section হলে true বা ঘরটি বাদ দিন)।`,
+      );
+      return;
+    }
+    const autoModelEligible = obj.autoModelEligible !== false;
     const question =
       typeof obj.question === "string" ? obj.question.trim() : "";
     const answer = typeof obj.answer === "string" ? obj.answer.trim() : "";
@@ -355,6 +439,7 @@ export function parseArabicSectionImport(
       marks: section.marks,
       question,
       answer,
+      autoModelEligible,
     });
   });
 
@@ -432,16 +517,63 @@ function arabic2ndSectionImportTemplate(category: string): string {
   return JSON.stringify(example, null, 2);
 }
 
-/** Downloadable template for the chosen paper (default ১ম পত্র). */
+/** দাখিল ৯-১০ আরবি ১ম পত্র template: five ২০-mark sections
+ * (alif/ba/jim/dal/ha). Board full-section items keep
+ * "autoModelEligible": true (or omit it); note single questions use
+ * false. Placeholder text is rejected by the parser. */
+function arabic1st910SectionImportTemplate(): string {
+  const section = (heading: string) => ({
+    question: `${heading}\nالدرجات: ٢٠\n[এখানে এই অংশের পুরো প্রশ্ন লিখুন]`,
+    answer: "[উত্তর]",
+  });
+  const example = {
+    category: ARABIC_910_CATEGORY,
+    subject: ARABIC_1ST_910_SUBJECT,
+    paper: "1st",
+    items: [
+      {
+        section: "alif",
+        autoModelEligible: true,
+        ...section("(الف) النص المدروس"),
+      },
+      {
+        section: "ba",
+        autoModelEligible: true,
+        ...section("(ب) النص غير المدروس"),
+      },
+      {
+        section: "jim",
+        autoModelEligible: true,
+        ...section("(ج) قسم النظم"),
+      },
+      {
+        section: "dal",
+        autoModelEligible: true,
+        ...section("(د) اختبار المفردات"),
+      },
+      {
+        section: "ha",
+        autoModelEligible: true,
+        ...section("(هـ) اختبار الكتابة"),
+      },
+    ],
+  };
+  return JSON.stringify(example, null, 2);
+}
+
+/** Downloadable template for the chosen paper (default ১ম পত্র).
+ * দাখিল ৯-১০ always gets its five-section ১ম পত্র template. */
 export function arabicSectionImportTemplate(
   paper: ArabicImportPaper = "1st",
   category: string = ARABIC_8_CATEGORY,
 ): string {
-  const chosen = (ARABIC_SECTION_CATEGORIES as readonly string[]).includes(
+  const chosen = (ARABIC_IMPORT_CATEGORIES as readonly string[]).includes(
     category,
   )
     ? category
     : ARABIC_8_CATEGORY;
+  if (chosen === ARABIC_910_CATEGORY)
+    return arabic1st910SectionImportTemplate();
   return paper === "2nd"
     ? arabic2ndSectionImportTemplate(chosen)
     : arabic1stSectionImportTemplate(chosen);
@@ -465,7 +597,7 @@ const PAPER_HEADER_LINE =
 // "(الف) النص المدروس / الدرجات: ٣٢" — all must strip like the cleaned
 // two-line heading, or body matching fails and re-import duplicates.
 const SECTION_HEADING_LINE =
-  /^\(?(?:الف|ب|ج|د)\)?\s+(?:القواعد|اختبار\s+القواعد|الترجمة\s+(?:والإنشاء|والانشاء)|النص\s+المدروس|النص\s+غير\s+المدروس|النظم|اختبار\s+المفردات\s+والكتابة)(?:\s*[/\-–]?\s*\(?\s*(?:الدرجات|الدرجة)\s*[:：\-–]?\s*[٠-٩0-9০-৯]+\s*\)?)?\s*$/;
+  /^\(?(?:الف|ب|ج|د|هـ|ه)\)?\s+(?:القواعد|اختبار\s+القواعد|الترجمة\s+(?:والإنشاء|والانشاء)|النص\s+غير\s+المدروس|النص\s+المدروس|قسم\s+النظم|النظم|اختبار\s+المفردات\s+والكتابة|اختبار\s+المفردات|اختبار\s+الكتابة)(?:\s*[/\-–]?\s*\(?\s*(?:الدرجات|الدرجة)\s*[:：\-–]?\s*[٠-٩0-9০-৯]+\s*\)?)?\s*$/;
 const MARKS_LINE =
   /^\(?\s*(?:الدرجات|الدرجة)\s*[:：\-–]?\s*[٠-٩0-9০-৯]+\s*\)?\s*$/;
 const INSHAA_LINE = /^قسم\s+(?:الانشاء|الإنشاء)\s*$/;
@@ -494,6 +626,8 @@ export type ArabicImportExistingRow = {
   text: string;
   approved: boolean;
   source: string;
+  /** Carries _provenance.autoModelEligible for note/full-section rows. */
+  options?: unknown;
 };
 
 export type ArabicImportAction = "new" | "update" | "skip" | "approve";
@@ -505,10 +639,13 @@ export type ArabicImportClassified = {
 };
 
 /**
- * Decide per item: insert new, update in place (cleaned heading and/or
- * legacy→class-8 migration), approve an unapproved import row in place,
- * or skip an exact approved duplicate. Legacy grouped rows match ONLY
- * class-8 items — never assigned to ৬ষ্ঠ/৭ম.
+ * Decide per item: insert new, update in place (cleaned heading,
+ * legacy→class-8 migration, and/or autoModelEligible flag change),
+ * approve an unapproved import row in place, or skip an exact approved
+ * duplicate. An eligibility flip (note ↔ full-section) is never a
+ * skip: the stored provenance must follow the file, or Auto Model
+ * would keep picking (or keep ignoring) the row wrongly. Legacy
+ * grouped rows match ONLY class-8 items — never assigned to ৬ষ্ঠ/৭ম/৯-১০.
  */
 export function classifyArabicSectionImport(
   items: ArabicSectionImportItem[],
@@ -546,14 +683,17 @@ export function classifyArabicSectionImport(
     const sameText =
       normalizeSectionQuestion(row.text) ===
       normalizeSectionQuestion(item.question);
-    if (sameText && row.category === item.category) {
+    const sameEligibility =
+      arabicSectionAutoModelEligible(row.options) === item.autoModelEligible;
+    if (sameText && row.category === item.category && sameEligibility) {
       if (row.approved) return { item, action: "skip" as const, row };
       if (row.source === "ADMIN_ARABIC_SECTION_IMPORT")
         return { item, action: "approve" as const, row };
       return { item, action: "skip" as const, row };
     }
-    // Cleaned heading and/or category migration: update in place.
-    // Unapproved rows from other sources are not overwritten.
+    // Cleaned heading, category migration and/or eligibility flip:
+    // update in place. Unapproved rows from other sources are not
+    // overwritten (and never auto-approved by an import).
     if (!row.approved && row.source !== "ADMIN_ARABIC_SECTION_IMPORT")
       return { item, action: "skip" as const, row };
     return { item, action: "update" as const, row };

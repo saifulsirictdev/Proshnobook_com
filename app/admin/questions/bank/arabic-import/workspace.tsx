@@ -9,7 +9,10 @@ import {
 
 type CheckResult = {
   paper: ArabicImportPaper;
+  category?: string;
   subject: string;
+  eligibleItems?: number;
+  noteItems?: number;
   counts: Record<string, number>;
   total: number;
   importable: number;
@@ -31,9 +34,12 @@ type ImportResult = {
   }[];
 };
 
-function sectionLabels(paper: ArabicImportPaper): [string, string][] {
-  const config = arabicImportPaperConfig(paper);
-  return arabicImportPaperKeys(paper).map((key, i) => [
+function sectionLabels(
+  paper: ArabicImportPaper,
+  category: string,
+): [string, string][] {
+  const config = arabicImportPaperConfig(paper, category);
+  return arabicImportPaperKeys(paper, category).map((key, i) => [
     key,
     config.sections[i].topic,
   ]);
@@ -56,7 +62,7 @@ export default function ArabicSectionImportWorkspace() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `arabic-${paper}-6-8-section-template.json`;
+    a.download = `arabic-${paper}-${category === "Madrasa class_9_10" ? "9-10" : "6-8"}-section-template.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -114,6 +120,7 @@ export default function ArabicSectionImportWorkspace() {
             ["Madrasa class_6", "দাখিল ৬ষ্ঠ শ্রেণি"],
             ["Madrasa class_7", "দাখিল ৭ম শ্রেণি"],
             ["Madrasa class_8", "দাখিল ৮ম শ্রেণি"],
+            ["Madrasa class_9_10", "দাখিল ৯ম-১০ম শ্রেণি"],
           ] as [string, string][]
         ).map(([value, label]) => (
           <button
@@ -122,6 +129,8 @@ export default function ArabicSectionImportWorkspace() {
             aria-pressed={category === value}
             onClick={() => {
               setCategory(value);
+              // দাখিল ৯-১০ section import is আরবি ১ম পত্র only.
+              if (value === "Madrasa class_9_10") setPaper("1st");
               setCheck(null);
               setResult(null);
             }}
@@ -139,10 +148,12 @@ export default function ArabicSectionImportWorkspace() {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold text-slate-700">কোন পত্র?</span>
         {(
-          [
-            ["1st", "আরবি ১ম পত্র"],
-            ["2nd", "আরবি ২য় পত্র"],
-          ] as [ArabicImportPaper, string][]
+          (category === "Madrasa class_9_10"
+            ? [["1st", "আরবি ১ম পত্র"]]
+            : [
+                ["1st", "আরবি ১ম পত্র"],
+                ["2nd", "আরবি ২য় পত্র"],
+              ]) as [ArabicImportPaper, string][]
         ).map(([value, label]) => (
           <button
             key={value}
@@ -165,15 +176,19 @@ export default function ArabicSectionImportWorkspace() {
       </div>
 
       <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-        {category === "Madrasa class_6" ? "দাখিল ৬ষ্ঠ" : category === "Madrasa class_7" ? "দাখিল ৭ম" : "দাখিল ৮ম"} শ্রেণির {arabicImportPaperConfig(paper, category).shortSubject}-এর{" "}
+        {category === "Madrasa class_6" ? "দাখিল ৬ষ্ঠ" : category === "Madrasa class_7" ? "দাখিল ৭ম" : category === "Madrasa class_9_10" ? "দাখিল ৯ম-১০ম" : "দাখিল ৮ম"} শ্রেণির {arabicImportPaperConfig(paper, category).shortSubject}-এর{" "}
         {arabicImportPaperConfig(paper, category).sections.length} section-এর প্রশ্ন
         JSON দিয়ে একসঙ্গে import করুন। প্রতিটা item-এ <b>section</b> (
-        {arabicImportPaperKeys(paper).join(" / ")}), <b>question</b> (পুরো
+        {arabicImportPaperKeys(paper, category).join(" / ")}), <b>question</b> (পুরো
         section-এর প্রশ্ন) আর <b>answer</b> (পুরো উত্তর) থাকবে। এক
         section-এ অনেক item বা শুধু এক section-এর ফাইলও চলবে। JSON-এর{" "}
         <b>subject</b>/<b>paper</b> অনুযায়ী পত্র ঠিক হবে — যাচাইয়ের ফলে
         পত্রের নাম দেখা যাবে।{" "}
-        <b>Import হলেই প্রশ্ন approved হয়ে live হবে</b> এবং Auto Model-এ আসবে।
+        Note-এর একক প্রশ্ন হলে item-এ <b>"autoModelEligible": false</b> দিন —
+        সেগুলো শুধু Chapter থেকে বাছাইয়ে আসবে, Auto Model-এ নয়; পুরো
+        section-এর item-এ true দিন বা ঘরটি বাদ দিন।{" "}
+        <b>Import হলেই প্রশ্ন approved হয়ে live হবে</b> এবং eligible item
+        Auto Model-এ আসবে।
         উত্তর ছাত্রদের প্রশ্নপত্রে দেখা যাবে না — শুধু উত্তরসহ (qa/ans) format-এ
         আসবে।
       </div>
@@ -213,7 +228,7 @@ export default function ArabicSectionImportWorkspace() {
           }}
           rows={14}
           dir="auto"
-          placeholder={`{"paper":"${paper}","items":[{"section":"${arabicImportPaperKeys(paper)[0]}","question":"...","answer":"..."}]}`}
+          placeholder={`{"category":"${category}","paper":"${paper}","items":[{"section":"${arabicImportPaperKeys(paper, category)[0]}","autoModelEligible":true,"question":"...","answer":"..."}]}`}
           className="mt-1 w-full rounded-xl border border-slate-300 p-3 font-mono text-sm"
         />
       </label>
@@ -230,14 +245,14 @@ export default function ArabicSectionImportWorkspace() {
             যাচাইয়ের ফল — {check.subject}
           </p>
           <ul className="mt-2 space-y-1">
-            {sectionLabels(check.paper).map(([key, label]) => (
+            {sectionLabels(check.paper, check.category ?? category).map(([key, label]) => (
               <li key={key}>
                 {label}: {check.counts[key] ?? 0}টা
               </li>
             ))}
           </ul>
           <p className="mt-2">
-            মোট {check.total}টা, নতুন যোগ হবে {check.newItems ?? check.importable}টা
+            মোট {check.total}টা (পুরো section {check.eligibleItems ?? check.total}টা, note-এর একক প্রশ্ন {check.noteItems ?? 0}টা), নতুন যোগ হবে {check.newItems ?? check.importable}টা
             {(check.updates?.length ?? 0) > 0 &&
               `, আগের প্রশ্ন update হবে ${check.updates!.length}টা (duplicate হবে না)`}
             {check.duplicates.length > 0 &&
