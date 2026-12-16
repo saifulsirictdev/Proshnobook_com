@@ -227,3 +227,16 @@ test("header format: default header values follow selected language", () => {
   assert.equal(bn.institute, "প্রশ্নবুক.কম উচ্চ বিদ্যালয় ও কলেজ");
   assert.equal(bn.time, "নির্ধারিত নয়");
 });
+test("header format: applying a smart/dynamic template syncs selector language", () => {
+  const s = withDefaultHeader(defaults());
+  s.defaultHeader.language = "bn";
+  const smart = paperHeaderSchema.parse({ mode: "smart", language: "ar" });
+  const applied = applyHeader(s, smart);
+  assert.equal(applied.header.language, "ar");
+  assert.equal(applied.defaultHeader.language, "ar");
+  assert.equal(applied.defaultHeader.enabled, false);
+  // Old saved template without language stays Bangla.
+  const old = applyHeader(s, paperHeaderSchema.parse({ mode: "smart" }));
+  assert.equal(old.header.language, "bn");
+  assert.equal(old.defaultHeader.language, "bn");
+});

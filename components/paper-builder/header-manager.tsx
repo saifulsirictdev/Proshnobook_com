@@ -26,7 +26,7 @@ const languageNames: Record<HeaderLanguage, string> = {
   en: "English",
   ar: "العربية",
 };
-function HeaderFormatSelector({
+export function HeaderFormatSelector({
   value,
   onChange,
 }: {
@@ -261,6 +261,27 @@ export default function HeaderManager({
           </button>
         ))}
       </div>
+      {/* Format selector sits outside the tab panel so it is visible and
+          usable in BOTH Smart and Dynamic tabs (and while the compact
+          panel is collapsed); one shared state for the paper header. */}
+      <div className={compact ? "mt-2 rounded-xl border border-slate-200 bg-white p-3" : "mb-3"}>
+        <HeaderFormatSelector
+          value={s.defaultHeader?.language ?? s.header.language ?? "bn"}
+          onChange={(language) =>
+            update({
+              ...s,
+              header: { ...s.header, language },
+              ...(s.defaultHeader
+                ? { defaultHeader: { ...s.defaultHeader, language } }
+                : {}),
+            })
+          }
+        />
+        <p className="mt-1 text-[11px] text-slate-500">
+          Smart ও Dynamic — দুই header-এরই Default লেখাগুলো এই format-এ
+          translate হবে; আপনার নিজের লেখা বদলাবে না।
+        </p>
+      </div>
       <div
         role="tabpanel"
         hidden={compact && !expanded}
@@ -268,24 +289,6 @@ export default function HeaderManager({
         id="header-template-panel"
         aria-labelledby={`header-tab-${tab}`}
       >
-        <div className="mb-3">
-          <HeaderFormatSelector
-            value={s.defaultHeader?.language ?? s.header.language ?? "bn"}
-            onChange={(language) =>
-              update({
-                ...s,
-                header: { ...s.header, language },
-                ...(s.defaultHeader
-                  ? { defaultHeader: { ...s.defaultHeader, language } }
-                  : {}),
-              })
-            }
-          />
-          <p className="mt-1 text-[11px] text-slate-500">
-            Default লেখাগুলো এই format-এ translate হবে; আপনার নিজের লেখা
-            বদলাবে না।
-          </p>
-        </div>
         {options.length > 0 || selected ? (
           <div className="flex flex-wrap gap-2">
             <select
@@ -435,6 +438,16 @@ export default function HeaderManager({
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 />
               </label>
+              {modal === "layout" && (
+                <div className="mb-4">
+                  <HeaderFormatSelector
+                    value={draft.language ?? "bn"}
+                    onChange={(language) =>
+                      setDraft({ ...draft, language })
+                    }
+                  />
+                </div>
+              )}
               {(modal === "layout" || draft.mode === "dynamic") && (
                 <fieldset className="mb-4">
                   <legend className="mb-2 text-sm font-medium">

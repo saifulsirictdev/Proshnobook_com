@@ -198,7 +198,9 @@ export function applyHeader(
     info: { ...s.info },
     show: { ...s.show },
     header: { ...header, enabled: true },
-    ...(s.defaultHeader ? {defaultHeader:{...s.defaultHeader,enabled:false}} : {}),
+    // Keep the shared format selector in sync with the applied template's
+    // language (old templates without one default to Bangla via schema).
+    ...(s.defaultHeader ? {defaultHeader:{...s.defaultHeader,enabled:false,language:header.language ?? "bn"}} : {}),
   };
   for (const [key, [info, show]] of Object.entries(maps)) {
     const field = header.fields[key as HeaderKey];

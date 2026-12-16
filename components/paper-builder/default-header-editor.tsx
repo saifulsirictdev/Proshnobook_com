@@ -13,6 +13,7 @@ import type { PaperItem, PaperSettings } from "@/lib/paper-builder";
 import DefaultHeaderPreview, {
   defaultHeaderLabels,
 } from "./default-header-preview";
+import { HeaderFormatSelector } from "./header-manager";
 
 function InlineField({
   name,
@@ -105,7 +106,11 @@ export default function DefaultHeaderEditor({
     try {
       const next = {
         ...withDefaultHeader(s, true),
-        defaultHeader: { enabled: true, overrides },
+        defaultHeader: {
+          enabled: true,
+          language: s.defaultHeader?.language ?? s.header.language ?? "bn",
+          overrides,
+        },
       };
       const result = await onSave(next);
       if (result.ok) {
@@ -169,6 +174,20 @@ export default function DefaultHeaderEditor({
           </fieldset>
           {editing && (
             <div className="default-header-actions space-y-3" data-noprint>
+              <HeaderFormatSelector
+                value={s.defaultHeader?.language ?? s.header.language ?? "bn"}
+                onChange={(language) =>
+                  update({
+                    ...s,
+                    header: { ...s.header, language },
+                    defaultHeader: {
+                      enabled: true,
+                      overrides: s.defaultHeader?.overrides ?? {},
+                      language,
+                    },
+                  })
+                }
+              />
               <div
                 className="flex flex-wrap gap-2"
                 aria-label="স্বয়ংক্রিয় তথ্য পুনরুদ্ধার"
