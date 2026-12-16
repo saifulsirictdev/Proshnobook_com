@@ -161,3 +161,18 @@ test("shared view has six ordered rows/fields, safe plain text and same editing 
   );
   assert.equal((edited.match(/<textarea/g) || []).length, 6);
 });
+test("madrasa category codes print as Bangla class labels, general labels unchanged", () => {
+  const { paperClassLabel } = require("../lib/default-paper-header.ts");
+  assert.equal(paperClassLabel("Madrasa class_6_8"), "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি");
+  assert.equal(paperClassLabel("Madrasa class_9_10"), "দাখিল ৯ম - ১০ম শ্রেণি");
+  assert.equal(paperClassLabel("Madrasa class_11_12"), "আলিম ১১শ - ১২শ শ্রেণি");
+  assert.equal(paperClassLabel("Class 8"), "অষ্টম শ্রেণি");
+  assert.equal(paperClassLabel("SSC"), "SSC");
+  assert.equal(paperClassLabel("দাখিল ৬ষ্ঠ - ৮ম শ্রেণি"), "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি");
+  const s = withDefaultHeader(defaults());
+  s.info.cls = "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি";
+  const h = resolveDefaultHeader(s, [
+    { id: "a", text: "A", type: "SHORT", category: "Madrasa class_6_8", subject: "আরবি ১ম পত্র" },
+  ]);
+  assert.equal(h.className, "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি");
+});

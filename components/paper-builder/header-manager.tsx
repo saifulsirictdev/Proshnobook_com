@@ -16,7 +16,7 @@ import {
 } from "@/lib/paper-header";
 import type { PaperSettings } from "@/lib/paper-builder";
 import HeaderPreview from "./header-preview";
-import {withDefaultHeader} from "@/lib/default-paper-header";
+import {paperClassLabel, withDefaultHeader} from "@/lib/default-paper-header";
 const input =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-green-500";
 export default function HeaderManager({
@@ -100,7 +100,7 @@ export default function HeaderManager({
       const mappings = {
         institute: s.info.inst,
         program: s.info.exam,
-        class: s.info.cls,
+        class: paperClassLabel(s.info.cls),
         subject: s.info.subject,
         subjectCode: s.info.code,
         time: s.info.minutes,

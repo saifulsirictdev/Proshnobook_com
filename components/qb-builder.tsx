@@ -35,6 +35,7 @@ import HeaderManager from "@/components/paper-builder/header-manager";
 import DefaultHeaderEditor from "@/components/paper-builder/default-header-editor";
 import DocxQuestionImport from "@/components/docx-question-import";
 import {
+  paperClassLabel,
   resolveDefaultHeader,
   withDefaultHeader,
 } from "@/lib/default-paper-header";
@@ -734,9 +735,14 @@ export default function QbBuilder({
       : {
           ...s.info,
           cls:
-            s.info.cls ||
+            paperClassLabel(s.info.cls) ||
             Array.from(
-              new Set(data.map((q) => q.category).filter(Boolean)),
+              new Set(
+                data
+                  .map((q) => q.category)
+                  .filter(Boolean)
+                  .map((category) => paperClassLabel(category as string)),
+              ),
             ).join(", "),
           subject:
             s.info.subject ||

@@ -17,8 +17,18 @@ export type DefaultPaperHeader = z.infer<typeof defaultPaperHeaderSchema>;
 const bn = (v: string | number) =>
   String(v).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
 const grades = ["ষষ্ঠ", "সপ্তম", "অষ্টম", "নবম", "দশম", "একাদশ", "দ্বাদশ"];
-function classLabel(text: string) {
-  const match = /^(?:class|grade)\s*(6|7|8|9|10|11|12)$/i.exec(text.trim());
+/** Bangla display labels for Madrasa category keys stored in the DB. */
+const madrasaClassLabels: Record<string, string> = {
+  "Madrasa class_6_8": "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি",
+  "Madrasa class_9_10": "দাখিল ৯ম - ১০ম শ্রেণি",
+  "Madrasa class_11_12": "আলিম ১১শ - ১২শ শ্রেণি",
+};
+/** Paper-header class label: never print a raw category code. */
+export function paperClassLabel(text: string) {
+  const trimmed = text.trim();
+  const madrasa = madrasaClassLabels[trimmed];
+  if (madrasa) return madrasa;
+  const match = /^(?:class|grade)\s*(6|7|8|9|10|11|12)$/i.exec(trimmed);
   return match ? `${grades[Number(match[1]) - 6]} শ্রেণি` : text;
 }
 function subjectLabel(text: string) {
@@ -75,8 +85,8 @@ export function automaticDefaultHeader(
     institute: s.info.inst.trim() || "প্রশ্নবুক.কম উচ্চ বিদ্যালয় ও কলেজ",
     exam: s.info.exam.trim() || "অর্ধ বার্ষিক/বার্ষিক পরীক্ষা -২০২৭",
     className:
-      unique(items, "category").map(classLabel).join(" / ") ||
-      s.info.cls.trim() ||
+      unique(items, "category").map(paperClassLabel).join(" / ") ||
+      paperClassLabel(s.info.cls.trim()) ||
       "শ্রেণি নির্ধারিত নয়",
     subject:
       unique(items, "subject").map(subjectLabel).join(" / ") ||
