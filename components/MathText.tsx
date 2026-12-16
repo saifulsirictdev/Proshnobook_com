@@ -2,7 +2,7 @@
 
 import React from "react";
 import { questionBlocks } from "@/lib/question-tables";
-import { isArabicText } from "@/lib/arabic-rtl";
+import { directedLines, isArabicText, lineDirection, needsPerLineDirection } from "@/lib/arabic-rtl";
 // @ts-ignore
 import katex from "katex";
 
@@ -31,6 +31,32 @@ export default function MathText({ text, className = "" }: MathTextProps) {
     </span>;
   }
 
+  // Mixed Bengali+Arabic text (Arabic 2nd paper): direction per line, so
+  // Bengali instruction lines read LTR with Arabic terms in place, while
+  // Arabic-only lines (headings, passages) stay RTL/right-aligned.
+  // Pure-Arabic text (Arabic 1st paper) has no Bengali, never enters this
+  // branch, and keeps the legacy whole-block RTL rendering unchanged.
+  if (needsPerLineDirection(text) && text.includes("\n")) {
+    return (
+      <span className={`inline-math-wrapper ${className}`} style={{ display: "block" }}>
+        {directedLines(text).map((line, i) => (
+          <span
+            key={i}
+            dir={line.dir}
+            style={{
+              display: "block",
+              textAlign: line.dir === "rtl" ? "right" : "left",
+              unicodeBidi: "isolate",
+              whiteSpace: "pre-wrap",
+            }}
+          >
+            {line.text ? <MathText text={line.text} /> : " "}
+          </span>
+        ))}
+      </span>
+    );
+  }
+
   // 🎯 ১. আবৃত্ত দশমিক / পৌনঃপুনিক ডট (\u0307) থাকলে KaTeX \dot{} এ রূপান্তর (বক্স দূর করার ম্যাজিক)
   let preparedText = text
     .replace(/([০-৯\d])\s*[\u0307\u0308\u02D9\u0358]/gu, (_, d) => `$\\dot{${d}}$`)
@@ -45,8 +71,13 @@ export default function MathText({ text, className = "" }: MathTextProps) {
   // ৩. $...$ (ম্যাথ ফর্মুলা) এবং সাধারণ টেক্সট আলাদা করে রেন্ডার
   const parts = preparedText.split(/(\$[^$]+\$)/g);
 
+  const mixed = needsPerLineDirection(text);
   return (
-    <span className={`inline-math-wrapper ${className}`} dir={rtl ? "rtl" : undefined}>
+    <span
+      className={`inline-math-wrapper ${className}`}
+      dir={mixed ? lineDirection(text) : rtl ? "rtl" : undefined}
+      style={mixed ? { unicodeBidi: "isolate" } : undefined}
+    >
       {parts.map((part, index) => {
         if (part.startsWith("$") && part.endsWith("$")) {
           const formula = part.slice(1, -1);

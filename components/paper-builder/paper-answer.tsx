@@ -1,5 +1,6 @@
 import RichPaperText from "./rich-paper-text";
 import { answerParts, answerLines, equalitySteps } from "@/lib/paper-answers";
+import { lineDirection, needsPerLineDirection } from "@/lib/arabic-rtl";
 export default function PaperAnswer({
   explanation,
   answers,
@@ -9,9 +10,15 @@ export default function PaperAnswer({
   answers?: Record<string, string>;
   cq?: boolean;
 }) {
+  const parts = answerParts(explanation, answers, cq);
+  // Mixed Bengali+Arabic answers (Arabic 2nd paper) get per-line
+  // direction; pure-Arabic answers (Arabic 1st paper) render unchanged.
+  const perLine = needsPerLineDirection(
+    parts.map((part) => part.text).join("\n"),
+  );
   return (
     <div className="paper-answer-steps">
-      {answerParts(explanation, answers, cq).map((part, i) => (
+      {parts.map((part, i) => (
         <div className="paper-answer-part" key={i}>
           {part.label && <b className="paper-answer-label">({part.label})</b>}
           <div className="paper-answer-content">
@@ -30,6 +37,18 @@ export default function PaperAnswer({
                       </div>
                     </div>
                   ))}
+                </div>
+              ) : perLine ? (
+                <div
+                  key={j}
+                  dir={lineDirection(line)}
+                  style={{
+                    textAlign:
+                      lineDirection(line) === "rtl" ? "right" : "left",
+                    unicodeBidi: "isolate",
+                  }}
+                >
+                  <RichPaperText text={line} />
                 </div>
               ) : (
                 <div key={j}>

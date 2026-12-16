@@ -29,7 +29,7 @@ import {
 } from "@/lib/default-paper-header";
 import { currentHeader, headerLabels } from "@/lib/paper-header";
 import RichPaperText from "./rich-paper-text";
-import { isArabicText } from "@/lib/arabic-rtl";
+import { hasBengaliText, isArabicText } from "@/lib/arabic-rtl";
 import { isArabicSectionPaperItem } from "@/lib/madrasa-arabic-model";
 import {
   bn,
@@ -396,12 +396,19 @@ export default function PaperPreview({
     const attachment = s.attachments[baseId] || s.attachments[q.id];
     const image = safeImage(attachment?.image || "");
     const marked = s.cfg.format === "qa" || s.cfg.format === "sug";
-    // Arabic (madrasa) questions render right-to-left.
-    const rtl = isArabicText(
-      [q.text, q.stimulus, ...Object.values(q.options || {}), ...Object.values(q.subQuestions || {})]
-        .filter(Boolean)
-        .join(" "),
-    );
+    // Pure-Arabic (madrasa) questions render right-to-left as a block —
+    // Arabic 1st paper stays exactly as before. Items mixing Bengali
+    // instructions with Arabic (Arabic 2nd paper) must NOT be forced RTL
+    // at block level; MathText gives those lines their own direction.
+    const itemText = [
+      q.text,
+      q.stimulus,
+      ...Object.values(q.options || {}),
+      ...Object.values(q.subQuestions || {}),
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const rtl = isArabicText(itemText) && !hasBengaliText(itemText);
     return (
       <div
         data-question-id={q.id}
