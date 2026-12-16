@@ -129,8 +129,6 @@ export default function ArabicSectionImportWorkspace() {
             aria-pressed={category === value}
             onClick={() => {
               setCategory(value);
-              // দাখিল ৯-১০ section import is আরবি ১ম পত্র only.
-              if (value === "Madrasa class_9_10") setPaper("1st");
               setCheck(null);
               setResult(null);
             }}
@@ -148,12 +146,10 @@ export default function ArabicSectionImportWorkspace() {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold text-slate-700">কোন পত্র?</span>
         {(
-          (category === "Madrasa class_9_10"
-            ? [["1st", "আরবি ১ম পত্র"]]
-            : [
-                ["1st", "আরবি ১ম পত্র"],
-                ["2nd", "আরবি ২য় পত্র"],
-              ]) as [ArabicImportPaper, string][]
+          [
+            ["1st", "আরবি ১ম পত্র"],
+            ["2nd", "আরবি ২য় পত্র"],
+          ] as [ArabicImportPaper, string][]
         ).map(([value, label]) => (
           <button
             key={value}

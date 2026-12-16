@@ -28,8 +28,8 @@ const inputSchema = z
   .object({
     action: z.enum(["check", "import"]),
     json: z.string().min(1).max(2_000_000),
-    // UI-selected class (Madrasa class_6/7/8, class_9_10 for ১ম পত্র);
-    // legacy files need class 8.
+    // UI-selected class (Madrasa class_6/7/8 or class_9_10, both
+    // papers); legacy files need class 8.
     category: z.string().max(60).optional(),
   })
   .strict();

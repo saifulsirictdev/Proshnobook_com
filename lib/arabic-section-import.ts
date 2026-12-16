@@ -2,6 +2,7 @@ import {
   ARABIC_1ST_68_SUBJECT,
   ARABIC_1ST_910_SUBJECT,
   ARABIC_2ND_68_SUBJECT,
+  ARABIC_2ND_910_SUBJECT,
   ARABIC_8_CATEGORY,
   ARABIC_910_CATEGORY,
   ARABIC_SECTION_CATEGORIES,
@@ -13,7 +14,7 @@ import { MADRASA_LEGACY_68_CATEGORY } from "./madrasa-data";
 
 /**
  * Admin import of whole-section items for দাখিল ৬ষ্ঠ/৭ম/৮ম (separate
- * classes) আরবি ১ম ও ২য় পত্র and দাখিল ৯ম-১০ম আরবি ১ম পত্র
+ * classes) আরবি ১ম ও ২য় পত্র and দাখিল ৯ম-১০ম আরবি ১ম ও ২য় পত্র
  * (owner requests 2026-12-16). SAIFUL authors one JSON file
  * following the section templates; each item is one whole section set
  * (question text + full answer) and becomes an approved SQ question-bank
@@ -23,8 +24,8 @@ import { MADRASA_LEGACY_68_CATEGORY } from "./madrasa-data";
  * Format (১ম পত্র — existing files keep working unchanged):
  * {
  *   "category": "Madrasa class_8",            // optional; class_6/7/8 or
- *                                             // class_9_10 (৯-১০, ১ম পত্র
- *                                             // only), must match UI class.
+ *                                             // class_9_10 (৯-১০, both
+ *                                             // papers), must match UI class.
  *                                             // Legacy "Madrasa class_6_8"
  *                                             // accepted only with UI
  *                                             // class 8 (its stock's home).
@@ -34,13 +35,18 @@ import { MADRASA_LEGACY_68_CATEGORY } from "./madrasa-data";
  *     { "section": "(ب) النص غير المدروس (১৮ নম্বর)", "question": "...", "answer": "..." }
  *   ]
  * }
- * Format (২য় পত্র, ৬-৮ only): same shape with "paper": "2nd" and/or the
+ * Format (২য় পত্র, ৬-৮): same shape with "paper": "2nd" and/or the
  * ২য় পত্র subject; section keys "qawaid" (الف القواعد ৩০), "ikhtibar"
  * (ب اختبار القواعد ৩০), "tarjama" (ج الترجمة والإنشاء ৪০).
  * Format (দাখিল ৯-১০ ১ম পত্র): "category": "Madrasa class_9_10" plus the
  * ১ম পত্র subject; section keys "alif"/"ba"/"jim"/"dal"/"ha" for the
  * five ২০-mark sections (category+subject disambiguate the shared
  * alif..dal keys from class 6-8).
+ * Format (দাখিল ৯-১০ ২য় পত্র): "category": "Madrasa class_9_10" plus
+ * "paper": "2nd" (the ২য় পত্র subject string is identical across
+ * classes, so category+paper pin the class); section keys "qawaid"
+ * (الف القواعد ৫৫) and "tarjama" (ب الترجمة والإنشاء ৪৫) — no
+ * "ikhtibar" key here, اختبار القواعد lives inside the qawaid item.
  * An item may carry "autoModelEligible": false for note-source single
  * questions (chapter selection only, never Auto Model); true or absent
  * means a full-section item Auto Model may assemble.
@@ -62,6 +68,8 @@ export const ARABIC_2ND_SECTION_KEYS = [
   "ikhtibar",
   "tarjama",
 ] as const;
+/** দাখিল ৯-১০ ২য় পত্র keys (subset of the ৬-৮ ২য় keys, no ikhtibar). */
+export const ARABIC_2ND_910_SECTION_KEYS = ["qawaid", "tarjama"] as const;
 export const ARABIC_SECTION_KEYS = [
   ...ARABIC_1ST_910_SECTION_KEYS,
   ...ARABIC_2ND_SECTION_KEYS,
@@ -165,22 +173,26 @@ export function resolveArabicSection(
   if (typeof value !== "string") return null;
   const raw = value.trim();
   if (paper && category) return resolveInPaper(paper, raw, category);
+  // Paper only: class-8 sections first, then ৯-১০ (its exact topics/ids
+  // and "ha" only resolve there; shared keys stay class-8 without a
+  // category, so a bare "qawaid" can never land in ৯-১০ by accident).
   if (paper)
     return (
       resolveInPaper(paper, raw) ??
-      (paper === "1st" ? resolveInPaper(paper, raw, ARABIC_910_CATEGORY) : null)
+      resolveInPaper(paper, raw, ARABIC_910_CATEGORY)
     );
+  // Category only: both papers exist in every import category now
+  // (৬/৭/৮ and ৯-১০, ১ম + ২য়), so try ১ম then ২য় under that class.
   if (category)
     return (
       resolveInPaper("1st", raw, category) ??
-      (category === ARABIC_910_CATEGORY
-        ? null
-        : resolveInPaper("2nd", raw, category))
+      resolveInPaper("2nd", raw, category)
     );
   return (
     resolveInPaper("1st", raw) ??
     resolveInPaper("2nd", raw) ??
-    resolveInPaper("1st", raw, ARABIC_910_CATEGORY)
+    resolveInPaper("1st", raw, ARABIC_910_CATEGORY) ??
+    resolveInPaper("2nd", raw, ARABIC_910_CATEGORY)
   );
 }
 
@@ -211,8 +223,11 @@ function paperFromSubject(subject: unknown): ArabicImportPaper | null {
     subject === "আরবি ১ম পত্র"
   )
     return "1st";
+  // ২য় পত্র subject string is identical for ৬/৭/৮, ৯-১০ and Alim, so
+  // this only yields the paper — the class must come from category/UI.
   if (
     subject === ARABIC_2ND_68_SUBJECT ||
+    subject === ARABIC_2ND_910_SUBJECT ||
     subject === "আরবি ২য় পত্র" || subject === "আরবি ২য় পত্র"
   )
     return "2nd";
@@ -304,7 +319,7 @@ export function parseArabicSectionImport(
       const subjectPaper = paperFromSubject(obj.subject);
       if (!subjectPaper)
         errors.push(
-          `বিষয় মিলছে না: এই import শুধু "${ARABIC_1ST_68_SUBJECT}" অথবা "${ARABIC_2ND_68_SUBJECT}"-এর জন্য।`,
+          `বিষয় মিলছে না: এই import শুধু আরবি ১ম পত্র ("${ARABIC_1ST_910_SUBJECT}") অথবা আরবি ২য় পত্র ("${ARABIC_2ND_910_SUBJECT}")-এর জন্য।`,
         );
       else if (declaredPaper && declaredPaper !== subjectPaper)
         errors.push("paper আর subject মিলছে না — একই পত্রের তথ্য দিন।");
@@ -331,7 +346,9 @@ export function parseArabicSectionImport(
   // Paper: declared wins; otherwise infer from the first recognisable
   // section (default ১ম পত্র, so old files without subject/paper work).
   // Category disambiguates shared keys: alif..dal under class_9_10 are
-  // the five ২০-mark sections, under class_6/7/8 the ৩২/১৮/২০/৩০ ones.
+  // the five ২০-mark sections, under class_6/7/8 the ৩২/১৮/২০/৩০ ones;
+  // qawaid/tarjama under class_9_10 are the ৫৫/৪৫ sections, under
+  // class_6/7/8 the ৩০/৪০ ones (ikhtibar exists only in ৬/৭/৮).
   if (declaredPaper) paper = declaredPaper;
   else {
     for (const raw of rawItems) {
@@ -348,11 +365,6 @@ export function parseArabicSectionImport(
       }
     }
   }
-  // দাখিল ৯-১০ section import is আরবি ১ম পত্র only; ২য় পত্র unchanged.
-  if (category === ARABIC_910_CATEGORY && paper === "2nd")
-    errors.push(
-      "দাখিল ৯ম-১০ম শ্রেণিতে এই import শুধু আরবি ১ম পত্রের জন্য — আরবি ২য় পত্রের section import এখানে হবে না। শ্রেণি অথবা পত্র ঠিক করুন।",
-    );
   const config = arabicSectionConfigFor(paper, category);
   const keyList = keysFor(paper, category).join('", "');
 
@@ -373,10 +385,12 @@ export function parseArabicSectionImport(
       const other = resolveArabicSection(obj.section ?? obj.topic);
       errors.push(
         other && other.category === ARABIC_910_CATEGORY && category !== ARABIC_910_CATEGORY
-          ? `${label}: এই section দাখিল ৯ম-১০ম আরবি ১ম পত্রের (যেমন "ha"), কিন্তু ফাইলের শ্রেণি "${category}"। উপরে দাখিল ৯ম-১০ম বাছুন এবং ফাইলে "category": "Madrasa class_9_10" দিন।`
+          ? `${label}: এই section দাখিল ৯ম-১০ম আরবি ${other.paper === "1st" ? "১ম" : "২য়"} পত্রের, কিন্তু ফাইলের শ্রেণি "${category}"। উপরে দাখিল ৯ম-১০ম বাছুন এবং ফাইলে "category": "Madrasa class_9_10" দিন।`
           : other && other.paper !== paper
             ? `${label}: এই section ${other.paper === "1st" ? "১ম" : "২য়"} পত্রের, কিন্তু ফাইলটি ${paper === "1st" ? "১ম" : "২য়"} পত্রের। এক ফাইলে এক পত্রের item দিন।`
-            : `${label}: section চেনা যাচ্ছে না। "${keyList}" অথবা হুবহু topic নাম দিন।`,
+            : other && category === ARABIC_910_CATEGORY
+              ? `${label}: এই section দাখিল ৬ষ্ঠ/৭ম/৮ম শ্রেণির (যেমন "ikhtibar" শুধু ৬-৮-এর ২য় পত্রে আছে), দাখিল ৯ম-১০ম-এ নয়। ৯ম-১০ম ২য় পত্রের section শুধু "qawaid" (৫৫) আর "tarjama" (৪৫)।`
+              : `${label}: section চেনা যাচ্ছে না। "${keyList}" অথবা হুবহু topic নাম দিন।`,
       );
       return;
     }
@@ -561,8 +575,42 @@ function arabic1st910SectionImportTemplate(): string {
   return JSON.stringify(example, null, 2);
 }
 
+/** দাখিল ৯-১০ আরবি ২য় পত্র template: الف القواعد ৫৫ (قسم الصرف ১৫ +
+ * قسم النحو ২৫ + اختبار القواعد ১৫) · ب الترجمة والإنشاء ৪৫ (অনুবাদ
+ * ১০+১০ + رسالة/عريضة ১০ + مقالة ১৫), board structure 2016-2020.
+ * Board full-section items keep "autoModelEligible": true (or omit
+ * it); note single questions use false. Placeholder text is rejected
+ * by the parser. */
+function arabic2nd910SectionImportTemplate(): string {
+  const example = {
+    category: ARABIC_910_CATEGORY,
+    subject: ARABIC_2ND_910_SUBJECT,
+    paper: "2nd",
+    items: [
+      {
+        section: "qawaid",
+        autoModelEligible: true,
+        question:
+          "(الف) القواعد\nالدرجات: ٥٥\n١- أجب بالعربية عن الأسئلة التالية من قسم الصرف (ثلاثة فقط): ٥×٣=١٥\n(الف) [প্রশ্ন ১]؟\n(ب) [প্রশ্ন ২]؟\n(ج) [প্রশ্ন ৩]؟\n(د) [প্রশ্ন ৪]؟\n\n٢- أجب بالعربية عن الأسئلة التالية من قسم النحو (خمسة فقط): ٥×٥=٢٥\n(الف) [প্রশ্ন ১]؟\n(ب) [প্রশ্ন ২]؟\n(ج) [প্রশ্ন ৩]؟\n(د) [প্রশ্ন ৪]؟\n(ه) [প্রশ্ন ৫]؟\n(و) [প্রশ্ন ৬]؟\n\n٣- اختبار القواعد (ثلاثة فقط): ٥×٣=١٥\n(الف) [এখানে اختبار القواعد-এর প্রথম প্রশ্ন লিখুন]\n(ب) [এখানে দ্বিতীয় প্রশ্ন লিখুন]\n(ج) [এখানে তৃতীয় প্রশ্ন লিখুন]\n(د) [এখানে চতুর্থ প্রশ্ন লিখুন]",
+        answer:
+          "١- (الف) [উত্তর] (ب) [উত্তর] (ج) [উত্তর]\n٢- (الف) [উত্তর] (ب) [উত্তর] (ج) [উত্তর] (د) [উত্তর] (ه) [উত্তর]\n٣- (الف) [উত্তর] (ب) [উত্তর] (ج) [উত্তর]",
+      },
+      {
+        section: "tarjama",
+        autoModelEligible: true,
+        question:
+          "(ب) الترجمة والإنشاء\nالدرجات: ٤٥\n٤- ترجم من العربية إلى البنغالية (خمسة فقط): ٢×٥=١٠\n(الف) [বাক্য]\n(ب) [বাক্য]\n(ج) [বাক্য]\n(د) [বাক্য]\n(ه) [বাক্য]\n(و) [বাক্য]\n(ز) [বাক্য]\n\n٥- ترجم من البنغالية إلى العربية (خمسة فقط): ٢×٥=١٠\n(ক) [বাক্য]\n(খ) [বাক্য]\n(গ) [বাক্য]\n(ঘ) [বাক্য]\n(ঙ) [বাক্য]\n(চ) [বাক্য]\n(ছ) [বাক্য]\n\n٦- اكتب رسالة بالعربية إلى أمك تخبرها فيها عن نتيجتك في الامتحان. أو اكتب عريضة إلى مدير المدرسة تطلب فيها إجازة ثلاثة أيام: ١٠×١=١٠\n\n٧- اكتب مقالة من الموضوعات التالية (واحدة فقط): ١٥×١=١٥\n(الف) [বাক্য]\n(ب) [বাক্য]\n(ج) [বাক্য]",
+        answer:
+          "٤- (الف) [উত্তর] (ب) [উত্তর] (ج) [উত্তর] (د) [উত্তর] (ه) [উত্তর]\n٥- (ক) [উত্তর] (খ) [উত্তর] (গ) [উত্তর] (ঘ) [উত্তর] (ঙ) [উত্তর]\n٦- [উত্তর]\n٧- [উত্তর]",
+      },
+    ],
+  };
+  return JSON.stringify(example, null, 2);
+}
+
 /** Downloadable template for the chosen paper (default ১ম পত্র).
- * দাখিল ৯-১০ always gets its five-section ১ম পত্র template. */
+ * দাখিল ৯-১০ gets its own template per paper (১ম: five ২০-mark
+ * sections; ২য়: الف ৫৫ + ب ৪৫). */
 export function arabicSectionImportTemplate(
   paper: ArabicImportPaper = "1st",
   category: string = ARABIC_8_CATEGORY,
@@ -573,7 +621,9 @@ export function arabicSectionImportTemplate(
     ? category
     : ARABIC_8_CATEGORY;
   if (chosen === ARABIC_910_CATEGORY)
-    return arabic1st910SectionImportTemplate();
+    return paper === "2nd"
+      ? arabic2nd910SectionImportTemplate()
+      : arabic1st910SectionImportTemplate();
   return paper === "2nd"
     ? arabic2ndSectionImportTemplate(chosen)
     : arabic1stSectionImportTemplate(chosen);
@@ -590,14 +640,16 @@ export function arabicSectionImportTemplate(
  * section heading + الدرجات line (leading), standalone قسم الانشاء.
  */
 const PAPER_HEADER_LINE =
-  /^(?:মডেল\s*টেস্ট|model\s*test|দাখিল\s+.*শ্রেণি|অষ্টম\s+শ্রেণি|ষষ্ঠ\s+শ্রেণি|সপ্তম\s+শ্রেণি|আরবি\s+(?:প্রথম|দ্বিতীয়|দ্বিতীয়|১ম|২য়|২য়)\s+পত্র|বিষয়\s*[:：]|সময়\s*[:：]|পূর্ণমান\s*[:：])/i;
+  /^(?:মডেল\s*টেস্ট|model\s*test|দাখিল\s+.*শ্রেণি|অষ্টম\s+শ্রেণি|ষষ্ঠ\s+শ্রেণি|সপ্তম\s+শ্রেণি|আরবি\s+(?:প্রথম|দ্বিতীয়|দ্বিতীয়|১ম|২য়|২য়)\s+পত্র|বিষয়\s*[:：]|সময়\s*[:：]|পূর্ণমান\s*[:：]|امتحان\s+الداخل|الوقت\s*[:：]|الدرجات\s+الكاملة\s*[:：])/i;
 // Legacy rows carry the marks on the SAME heading line, e.g.
 // "(الف) القواعد (الدرجات-٣٠)", "(ب) اختبار القواعد (الدرجات : ٣٠)",
 // "(ج) الترجمة والانشاء (الدرجات- ৪০)" (Bangla digits, no hamza), or
 // "(الف) النص المدروس / الدرجات: ٣٢" — all must strip like the cleaned
 // two-line heading, or body matching fails and re-import duplicates.
+// Board ৯-১০ ২য় headings too: "(الف) القواعد: الدرجات ٥٥" (colon
+// before الدرجات) and "(ب) الترجمة والإنشاء ٤٥" (bare marks number).
 const SECTION_HEADING_LINE =
-  /^\(?(?:الف|ب|ج|د|هـ|ه)\)?\s+(?:القواعد|اختبار\s+القواعد|الترجمة\s+(?:والإنشاء|والانشاء)|النص\s+غير\s+المدروس|النص\s+المدروس|قسم\s+النظم|النظم|اختبار\s+المفردات\s+والكتابة|اختبار\s+المفردات|اختبار\s+الكتابة)(?:\s*[/\-–]?\s*\(?\s*(?:الدرجات|الدرجة)\s*[:：\-–]?\s*[٠-٩0-9০-৯]+\s*\)?)?\s*$/;
+  /^\(?(?:الف|ب|ج|د|هـ|ه)\)?\s+(?:القواعد|اختبار\s+القواعد|الترجمة\s+(?:والإنشاء|والانشاء)|النص\s+غير\s+المدروس|النص\s+المدروس|قسم\s+النظم|النظم|اختبار\s+المفردات\s+والكتابة|اختبار\s+المفردات|اختبار\s+الكتابة)(?:\s*[:：/\-–]?\s*\(?\s*(?:(?:الدرجات|الدرجة)\s*[:：\-–]?\s*)?[٠-٩0-9০-৯]+\s*\)?)?\s*$/;
 const MARKS_LINE =
   /^\(?\s*(?:الدرجات|الدرجة)\s*[:：\-–]?\s*[٠-٩0-9০-৯]+\s*\)?\s*$/;
 const INSHAA_LINE = /^قسم\s+(?:الانشاء|الإنشاء)\s*$/;

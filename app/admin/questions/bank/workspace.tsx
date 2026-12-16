@@ -532,7 +532,7 @@ function Editor({
     partKeys.map((k, i) => [k, partKeys.length === 3 ? [2, 4, 4][i] : i + 1]),
   );
   const parts = (draft.options.subQuestions ?? {}) as Record<string, string>;
-  // Arabic section item (৬-৮ ১ম/২য়, ৯-১০ ১ম): whole set + answer.
+  // Arabic section item (৬-৮ ও ৯-১০, ১ম/২য়): whole set + answer.
   // Written only — no MCQ type button for these subjects.
   const arabicSectionConfig = arabicSectionSubjectConfig(
     draft.category,

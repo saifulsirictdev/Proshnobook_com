@@ -9,11 +9,12 @@ import {
 
 /**
  * Arabic section written Auto Model (owner pivot 2026-12-16):
- * দাখিল ৬ষ্ঠ/৭ম/৮ম আরবি ১ম ও ২য় পত্র and দাখিল ৯ম-১০ম আরবি ১ম পত্র.
- * Like the English item blueprint: randomly pick ONE approved,
- * Auto-Model-eligible full-section item from EACH paper-section
- * category and assemble the full 100-mark model (৬-৮ ১ম: الف/ب/ج/د;
- * ২য়: الف/ب/ج; ৯-১০ ১ম: الف/ب/ج/د/هـ, each ২০). Note single
+ * দাখিল ৬ষ্ঠ/৭ম/৮ম আরবি ১ম ও ২য় পত্র and দাখিল ৯ম-১০ম আরবি ১ম ও
+ * ২য় পত্র. Like the English item blueprint: randomly pick ONE
+ * approved, Auto-Model-eligible full-section item from EACH
+ * paper-section category and assemble the full 100-mark model
+ * (৬-৮ ১ম: الف/ب/ج/د; ৬-৮ ২য়: الف/ب/ج; ৯-১০ ১ম: الف/ب/ج/د/هـ, each
+ * ২০; ৯-১০ ২য়: الف ৫৫ + ب ৪৫). Note single
  * questions (autoModelEligible=false) are never picked.
  * No AI, no quota, no partial model: a section without an approved
  * item stops the model and names the missing section(s).

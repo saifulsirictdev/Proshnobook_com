@@ -75,8 +75,15 @@ export const MADRASA_ARABIC_NO_MODEL_MESSAGE =
  * options._provenance.autoModelEligible=false (set at import) and
  * Auto Model assembly only picks eligible full-section items. Rows
  * without that marker (board full sections, admin manual adds) are
- * eligible by default. দাখিল ৯-১০ আরবি ২য় পত্র is unchanged
- * (ready-JSON rule).
+ * eligible by default.
+ *
+ * Owner extension 2026-12-16 night — দাখিল ৯ম-১০ম আরবি ২য় পত্র joins
+ * the same system with TWO sections (board papers 2016-2020 identical,
+ * পূর্ণমান ১০০, সময় ৩ ঘণ্টা, written only, no MCQ): الف القواعد ৫৫
+ * (قسم الصرف ১৫ + قسم النحو ২৫ + اختبار القواعد ১৫ inside the one
+ * section item) · ب الترجمة والإنشاء ৪৫ (অনুবাদ ১০+১০ + رسالة/عريضة
+ * ১০ + مقالة ১৫). Note single questions use autoModelEligible=false
+ * exactly like ৯-১০ ১ম পত্র.
  */
 /** Classes with the section system (separate ৬ষ্ঠ/৭ম/৮ম since 2026-12-16). */
 export const ARABIC_SECTION_CATEGORIES = [
@@ -107,6 +114,16 @@ export const ARABIC_2ND_68_SUBJECT = catalogSubject(ARABIC_8_CATEGORY, [
 /** দাখিল ৯-১০ আরবি ১ম পত্র subject, verbatim from the catalog. */
 export const ARABIC_1ST_910_SUBJECT = catalogSubject(ARABIC_910_CATEGORY, [
   "আরবি ১ম পত্র",
+]);
+/**
+ * দাখিল ৯-১০ আরবি ২য় পত্র subject, verbatim from the catalog. The
+ * string is identical to the class 6/7/8 (and Alim) ২য় পত্র subject —
+ * only the (category, subject) pair distinguishes them, never key on
+ * the subject alone.
+ */
+export const ARABIC_2ND_910_SUBJECT = catalogSubject(ARABIC_910_CATEGORY, [
+  "আরবি ২য় পত্র",
+  "আরবি ২য় পত্র",
 ]);
 
 export type ArabicSection = {
@@ -194,6 +211,27 @@ export const ARABIC_1ST_910_SECTIONS: readonly ArabicSection[] = [
   },
 ];
 
+/**
+ * দাখিল ৯-১০ আরবি ২য় পত্র: two sections, الف→ب. Topics deliberately
+ * differ from the class 6/7/8 ২য় পত্র topics (৫৫/৪৫ vs ৩০/৩০/৪০, and
+ * tarjama is ب here, ج there) so topic matching can never cross-match
+ * classes even though the subject string is identical.
+ */
+export const ARABIC_2ND_910_SECTIONS: readonly ArabicSection[] = [
+  {
+    id: "d910_ar2_sec_qawaid",
+    key: "qawaid",
+    topic: "(الف) القواعد (৫৫ নম্বর)",
+    marks: 55,
+  },
+  {
+    id: "d910_ar2_sec_tarjama",
+    key: "tarjama",
+    topic: "(ب) الترجمة والإنشاء (৪৫ নম্বর)",
+    marks: 45,
+  },
+];
+
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
 export function banglaNumber(n: number): string {
   return String(n).replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
@@ -239,14 +277,23 @@ export function arabicSectionConfigFor(
   paper: "1st" | "2nd",
   category: string,
 ): ArabicSectionSubjectConfig {
-  // দাখিল ৯-১০: only আরবি ১ম পত্র is section-assembled (five sections);
-  // its ২য় পত্র keeps the ready-JSON rule and has no section config.
+  // দাখিল ৯-১০: both papers are section-assembled with their own
+  // sections (১ম: five ২০-mark; ২য়: الف ৫৫ + ب ৪৫). The explicit
+  // ২য় branch must come before the class 6/7/8 fallback below, or
+  // ৯-১০ ২য় would silently inherit the class-8 ৩০/৩০/৪০ sections.
   if (category === ARABIC_910_CATEGORY && paper === "1st")
     return sectionConfig(
       paper,
       category,
       ARABIC_1ST_910_SUBJECT,
       ARABIC_1ST_910_SECTIONS,
+    );
+  if (category === ARABIC_910_CATEGORY && paper === "2nd")
+    return sectionConfig(
+      paper,
+      category,
+      ARABIC_2ND_910_SUBJECT,
+      ARABIC_2ND_910_SECTIONS,
     );
   return sectionConfig(
     paper,
@@ -268,12 +315,17 @@ export const ARABIC_1ST_910_CONFIG = arabicSectionConfigFor(
   "1st",
   ARABIC_910_CATEGORY,
 );
+export const ARABIC_2ND_910_CONFIG = arabicSectionConfigFor(
+  "2nd",
+  ARABIC_910_CATEGORY,
+);
 export const ARABIC_SECTION_SUBJECTS: readonly ArabicSectionSubjectConfig[] = [
   ...ARABIC_SECTION_CATEGORIES.flatMap((category) => [
     arabicSectionConfigFor("1st", category),
     arabicSectionConfigFor("2nd", category),
   ]),
   ARABIC_1ST_910_CONFIG,
+  ARABIC_2ND_910_CONFIG,
 ];
 
 export const ARABIC_1ST_68_TOTAL_MARKS = ARABIC_1ST_68_CONFIG.totalMarks;
@@ -319,6 +371,13 @@ export function isArabic1st910SectionSubject(
   subject: string,
 ): boolean {
   return category === ARABIC_910_CATEGORY && subject === ARABIC_1ST_910_SUBJECT;
+}
+
+export function isArabic2nd910SectionSubject(
+  category: string,
+  subject: string,
+): boolean {
+  return category === ARABIC_910_CATEGORY && subject === ARABIC_2ND_910_SUBJECT;
 }
 
 /**
@@ -469,8 +528,9 @@ export type ArabicSectionPick =
 
 /**
  * Pick one random ELIGIBLE full-section item per section, preserving
- * section order (الف→ب→ج→د for ৬-৮ ১ম পত্র, الف→ب→ج for ২য় পত্র,
- * الف→ب→ج→د→هـ for দাখিল ৯-১০ ১ম পত্র). Note items
+ * section order (الف→ب→ج→د for ৬-৮ ১ম পত্র, الف→ب→ج for ৬-৮ ২য় পত্র,
+ * الف→ب→ج→د→هـ for দাখিল ৯-১০ ১ম পত্র, الف→ب for ৯-১০ ২য় পত্র).
+ * Note items
  * (autoModelEligible=false) never enter the pool, so a section holding
  * only note questions is reported missing like an empty section.
  */

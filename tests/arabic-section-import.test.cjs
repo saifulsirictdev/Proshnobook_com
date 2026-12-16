@@ -408,21 +408,25 @@ test("dakhil 9-10 arabic 1st file: category+subject, alif..ha keys, counts", () 
     { category: "Madrasa class_8" },
   );
   assert.equal(class8.items[0].topic, "(د) اختبار المفردات والكتابة (৩০ নম্বর)");
-  // UI/file category mismatch and ৯-১০ ২য় পত্র are Bengali errors.
+  // UI/file category mismatch is a Bengali error.
   const mismatch = imp.parseArabicSectionImport(
     { category: "Madrasa class_9_10", items: [item("ha", 1)] },
     { category: "Madrasa class_8" },
   );
   assert.ok(mismatch.errors.some((e) => e.includes("শ্রেণি মিলছে না")));
+  // ৯-১০ ২য় পত্র imports too now: qawaid is the ৫৫-mark section here.
   const second = imp.parseArabicSectionImport(
     {
       category: "Madrasa class_9_10",
-      subject: arabic.ARABIC_2ND_68_SUBJECT,
+      subject: arabic.ARABIC_2ND_910_SUBJECT,
       items: [item("qawaid", 1)],
     },
     { category: "Madrasa class_9_10" },
   );
-  assert.ok(second.errors.some((e) => e.includes("৯ম-১০ম") && e.includes("১ম পত্র")));
+  assert.deepEqual(second.errors, []);
+  assert.equal(second.paper, "2nd");
+  assert.equal(second.items[0].topic, "(الف) القواعد (৫৫ নম্বর)");
+  assert.equal(second.items[0].marks, 55);
   // "ha" without the ৯-১০ category names the right class.
   const haWrongClass = imp.parseArabicSectionImport(
     { items: [item("ha", 1)] },
@@ -555,4 +559,202 @@ test("9-10 heading lines strip for body matching (قسم النظم/المفرد
       imp.sectionBodyKey(body),
       heading,
     );
+});
+
+test("dakhil 9-10 arabic 2nd file: category+paper, qawaid/tarjama, counts", () => {
+  const parsed = imp.parseArabicSectionImport(
+    JSON.stringify({
+      category: "Madrasa class_9_10",
+      subject: arabic.ARABIC_2ND_910_SUBJECT,
+      paper: "2nd",
+      items: [
+        item("qawaid", 1),
+        item("tarjama", 1),
+        item(arabic.ARABIC_2ND_910_SECTIONS[1].topic, 2),
+        item("d910_ar2_sec_qawaid", 2),
+        { ...item("qawaid", 3), autoModelEligible: false },
+      ],
+    }),
+    { category: "Madrasa class_9_10" },
+  );
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.paper, "2nd");
+  assert.equal(parsed.category, "Madrasa class_9_10");
+  assert.equal(parsed.subject, arabic.ARABIC_2ND_910_SUBJECT);
+  assert.deepEqual(parsed.counts, { qawaid: 3, tarjama: 2 });
+  assert.deepEqual(
+    parsed.items.map((i) => [i.topic, i.marks, i.autoModelEligible]),
+    [
+      ["(الف) القواعد (৫৫ নম্বর)", 55, true],
+      ["(ب) الترجمة والإنشاء (৪৫ নম্বর)", 45, true],
+      ["(ب) الترجمة والإنشاء (৪৫ নম্বর)", 45, true],
+      ["(الف) القواعد (৫৫ নম্বর)", 55, true],
+      ["(الف) القواعد (৫৫ নম্বর)", 55, false],
+    ],
+  );
+  // Paper inferred from category + keys alone (no paper/subject field).
+  const inferred = imp.parseArabicSectionImport(
+    { category: "Madrasa class_9_10", items: [item("tarjama", 9)] },
+    { category: "Madrasa class_9_10" },
+  );
+  assert.deepEqual(inferred.errors, []);
+  assert.equal(inferred.paper, "2nd");
+  assert.equal(inferred.items[0].marks, 45);
+  // Same keys under class 8 still mean the ৩০/৪০ sections.
+  const class8 = imp.parseArabicSectionImport(
+    { category: "Madrasa class_8", paper: "2nd", items: [item("qawaid", 9), item("tarjama", 9)] },
+    { category: "Madrasa class_8" },
+  );
+  assert.deepEqual(
+    class8.items.map((i) => [i.topic, i.marks]),
+    [
+      ["(الف) القواعد (৩০ নম্বর)", 30],
+      ["(ج) الترجمة والإنشاء (৪০ নম্বর)", 40],
+    ],
+  );
+  // "ikhtibar" does not exist in ৯-১০ ২য়: Bengali error naming ৫৫/৪৫.
+  const ikhtibar = imp.parseArabicSectionImport(
+    { category: "Madrasa class_9_10", paper: "2nd", items: [item("ikhtibar", 1)] },
+    { category: "Madrasa class_9_10" },
+  );
+  assert.equal(ikhtibar.items.length, 0);
+  assert.ok(ikhtibar.errors.some((e) => e.includes("ikhtibar") && e.includes("৫৫")));
+  // Class-8 exact topic under ৯-১০ is rejected, not silently remapped.
+  const class8Topic = imp.parseArabicSectionImport(
+    {
+      category: "Madrasa class_9_10",
+      paper: "2nd",
+      items: [item(arabic.ARABIC_2ND_68_SECTIONS[0].topic, 1)],
+    },
+    { category: "Madrasa class_9_10" },
+  );
+  assert.equal(class8Topic.items.length, 0);
+  assert.ok(class8Topic.errors.length > 0);
+  // ৯-১০ exact topic under class 8 names the right class.
+  const topicWrongClass = imp.parseArabicSectionImport(
+    {
+      category: "Madrasa class_8",
+      paper: "2nd",
+      items: [item(arabic.ARABIC_2ND_910_SECTIONS[0].topic, 1)],
+    },
+    { category: "Madrasa class_8" },
+  );
+  assert.equal(topicWrongClass.items.length, 0);
+  assert.ok(topicWrongClass.errors.some((e) => e.includes("class_9_10") && e.includes("২য়")));
+  // UI/file category mismatch stays a Bengali error for ২য় too.
+  const mismatch = imp.parseArabicSectionImport(
+    { category: "Madrasa class_9_10", paper: "2nd", items: [item("qawaid", 1)] },
+    { category: "Madrasa class_8" },
+  );
+  assert.ok(mismatch.errors.some((e) => e.includes("শ্রেণি মিলছে না")));
+  // resolveArabicSection: bare shared key = class 8; ৯-১০ topic/id
+  // resolve to ৯-১০ even without category context.
+  assert.equal(imp.resolveArabicSection("qawaid", "2nd").category, "Madrasa class_8");
+  assert.equal(
+    imp.resolveArabicSection("(الف) القواعد (৫৫ নম্বর)", "2nd").category,
+    "Madrasa class_9_10",
+  );
+  assert.equal(
+    imp.resolveArabicSection("d910_ar2_sec_tarjama").category,
+    "Madrasa class_9_10",
+  );
+  assert.equal(
+    imp.resolveArabicSection("tarjama", undefined, "Madrasa class_9_10").marks,
+    45,
+  );
+  assert.deepEqual(imp.ARABIC_2ND_910_SECTION_KEYS, ["qawaid", "tarjama"]);
+  assert.deepEqual(imp.arabicImportPaperKeys("2nd", "Madrasa class_9_10"), [
+    "qawaid",
+    "tarjama",
+  ]);
+});
+
+test("9-10 2nd template: two sections, category/subject/paper, placeholders rejected", () => {
+  const value = JSON.parse(
+    imp.arabicSectionImportTemplate("2nd", "Madrasa class_9_10"),
+  );
+  assert.equal(value.category, "Madrasa class_9_10");
+  assert.equal(value.subject, arabic.ARABIC_2ND_910_SUBJECT);
+  assert.equal(value.paper, "2nd");
+  assert.deepEqual(
+    value.items.map((i) => i.section),
+    ["qawaid", "tarjama"],
+  );
+  assert.ok(value.items.every((i) => i.autoModelEligible === true));
+  assert.match(value.items[0].question, /الدرجات: ٥٥/);
+  assert.match(value.items[1].question, /الدرجات: ٤٥/);
+  const parsed = imp.parseArabicSectionImport(
+    imp.arabicSectionImportTemplate("2nd", "Madrasa class_9_10"),
+    { category: "Madrasa class_9_10" },
+  );
+  assert.equal(parsed.paper, "2nd");
+  assert.equal(parsed.items.length, 0);
+  assert.equal(parsed.errors.length, 2);
+  assert.deepEqual(parsed.counts, { qawaid: 0, tarjama: 0 });
+  // ৯-১০ ১ম template unchanged by the paper branch.
+  const first = JSON.parse(
+    imp.arabicSectionImportTemplate("1st", "Madrasa class_9_10"),
+  );
+  assert.deepEqual(
+    first.items.map((i) => i.section),
+    ["alif", "ba", "jim", "dal", "ha"],
+  );
+});
+
+test("9-10 2nd classify: idempotent skip, eligibility flip update, class-8 rows never match", () => {
+  const file = (eligible) =>
+    imp.parseArabicSectionImport(
+      {
+        category: "Madrasa class_9_10",
+        subject: arabic.ARABIC_2ND_910_SUBJECT,
+        paper: "2nd",
+        items: [{ ...item("qawaid", 1), autoModelEligible: eligible }],
+      },
+      { category: "Madrasa class_9_10" },
+    );
+  const row = {
+    id: "board910q",
+    category: "Madrasa class_9_10",
+    subject: arabic.ARABIC_2ND_910_SUBJECT,
+    topic: "(الف) القواعد (৫৫ নম্বর)",
+    text: file(true).items[0].question,
+    approved: true,
+    source: "ADMIN_ARABIC_SECTION_IMPORT",
+    options: { _provenance: { kind: "ARABIC_SECTION_IMPORT", autoModelEligible: true } },
+  };
+  // Exact re-import skips (idempotent); flipped flag updates in place.
+  assert.equal(imp.classifyArabicSectionImport(file(true).items, [row])[0].action, "skip");
+  const flipped = imp.classifyArabicSectionImport(file(false).items, [row])[0];
+  assert.equal(flipped.action, "update");
+  assert.equal(flipped.row.id, "board910q");
+  // Same text under class 8 / legacy grouped rows never matches ৯-১০.
+  for (const category of ["Madrasa class_8", "Madrasa class_6_8"])
+    assert.equal(
+      imp.classifyArabicSectionImport(file(true).items, [{ ...row, category }])[0].action,
+      "new",
+    );
+  // Cleaned board heading (الدرجات ٥٥ on the heading line + Arabic
+  // paper header) body-matches the two-line heading: update, no dup.
+  const body = "١- أجب بالعربية عن الأسئلة التالية من قسم الصرف (ثلاثة فقط): ٥×٣=١٥\n(الف) ما الصرف؟";
+  const boardText = `امتحان الداخل: ٢٠١٨\nالوقت: ٣ ساعات\nالدرجات الكاملة: ١٠٠\n(الف) القواعد: الدرجات ٥٥\n${body}`;
+  const cleaned = `(الف) القواعد\nالدرجات: ٥٥\n${body}`;
+  assert.equal(imp.sectionBodyKey(boardText), imp.sectionBodyKey(cleaned));
+  const tarjamaBody = "٤- ترجم من العربية إلى البنغالية (خمسة فقط): ٢×٥=١٠\n(الف) العلم نور";
+  assert.equal(
+    imp.sectionBodyKey(`(ب) الترجمة والإنشاء ٤٥\n${tarjamaBody}`),
+    imp.sectionBodyKey(`(ب) الترجمة والإنشاء\nالدرجات: ٤٥\n${tarjamaBody}`),
+  );
+  const cleanedFile = imp.parseArabicSectionImport(
+    {
+      category: "Madrasa class_9_10",
+      paper: "2nd",
+      items: [{ section: "qawaid", question: cleaned, answer: "উত্তর" }],
+    },
+    { category: "Madrasa class_9_10" },
+  );
+  const boardRow = { ...row, id: "board-heading", text: boardText };
+  assert.equal(
+    imp.classifyArabicSectionImport(cleanedFile.items, [boardRow])[0].action,
+    "update",
+  );
 });
