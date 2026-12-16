@@ -12,6 +12,7 @@ import {
   cqDivisionGroups,
   paperSectionTitle,
 } from "@/lib/paper-sections";
+import { arabicSectionPaperItems } from "@/lib/madrasa-arabic-model";
 
 export type MarketPreviewQuestion = {
   q: PaperItem;
@@ -21,6 +22,7 @@ export type MarketPreviewQuestion = {
 export type MarketPreviewSection = {
   type: string;
   title: string;
+  instruction?: string;
   questions: MarketPreviewQuestion[];
 };
 const str = (value: unknown) => (typeof value === "string" ? value : "");
@@ -102,8 +104,29 @@ export function marketPreviewModel(
         .map((q) => s.attachments[q.id]?.division || q.topic || "সাধারণ বিভাগ"),
     ),
   ];
-  const sections: MarketPreviewSection[] = PAPER_SECTION_ORDER.flatMap(
-    (type) => {
+  // Arabic section paper: configured section order in one part, no
+  // generic ক/খ-বিভাগ heading (type grouping reversed الف/ب).
+  const arabicOrdered = arabicSectionPaperItems(data);
+  const sections: MarketPreviewSection[] = arabicOrdered
+    ? [
+        {
+          type: "SHORT",
+          title: "",
+          instruction: "",
+          questions: arabicOrdered.map((q) => {
+            const opts = Object.entries(q.options || {}).filter(
+              (entry): entry is [string, string] =>
+                typeof entry[1] === "string",
+            );
+            return {
+              q,
+              opts,
+              ci: opts.findIndex(([key]) => key === q.correct),
+            };
+          }),
+        },
+      ]
+    : PAPER_SECTION_ORDER.flatMap((type) => {
       const selected = shuffled(
         data.filter((q) => q.type === type),
         base,

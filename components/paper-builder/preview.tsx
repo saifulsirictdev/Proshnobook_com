@@ -812,6 +812,9 @@ export default function PaperPreview({
     );
   }
   function sectionHeading(section: PreviewSection, id?: string) {
+    // Arabic section paper: items carry their own section headings, so
+    // the single part has no generic division title/instruction.
+    if (!section.title && !section.instruction) return null;
     const questionCount = section.questions.filter(
       (v) => !v.writtenFlow || v.writtenFlow.first,
     ).length;

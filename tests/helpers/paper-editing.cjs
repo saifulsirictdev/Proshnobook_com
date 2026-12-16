@@ -33,4 +33,8 @@ dependencies["./english/editable-text"] = dependencies[
 ] = load("lib/english/editable-text.ts");
 dependencies["./ready-text-block"] = dependencies["@/lib/ready-text-block"] =
   load("lib/ready-text-block.ts");
+// marketplace-preview -> madrasa-arabic-model -> madrasa-data (JSON catalog)
+dependencies["./madrasah-curriculum.json"] = require("../../lib/madrasah-curriculum.json");
+dependencies["./madrasa-data"] = dependencies["@/lib/madrasa-data"] =
+  load("lib/madrasa-data.ts");
 module.exports = { load, dependencies };

@@ -725,3 +725,64 @@ test("9-10 2nd section model settings: header class, 100 marks, 3 hours, 2 items
   assert.match(s.info.instr, /القواعد ৫৫/);
   assert.match(s.info.instr, /الترجمة والإنشاء ৪৫/);
 });
+
+test("paper order: configured section order regardless of stored SQ/CQ type", () => {
+  const item = (id, config, section, type) => ({
+    id,
+    category: config.category,
+    subject: config.subject,
+    topic: config.sections[section].topic,
+    type,
+  });
+  // Live FAIL 2026-12-17: 9-10 2nd ب (CQ) rendered before الف (SHORT)
+  // under generic ক/খ-বিভাগ headings. Configured order must win.
+  const c9102 = arabic.ARABIC_2ND_910_CONFIG;
+  assert.deepEqual(
+    arabic
+      .arabicSectionPaperItems([
+        item("ba", c9102, 1, "CQ"),
+        item("alif", c9102, 0, "SHORT"),
+      ])
+      .map((q) => q.id),
+    ["alif", "ba"],
+  );
+  // Class 8 both papers and 9-10 1st: reversed input, mixed types,
+  // stable within a section.
+  for (const config of [
+    arabic.ARABIC_1ST_68_CONFIG,
+    arabic.ARABIC_2ND_68_CONFIG,
+    arabic.ARABIC_1ST_910_CONFIG,
+  ]) {
+    const reversed = config.sections
+      .map((_, i) => item(`s${i}`, config, i, i % 2 ? "CQ" : "SHORT"))
+      .reverse();
+    assert.deepEqual(
+      arabic.arabicSectionPaperItems(reversed).map((q) => q.id),
+      config.sections.map((_, i) => `s${i}`),
+    );
+  }
+  const dup = [
+    item("b1", c9102, 1, "CQ"),
+    item("a1", c9102, 0, "SHORT"),
+    item("a2", c9102, 0, "CQ"),
+  ];
+  assert.deepEqual(
+    arabic.arabicSectionPaperItems(dup).map((q) => q.id),
+    ["a1", "a2", "b1"],
+  );
+  // Non-Arabic / mixed papers keep generic type grouping (null).
+  assert.equal(arabic.arabicSectionPaperItems([]), null);
+  assert.equal(
+    arabic.arabicSectionPaperItems([
+      { id: "x", category: "SSC", subject: "গণিত", topic: "বীজগণিত" },
+    ]),
+    null,
+  );
+  assert.equal(
+    arabic.arabicSectionPaperItems([
+      item("a", c9102, 0, "SHORT"),
+      { id: "x", category: "SSC", subject: "গণিত", topic: "বীজগণিত" },
+    ]),
+    null,
+  );
+});

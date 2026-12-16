@@ -4,6 +4,7 @@ import {
   resolveEnglishField,
 } from "@/lib/english/editable-text";
 import { autoModelSections } from "@/lib/auto-model-paper";
+import { arabicSectionPaperItems } from "@/lib/madrasa-arabic-model";
 import { screenPreviewScale } from "@/lib/screen-preview-scale.cjs";
 import { loadEnglishPaper } from "@/app/actions/english-paper";
 import {
@@ -635,9 +636,18 @@ export default function QbBuilder({
       );
     const base = s.seed + (s.setName === "খ" ? 7919 : 0);
     const model = autoModelSections(data, s);
+    // Arabic section paper: configured section order, never type order.
+    const arabicOrdered = model ? null : arabicSectionPaperItems(data);
     const views = model
       ? model.flatMap((p) => p.questions)
-      : PAPER_SECTION_ORDER.flatMap((type) =>
+      : arabicOrdered
+        ? arabicOrdered.map((q) => ({
+            q,
+            opts: Object.entries(q.options || {}).filter(
+              (v): v is [string, string] => typeof v[1] === "string",
+            ),
+          }))
+        : PAPER_SECTION_ORDER.flatMap((type) =>
           shuffled(
             data.filter((q) => questionType(q) === type),
             base,
@@ -777,9 +787,32 @@ export default function QbBuilder({
   function sections(setName: string) {
     const base = s.seed + (setName === "খ" ? 7919 : 0);
     const types = PAPER_SECTION_ORDER;
+    // Arabic section paper: one part in configured section order
+    // (الف→ب→…), no generic ক/খ-বিভাগ heading, whatever the stored
+    // SQ/CQ type of each section item. Other papers keep type grouping.
+    const arabicOrdered = arabicSectionPaperItems(data);
     const parts =
       autoModelSections(data, s) ??
-      types
+      (arabicOrdered
+        ? [
+            {
+              type: "SHORT",
+              title: "",
+              instruction: "",
+              questions: arabicOrdered.map((q) => {
+                const opts = Object.entries(q.options || {}).filter(
+                  (entry): entry is [string, string] =>
+                    typeof entry[1] === "string",
+                );
+                return {
+                  q,
+                  opts,
+                  ci: opts.findIndex(([key]) => key === q.correct),
+                };
+              }),
+            },
+          ]
+        : types
         .flatMap((type) => {
           const selected = shuffled(
             data.filter((q) => questionType(q) === type),
@@ -820,7 +853,7 @@ export default function QbBuilder({
             };
           });
         })
-        .filter((section) => section !== null);
+            .filter((section) => section !== null));
     if (!parts.length) return null;
     // Preserve the mature single-section layout; mixed papers share one pagination pass.
     return (

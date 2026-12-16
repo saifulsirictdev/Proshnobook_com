@@ -407,6 +407,44 @@ export function isArabicSectionPaperItem(item: {
 }
 
 /**
+ * Paper order for a whole Arabic section paper. Section items are
+ * stored as SQ/CQ rows, so the generic editor grouping by question
+ * type (CQ before SHORT) can reverse the configured section order —
+ * e.g. দাখিল ৯-১০ ২য় পত্র showed (ب) الترجمة والإنشاء (CQ) before
+ * (الف) القواعد (SHORT) under generic ক/খ-বিভাগ headings. When every
+ * item belongs to ONE section subject, return the items stably sorted
+ * by configured section order (الف→ب→…), whatever their stored type;
+ * the renderer then shows one part with no generic division heading.
+ * Any other paper (mixed subjects, non-section items) returns null
+ * and keeps the existing type grouping unchanged.
+ */
+export function arabicSectionPaperItems<
+  T extends { category?: string; subject?: string; topic?: string },
+>(items: readonly T[]): T[] | null {
+  if (!items.length) return null;
+  const config = ARABIC_SECTION_SUBJECTS.find((candidate) =>
+    items.every(
+      (item) =>
+        candidate.sections.some((s) => s.topic === item.topic) &&
+        (!item.subject || item.subject === candidate.subject) &&
+        (!item.category ||
+          item.category === candidate.category ||
+          item.category === MADRASA_LEGACY_68_CATEGORY),
+    ),
+  );
+  if (!config) return null;
+  const order = new Map(config.sections.map((s, i) => [s.topic, i]));
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort(
+      (a, b) =>
+        (order.get(a.item.topic ?? "") ?? 0) -
+          (order.get(b.item.topic ?? "") ?? 0) || a.index - b.index,
+    )
+    .map(({ item }) => item);
+}
+
+/**
  * Admin topic list for a section subject: ONLY its section topics.
  * Catalog topics are already just the sections, but DB scope topics from
  * older stock must not leak back into the list. Every other subject
