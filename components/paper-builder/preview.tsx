@@ -30,6 +30,7 @@ import {
 import { currentHeader } from "@/lib/paper-header";
 import RichPaperText from "./rich-paper-text";
 import { isArabicText } from "@/lib/arabic-rtl";
+import { isArabicSectionPaperItem } from "@/lib/madrasa-arabic-model";
 import {
   bn,
   preparePaperMath,
@@ -356,7 +357,11 @@ export default function PaperPreview({
           className="paper-question"
           style={{ paddingBottom: "0.7em", breakInside: "avoid" }}
         >
-          <b>{bn(index + 1)}। </b>
+          {isArabicSectionPaperItem(q) ? (
+            <b>{q.topic} </b>
+          ) : (
+            <b>{bn(index + 1)}। </b>
+          )}
           {mode === "omr" ? (
             labels[s.cfg.label].map((l) => `◯${l}`).join("  ")
           ) : type === "MCQ" ? (
@@ -485,17 +490,20 @@ export default function PaperPreview({
           </div>
         )}
         <div className="flex items-start gap-1.5">
-          <b
-            className="shrink-0"
-            style={{ visibility: first || startsColumn ? "visible" : "hidden" }}
-            aria-label={
-              !first && startsColumn ? `প্রশ্ন ${bn(index + 1)} চলমান` : undefined
-            }
-          >
-            {bn(String(index + 1).padStart(2, "0"))}।
-          </b>
+          {!isArabicSectionPaperItem(q) && (
+            <b
+              className="shrink-0"
+              style={{ visibility: first || startsColumn ? "visible" : "hidden" }}
+              aria-label={
+                !first && startsColumn ? `প্রশ্ন ${bn(index + 1)} চলমান` : undefined
+              }
+            >
+              {bn(String(index + 1).padStart(2, "0"))}।
+            </b>
+          )}
           <div className="min-w-0 flex-1">
             {first &&
+              !isArabicSectionPaperItem(q) &&
               s.show.marks &&
               (() => {
                 const editedMarks = (q as PaperItem & { marks?: number }).marks;

@@ -287,3 +287,28 @@ test("admin topic list for dakhil 6-8 arabic 1st keeps only the four sections", 
     merged,
   );
 });
+
+test("arabic section items are recognised for serial/badge suppression", () => {
+  const cat = arabic.ARABIC_1ST_68_CATEGORY;
+  const sub = arabic.ARABIC_1ST_68_SUBJECT;
+  for (const section of arabic.ARABIC_1ST_68_SECTIONS) {
+    assert.equal(
+      arabic.isArabicSectionPaperItem({ category: cat, subject: sub, topic: section.topic }),
+      true,
+    );
+  }
+  // Old topics, other subjects and other classes keep serial + badge.
+  assert.equal(
+    arabic.isArabicSectionPaperItem({ category: cat, subject: sub, topic: "একবচন ও বহুবচন (المفرد والجمع)" }),
+    false,
+  );
+  assert.equal(
+    arabic.isArabicSectionPaperItem({
+      category: "Madrasa class_9_10",
+      subject: "আকাইদ ও ফিকহ",
+      topic: arabic.ARABIC_1ST_68_SECTIONS[0].topic,
+    }),
+    false,
+  );
+  assert.equal(arabic.isArabicSectionPaperItem({ category: "SSC", subject: "গণিত", topic: "১. বাস্তব সংখ্যা" }), false);
+});

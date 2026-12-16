@@ -99,6 +99,25 @@ export function isArabic1st68SectionSubject(
  * older stock (e.g. একবচন ও বহুবচন) must not leak back into the list.
  * Every other subject keeps its merged catalog+DB topics unchanged.
  */
+/**
+ * A paper item that is one whole Arabic section set. Such items carry
+ * their own section heading + الدرجات line, so the paper renderer must
+ * not prefix a question serial ("০১।") or a marks badge ("[১]").
+ */
+export function isArabicSectionPaperItem(item: {
+  category?: string;
+  subject?: string;
+  topic?: string;
+}): boolean {
+  if (!ARABIC_1ST_68_SECTIONS.some((s) => s.topic === item.topic))
+    return false;
+  return (
+    item.category === ARABIC_1ST_68_CATEGORY ||
+    item.subject === ARABIC_1ST_68_SUBJECT ||
+    (!item.category && !item.subject)
+  );
+}
+
 export function restrictArabic1st68Topics(
   category: string,
   subject: string,
