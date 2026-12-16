@@ -1,0 +1,214 @@
+"use client";
+import { useRef, useState } from "react";
+import { arabicSectionImportTemplate } from "@/lib/arabic-section-import";
+
+type CheckResult = {
+  counts: Record<string, number>;
+  total: number;
+  importable: number;
+  duplicates: { index: number; topic: string }[];
+  errors: string[];
+};
+type ImportResult = {
+  imported: number;
+  skipped: number;
+  failed: number;
+  results: {
+    index: number;
+    topic: string;
+    status: "imported" | "skipped" | "failed";
+    error?: string;
+  }[];
+};
+
+const SECTION_LABELS: [string, string][] = [
+  ["alif", "(الف) النص المدروس (৩২ নম্বর)"],
+  ["ba", "(ب) النص غير المدروس (১৮ নম্বর)"],
+  ["jim", "(ج) النظم (২০ নম্বর)"],
+  ["dal", "(د) اختبار المفردات والكتابة (৩০ নম্বর)"],
+];
+
+export default function ArabicSectionImportWorkspace() {
+  const [json, setJson] = useState("");
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+  const [check, setCheck] = useState<CheckResult | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function downloadTemplate() {
+    const blob = new Blob([arabicSectionImportTemplate()], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "arabic-1st-6-8-section-template.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 2_000_000) {
+      setMessage("JSON ফাইল সর্বোচ্চ ২ MB।");
+      return;
+    }
+    setJson(await file.text());
+    setCheck(null);
+    setResult(null);
+    setMessage("");
+  }
+
+  async function call(action: "check" | "import") {
+    setBusy(action);
+    setMessage("");
+    try {
+      const res = await fetch("/api/admin/arabic-section-import", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, json }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error || "সমস্যা হয়েছে।");
+      if (action === "check") {
+        setCheck(data as CheckResult);
+        setResult(null);
+      } else {
+        setResult(data as ImportResult);
+        setCheck(null);
+        setMessage(
+          `Import শেষ: ${data.imported}টা যোগ হয়েছে (approved, live), ${data.skipped}টা বাদ (আগেই ছিল), ${data.failed}টা ব্যর্থ।`,
+        );
+      }
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "সমস্যা হয়েছে।");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const canImport =
+    !!check && check.errors.length === 0 && check.importable > 0 && !busy;
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+        দাখিল ৬ষ্ঠ–৮ম আরবি ১ম পত্রের ৪ section-এর প্রশ্ন JSON দিয়ে একসঙ্গে
+        import করুন। প্রতিটা item-এ <b>section</b> (alif / ba / jim / dal),{" "}
+        <b>question</b> (পুরো section-এর প্রশ্ন) আর <b>answer</b> (পুরো উত্তর)
+        থাকবে। এক section-এ অনেক item বা শুধু এক section-এর ফাইলও চলবে।{" "}
+        <b>Import হলেই প্রশ্ন approved হয়ে live হবে</b> এবং Auto Model-এ আসবে।
+        উত্তর ছাত্রদের প্রশ্নপত্রে দেখা যাবে না — শুধু উত্তরসহ (qa/ans) format-এ
+        আসবে।
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={downloadTemplate}
+          className="rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-700"
+        >
+          JSON template download
+        </button>
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700"
+        >
+          .json ফাইল বাছুন
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={(e) => onFile(e.target.files?.[0])}
+        />
+      </div>
+
+      <label className="block text-sm font-semibold text-slate-700">
+        JSON এখানে paste করুন
+        <textarea
+          value={json}
+          onChange={(e) => {
+            setJson(e.target.value);
+            setCheck(null);
+            setResult(null);
+          }}
+          rows={14}
+          dir="auto"
+          placeholder='{"items":[{"section":"alif","question":"...","answer":"..."}]}'
+          className="mt-1 w-full rounded-xl border border-slate-300 p-3 font-mono text-sm"
+        />
+      </label>
+
+      {message && (
+        <p role="status" className="rounded-xl bg-slate-50 p-3 text-sm">
+          {message}
+        </p>
+      )}
+
+      {check && (
+        <div className="rounded-xl border border-slate-200 p-3 text-sm">
+          <p className="font-semibold">যাচাইয়ের ফল</p>
+          <ul className="mt-2 space-y-1">
+            {SECTION_LABELS.map(([key, label]) => (
+              <li key={key}>
+                {label}: {check.counts[key] ?? 0}টা
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">
+            মোট {check.total}টা, নতুন import হবে {check.importable}টা
+            {check.duplicates.length > 0 &&
+              `, আগেই আছে বলে বাদ যাবে ${check.duplicates.length}টা`}
+            ।
+          </p>
+          {check.errors.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-red-700">
+              {check.errors.map((error, i) => (
+                <li key={i}>{error}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {result && (
+        <ul className="space-y-1 rounded-xl border border-slate-200 p-3 text-sm">
+          {result.results.map((r) => (
+            <li key={r.index}>
+              {r.index + 1} নম্বর ({r.topic}):{" "}
+              {r.status === "imported"
+                ? "যোগ হয়েছে (approved)"
+                : r.status === "skipped"
+                  ? `বাদ — ${r.error ?? "আগেই ছিল"}`
+                  : `ব্যর্থ — ${r.error ?? ""}`}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={!json.trim() || !!busy}
+          onClick={() => call("check")}
+          className="rounded-lg border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50"
+        >
+          {busy === "check" ? "যাচাই হচ্ছে…" : "আগে যাচাই করুন"}
+        </button>
+        <button
+          type="button"
+          disabled={!canImport}
+          onClick={() => call("import")}
+          className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {busy === "import" ? "Import হচ্ছে…" : "Import করুন (approved, live)"}
+        </button>
+      </div>
+    </div>
+  );
+}

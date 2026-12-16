@@ -1297,6 +1297,10 @@ export default function QuestionBankWorkspace({
             <FileUp size={16} />
             Word / JSON import
           </Link>
+          <Link href="/admin/questions/bank/arabic-import" className={button}>
+            <FileUp size={16} />
+            আরবি section import
+          </Link>
           <button className={primary} onClick={() => setEditor("new")}>
             <Plus size={18} />
             নতুন প্রশ্ন লিখুন
