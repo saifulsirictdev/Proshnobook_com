@@ -292,6 +292,73 @@ test("cleaned-heading re-import updates in place; exact duplicate skips; new ins
     items: [{ section: "qawaid", question: cleaned, answer: "উত্তর" }],
   }, { category: "Madrasa class_6" });
   assert.equal(imp.classifyArabicSectionImport(parsed6.items, rows)[0].action, "new");
+  // Exact legacy shapes from the 2026-12-16 class_6_8 rows: marks on
+  // the SAME heading line ("(الدرجات-٣٠)" / "(الدرجات : ٣٠)" /
+  // "(الدرجات- ৪০)" Bangla digits, والانشاء without hamza). These must
+  // body-match the cleaned two-line heading or re-import duplicates.
+  const qawaidBody = "قسم الصرف\n১। যে কোনো ২টি প্রশ্নের উত্তর দাও : ৫×২=১০\n(ক) إعلال কয় প্রকার ও কী কী? বর্ণনা কর।";
+  for (const legacyHeading of [
+    "মডেল টেস্ট-১\n(الف) القواعد (الدرجات-٣٠)",
+    "মডেল টেস্ট-৫\n(الف) القواعد (الدرجات : ٣٠)",
+  ])
+    assert.equal(
+      imp.sectionBodyKey(`${legacyHeading}\n${qawaidBody}`),
+      imp.sectionBodyKey(`(الف) القواعد\nالدرجات: ٣٠\n${qawaidBody}`),
+      legacyHeading,
+    );
+  const ikhtibarBody = "৩। যে কোনো ৬টি প্রশ্নের উত্তর দাও : ৫×৬=৩০\n(ক) نظر، قتل، شكر ফেলগুলোকে রূপান্তর কর।";
+  for (const legacyHeading of [
+    "(ب) اختبار القواعد (الدرجات ٣٠)",
+    "(ب) اختبار القواعد (الدرجات - ٣٠)",
+    "(ب) اختبار القواعد (الدرجات : ٣٠)",
+  ])
+    assert.equal(
+      imp.sectionBodyKey(
+        `মডেল টেস্ট-১\nদাখিল অষ্টম শ্রেণি\nবিষয় : আরবি দ্বিতীয় পত্র\nসময় : ৩ ঘণ্টা\nপূর্ণমান : ১০০\n${legacyHeading}\n${ikhtibarBody}`,
+      ),
+      imp.sectionBodyKey(`(ب) اختبار القواعد\nالدرجات: ٣٠\n${ikhtibarBody}`),
+      legacyHeading,
+    );
+  assert.equal(
+    imp.sectionBodyKey(
+      `মডেল টেস্ট-১\nদাখিল অষ্টম শ্রেণি\nবিষয় : আরবি দ্বিতীয় পত্র\nসময় : ৩ ঘণ্টা\nপূর্ণমান : ১০০\n(ج) الترجمة والانشاء (الدرجات- ৪০)\n${tarjamaBodyForHeading()}`,
+    ),
+    imp.sectionBodyKey(
+      `(ج) الترجمة والإنشاء\nالدرجات: ٤٠\n${tarjamaBodyForHeading()}`,
+    ),
+  );
+  function tarjamaBodyForHeading() {
+    return "৪। বাংলায় অনুবাদ কর (যে কোনো ৫টি)\n(الف) الرجل الكاذب مذموم";
+  }
+  // Classify: exact legacy qawaid row + cleaned class-8 item -> update.
+  const parsedQawaid = imp.parseArabicSectionImport(
+    {
+      category: "Madrasa class_8",
+      paper: "2nd",
+      items: [
+        {
+          section: "qawaid",
+          question: `(الف) القواعد\nالدرجات: ٣٠\n${qawaidBody}`,
+          answer: "উত্তর",
+        },
+      ],
+    },
+    { category: "Madrasa class_8" },
+  );
+  const legacyQawaidRow = {
+    id: "legacy-qawaid-1",
+    category: "Madrasa class_6_8",
+    subject: parsedQawaid.subject,
+    topic: parsedQawaid.items[0].topic,
+    text: `মডেল টেস্ট-১\n(الف) القواعد (الدرجات-٣٠)\n${qawaidBody}`,
+    approved: true,
+    source: "ADMIN_ARABIC_SECTION_IMPORT",
+  };
+  assert.equal(
+    imp.classifyArabicSectionImport(parsedQawaid.items, [legacyQawaidRow])[0]
+      .action,
+    "update",
+  );
   // Tarjama heading restored (old only قسم الانشاء) still body-matches.
   const tarjamaBody = "৪। বাংলায় অনুবাদ কর\n(الف) الرجل الكاذب مذموم";
   assert.equal(

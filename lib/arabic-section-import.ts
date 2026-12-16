@@ -459,9 +459,15 @@ export function arabicSectionImportTemplate(
  */
 const PAPER_HEADER_LINE =
   /^(?:মডেল\s*টেস্ট|model\s*test|দাখিল\s+.*শ্রেণি|অষ্টম\s+শ্রেণি|ষষ্ঠ\s+শ্রেণি|সপ্তম\s+শ্রেণি|আরবি\s+(?:প্রথম|দ্বিতীয়|দ্বিতীয়|১ম|২য়|২য়)\s+পত্র|বিষয়\s*[:：]|সময়\s*[:：]|পূর্ণমান\s*[:：])/i;
+// Legacy rows carry the marks on the SAME heading line, e.g.
+// "(الف) القواعد (الدرجات-٣٠)", "(ب) اختبار القواعد (الدرجات : ٣٠)",
+// "(ج) الترجمة والانشاء (الدرجات- ৪০)" (Bangla digits, no hamza), or
+// "(الف) النص المدروس / الدرجات: ٣٢" — all must strip like the cleaned
+// two-line heading, or body matching fails and re-import duplicates.
 const SECTION_HEADING_LINE =
-  /^\(?(?:الف|ب|ج|د)\)?\s+(?:القواعد|اختبار\s+القواعد|الترجمة\s+والإنشاء|النص\s+المدروس|النص\s+غير\s+المدروس|النظم|اختبار\s+المفردات\s+والكتابة)\s*$/;
-const MARKS_LINE = /^الدرجات\s*[:：]?\s*[٠-٩0-9০-৯]+\s*$/;
+  /^\(?(?:الف|ب|ج|د)\)?\s+(?:القواعد|اختبار\s+القواعد|الترجمة\s+(?:والإنشاء|والانشاء)|النص\s+المدروس|النص\s+غير\s+المدروس|النظم|اختبار\s+المفردات\s+والكتابة)(?:\s*[/\-–]?\s*\(?\s*(?:الدرجات|الدرجة)\s*[:：\-–]?\s*[٠-٩0-9০-৯]+\s*\)?)?\s*$/;
+const MARKS_LINE =
+  /^\(?\s*(?:الدرجات|الدرجة)\s*[:：\-–]?\s*[٠-٩0-9০-৯]+\s*\)?\s*$/;
 const INSHAA_LINE = /^قسم\s+(?:الانشاء|الإنشاء)\s*$/;
 
 export function sectionBodyKey(text: string): string {
