@@ -30,6 +30,10 @@ import {
   englishFirstGrades,
 } from "@/lib/english/admin-scope";
 import { isMadrasaCategory } from "@/lib/madrasa-data";
+import {
+  ARABIC_1ST_68_SECTIONS,
+  isArabic1st68SectionSubject,
+} from "@/lib/madrasa-arabic-model";
 import MathText from "@/components/MathText";
 import {
   bankReadCategoryAliases,
@@ -523,6 +527,10 @@ function Editor({
     partKeys.map((k, i) => [k, partKeys.length === 3 ? [2, 4, 4][i] : i + 1]),
   );
   const parts = (draft.options.subQuestions ?? {}) as Record<string, string>;
+  // দাখিল ৬–৮ আরবি ১ম section item: whole section set + its answer.
+  const isArabicSectionItem =
+    isArabic1st68SectionSubject(draft.category, draft.subject) &&
+    ARABIC_1ST_68_SECTIONS.some((s) => s.topic === draft.topic);
   const updateText = (field: string, text: string) => {
     if (field === "text")
       patch({
@@ -721,6 +729,15 @@ function Editor({
           </div>
           <div className={`${panel} space-y-4`}>
             <h3 className="font-bold">২. প্রশ্ন ও উত্তর</h3>
+            {isArabicSectionItem && (
+              <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-950">
+                এই অংশের পুরো সেট একসঙ্গে যোগ করুন: ধরন <b>SQ</b> বেছে
+                “প্রশ্ন” ঘরে গদ্যাংশসহ অংশের সব প্রশ্ন লিখুন, আর নিচের
+                “উত্তর / সমাধান ও ব্যাখ্যা” ঘরে এই অংশের পুরো উত্তর লিখুন।
+                উত্তর প্রশ্নপত্রে দেখা যাবে না — শুধু উত্তরসহ (qa/ans)
+                format বাছলেই editor/print-এ আসবে।
+              </p>
+            )}
             <div className="flex gap-2">
               {(["MCQ", "CQ", "SQ"] as const).map((type) => (
                 <button
@@ -851,9 +868,11 @@ function Editor({
                 value={draft.explanation}
                 onChange={(e) => updateText("explanation", e.target.value)}
                 placeholder={
-                  draft.type === "CQ"
-                    ? "ক, খ, গ, ঘ অংশের সমাধান আলাদা করে লিখুন"
-                    : "সঠিক উত্তর ও ব্যাখ্যা লিখুন"
+                  isArabicSectionItem
+                    ? "এই অংশের সব প্রশ্নের উত্তর এখানে লিখুন"
+                    : draft.type === "CQ"
+                      ? "ক, খ, গ, ঘ অংশের সমাধান আলাদা করে লিখুন"
+                      : "সঠিক উত্তর ও ব্যাখ্যা লিখুন"
                 }
               />
             </label>
