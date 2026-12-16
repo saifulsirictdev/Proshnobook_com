@@ -131,18 +131,25 @@ const PHRASES: Triple[] = [
   ["ভর্তি পরীক্ষা", "Admission Test", "امتحان القبول"],
   ["অনুশীলনী পরীক্ষা", "Practice Examination", "امتحان تدريبي"],
   // Subjects (catalog)
-  ["আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)", "Arabic 1st Paper (Communicative Arabic Language)", "اللغة العربية: الورقة الأولى (اللغة العربية الاتصالية)"],
-  ["আরবি ২য় পত্র (কাওয়াইদুল লুগাতিল আরাবিয়্যাহ)", "Arabic 2nd Paper (Arabic Language Grammar)", "اللغة العربية: الورقة الثانية (قواعد اللغة العربية)"],
-  ["আরবি ২য় পত্র (কাওয়াইদুল লুগাতিল আরাবিয়্যাহ)", "Arabic 2nd Paper (Arabic Language Grammar)", "اللغة العربية: الورقة الثانية (قواعد اللغة العربية)"],
+  ["আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)", "Arabic 1st Paper", "اللغة العربية: الورقة الأولى"],
+  ["আরবি ২য় পত্র (কাওয়াইদুল লুগাতিল আরাবিয়্যাহ)", "Arabic 2nd Paper", "اللغة العربية: الورقة الثانية"],
+  ["আরবি ২য় পত্র (কাওয়াইদুল লুগাতিল আরাবিয়্যাহ)", "Arabic 2nd Paper", "اللغة العربية: الورقة الثانية"],
   ["আরবি ১ম পত্র", "Arabic 1st Paper", "اللغة العربية: الورقة الأولى"],
   ["আরবি ২য় পত্র", "Arabic 2nd Paper", "اللغة العربية: الورقة الثانية"],
   ["আরবি সাহিত্য", "Arabic Literature", "الأدب العربي"],
+  ["আরবি সাহিত্য (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)", "Arabic Literature", "الأدب العربي"],
+  ["আরবি সাহিত্যের ইতিহাস", "History of Arabic Literature", "تاريخ الأدب العربي"],
+  ["কুরআন মাজিদ", "Quran Majid", "القرآن المجيد"],
+  ["হাদিস ও উসুলুল হাদিস", "Hadith and Usulul Hadith", "الحديث وأصول الحديث"],
+  ["আল-ফিকহ ১ম পত্র (শরহে বেকায়া)", "Al-Fiqh 1st Paper", "الفقه: الورقة الأولى"],
+  ["আল-ফিকহ ২য় পত্র (উসুলুল ফিকহ ও ফারায়েজ)", "Al-Fiqh 2nd Paper", "الفقه: الورقة الثانية"],
+  ["তাজভিদ (মুজাব্বিদ বিভাগ)", "Tajweed", "التجويد"],
   ["কুরআন মাজিদ ও তাজভিদ", "Quran Majid and Tajweed", "القرآن المجيد والتجويد"],
   ["হাদিস শরিফ", "Hadith Sharif", "الحديث الشريف"],
   ["আকাইদ ও ফিকহ", "Aqaid and Fiqh", "العقائد والفقه"],
   ["বালাগাত ও মানতিক", "Balagat and Mantiq", "البلاغة والمنطق"],
   ["ইসলামের ইতিহাস", "History of Islam", "تاريخ الإسلام"],
-  ["তাজভিদ নসর ও নজম (মুজাব্বিদ বিভাগ)", "Tajweed Nasr and Nazm (Mujawwid Division)", "التجويد نثرا ونظما (قسم المجود)"],
+  ["তাজভিদ নসর ও নজম (মুজাব্বিদ বিভাগ)", "Tajweed Nasr and Nazm", "التجويد نثرا ونظما"],
   ["বাংলা ১ম পত্র", "Bangla 1st Paper", "اللغة البنغالية: الورقة الأولى"],
   ["বাংলা ২য় পত্র", "Bangla 2nd Paper", "اللغة البنغالية: الورقة الثانية"],
   ["ইংরেজি প্রথম পত্র", "English 1st Paper", "اللغة الإنجليزية: الورقة الأولى"],
@@ -182,6 +189,24 @@ const PHRASES: Triple[] = [
   ["পরিসংখ্যান", "Statistics", "الإحصاء"],
   ["সমাজকর্ম", "Social Work", "العمل الاجتماعي"],
   ["উৎপাদন ব্যবস্থাপনা ও বিপণন", "Production Management and Marketing", "إدارة الإنتاج والتسويق"],
+  ["বাংলা (চারুপাঠ) / বাংলা ১ম পত্র", "Bangla 1st Paper", "اللغة البنغالية: الورقة الأولى"],
+  ["বাংলা সহপাঠ", "Bangla Supplementary Reading", "القراءة التكميلية البنغالية"],
+  ["বাংলা ভাষার ব্যাকরণ ও নির্মিতি", "Bangla Grammar and Composition", "قواعد اللغة البنغالية والإنشاء"],
+  ["বাংলাদেশ ও বিশ্ব পরিচয়", "Bangladesh and Global Studies", "بنغلاديش والدراسات العالمية"],
+  ["কৃষিশিক্ষা", "Agriculture Studies", "الدراسات الزراعية"],
+  ["ক্যারিয়ার শিক্ষা", "Career Education", "التربية المهنية"],
+  ["খ্রীষ্টধর্ম শিক্ষা", "Christian Religion Education", "التربية الدينية المسيحية"],
+  ["বৌদ্ধধর্ম শিক্ষা", "Buddhist Religion Education", "التربية الدينية البوذية"],
+  ["হিন্দুধর্ম শিক্ষা", "Hindu Religion Education", "التربية الدينية الهندوسية"],
+  ["পৌরনীতি ও নাগরিকতা", "Civics and Citizenship", "التربية المدنية والمواطنة"],
+  ["শারীরিক শিক্ষা, স্বাস্থ্যবিজ্ঞান ও খেলাধুলা", "Physical Education, Health Science and Sports", "التربية البدنية وعلوم الصحة والرياضة"],
+  ["গার্হস্থ্যবিজ্ঞান", "Home Science", "الاقتصاد المنزلي"],
+  ["ইসলামের ইতিহাস ও সংস্কৃতি", "History and Culture of Islam", "تاريخ الإسلام وثقافته"],
+  ["আরবি", "Arabic", "اللغة العربية"],
+  ["পালি", "Pali", "اللغة البالية"],
+  ["সংস্কৃত", "Sanskrit", "اللغة السنسكريتية"],
+  ["সংগীত", "Music", "الموسيقى"],
+  ["ভূগোল", "Geography", "الجغرافيا"],
   // Common note/instruction phrases
   ["সব প্রশ্নের উত্তর দিতে হবে", "Answer all questions", "أجب عن جميع الأسئلة"],
   ["যেকোনো প্রশ্নের উত্তর দাও", "Answer any question", "أجب عن أي سؤال"],
@@ -346,29 +371,67 @@ function translateClassText(
 
 /** Translate one header value into the target language (best effort,
  * reversible for known patterns; proper nouns unchanged). */
+/** Bengali য়/ড়/ঢ় appear both precomposed (য়) and decomposed (য + ়)
+ * in catalogs vs dictionary; canonicalize for matching so a subject
+ * name never half-translates and leaves its bracket part behind. */
+function normalizeBn(value: string): string {
+  return value
+    .replace(/\u09df/g, "\u09af\u09bc")
+    .replace(/\u09dc/g, "\u09a1\u09bc")
+    .replace(/\u09dd/g, "\u09a2\u09bc");
+}
+
 export function translateHeaderText(
   value: string,
   language: HeaderLanguage,
 ): string {
   if (!value || !value.trim()) return value;
   const target = LANG_INDEX[language];
-  const trimmed = value.trim();
+  const trimmed = normalizeBn(value.trim());
 
-  // Exact known phrase in any language.
-  for (const triple of PHRASES) {
-    if (triple.includes(trimmed)) return triple[target];
+  // Already Bengali in Bangla format: keep exactly as written.
+  if (language === "bn" && /[\u0980-\u09ff]/.test(trimmed))
+    return convertHeaderDigits(value.trim(), "bn");
+  // Exact known phrase in any language. Translated subjects are
+  // bracket-free, so en/ar forms can match both the full catalog name
+  // and the short name; prefer the short (bracket-free) Bangla form.
+  const exact = PHRASES.filter((triple) =>
+    triple.some((t) => normalizeBn(t) === trimmed),
+  );
+  if (exact.length) {
+    const pick =
+      exact.find((t) => !t[target].includes("(")) ?? exact[0];
+    return pick[target];
+  }
+  // Subject with paper suffix: "<subject> ১ম/২য় পত্র" for any catalog
+  // subject whose base name is known (bracket-free in en/ar).
+  const paperSuffix =
+    /^(.+?)\s+(১ম|২য়|প্রথম|দ্বিতীয়)\s+পত্র$/.exec(trimmed);
+  if (paperSuffix && language !== "bn") {
+    const base = PHRASES.find(
+      (t) => normalizeBn(t[0]) === paperSuffix[1],
+    );
+    if (base) {
+      const first = paperSuffix[2] === "১ম" || paperSuffix[2] === "প্রথম";
+      return language === "en"
+        ? `${base[1]} ${first ? "1st" : "2nd"} Paper`
+        : `${base[2]}: الورقة ${first ? "الأولى" : "الثانية"}`;
+    }
   }
   // Class labels.
   const cls = translateClassText(trimmed, language);
   if (cls) return cls;
 
   // Phrase/word replacement, longest first, from either other language.
-  let out = value;
+  let out = normalizeBn(value);
   const replacements: { from: string; to: string }[] = [];
   for (const triple of [...PHRASES, ...WORDS]) {
     for (let i = 0; i < 3; i++) {
       if (i !== target && triple[i] && triple[i] !== triple[target])
-        replacements.push({ from: triple[i], to: triple[target] });
+        replacements.push({
+          from: normalizeBn(triple[i]),
+          to: triple[target],
+        });
     }
   }
   replacements.sort((a, b) => b.from.length - a.from.length);
@@ -380,6 +443,14 @@ export function translateHeaderText(
     out = out
       .replace(/\b1 hours\b/g, "1 hour")
       .replace(/\b1 minutes\b/g, "1 minute");
+  }
+  if (language !== "bn") {
+    // A bracket part that stayed Bengali (unknown transliteration)
+    // must not remain in English/Arabic format.
+    out = out
+      .replace(/\s*\([^)]*[\u0980-\u09ff][^)]*\)/g, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
   }
   return convertHeaderDigits(out, language);
 }

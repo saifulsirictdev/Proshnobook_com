@@ -278,8 +278,8 @@ export default function HeaderManager({
           }
         />
         <p className="mt-1 text-[11px] text-slate-500">
-          Smart ও Dynamic — দুই header-এরই Default লেখাগুলো এই format-এ
-          translate হবে; আপনার নিজের লেখা বদলাবে না।
+          Smart ও Dynamic — দুই header-এরই সব লেখা এই format-এ auto
+          translate হবে।
         </p>
       </div>
       <div

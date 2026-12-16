@@ -50,7 +50,7 @@ test("class labels translate both directions, all Madrasah/NCTB forms", () => {
 test("catalog subjects translate both directions", () => {
   assert.equal(
     translateHeaderText("আরবি ২য় পত্র (কাওয়াইদুল লুগাতিল আরাবিয়্যাহ)", "en"),
-    "Arabic 2nd Paper (Arabic Language Grammar)",
+    "Arabic 2nd Paper",
   );
   assert.equal(
     translateHeaderText("আরবি ১ম পত্র", "ar"),
@@ -131,4 +131,62 @@ test("switching back restores known values", () => {
       value,
     );
   }
+});
+
+test("translated subjects are bracket-free, no Bengali left (catalog audit)", () => {
+  const bn = /[\u0980-\u09ff]/;
+  // Exact screenshot case: catalog spelling uses precomposed য়.
+  assert.equal(
+    translateHeaderText(
+      "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)",
+      "ar",
+    ),
+    "اللغة العربية: الورقة الأولى",
+  );
+  assert.equal(
+    translateHeaderText(
+      "আরবি ২য় পত্র (কাওয়াইদুল লুগাতিল আরাবিয়্যাহ)",
+      "ar",
+    ),
+    "اللغة العربية: الورقة الثانية",
+  );
+  assert.equal(
+    translateHeaderText(
+      "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)",
+      "en",
+    ),
+    "Arabic 1st Paper",
+  );
+  // Every Madrasah catalog subject.
+  const madrasah = JSON.parse(
+    fs.readFileSync(path.join(root, "lib/madrasah-curriculum.json"), "utf8"),
+  ).madrasah_curriculum;
+  const subjects = new Set();
+  for (const cls of madrasah)
+    for (const sub of cls.subjects) subjects.add(sub.subject_bn);
+  // Every NCTB catalog subject name.
+  const nctb = fs.readFileSync(path.join(root, "lib/nctb-data.ts"), "utf8");
+  for (const m of nctb.matchAll(/name:\s*"([^"]+)"/g)) subjects.add(m[1]);
+  assert.ok(subjects.size > 50, `catalog subjects found: ${subjects.size}`);
+  for (const subject of subjects) {
+    for (const lang of ["en", "ar"]) {
+      const out = translateHeaderText(subject, lang);
+      assert.ok(
+        !bn.test(out),
+        `${subject} -> ${lang}: Bengali left in "${out}"`,
+      );
+      assert.ok(
+        !/\([^)]*\)/.test(out) || !bn.test(out),
+        `${subject} -> ${lang}: bracket Bengali in "${out}"`,
+      );
+    }
+  }
+  // Bangla format unchanged.
+  assert.equal(
+    translateHeaderText(
+      "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)",
+      "bn",
+    ),
+    "আরবি ১ম পত্র (আল-লুগাতুল আরাবিয়্যাতুল ইত্তিসালিয়্যাহ)",
+  );
 });
