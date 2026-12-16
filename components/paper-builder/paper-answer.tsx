@@ -1,6 +1,10 @@
 import RichPaperText from "./rich-paper-text";
 import { answerParts, answerLines, equalitySteps } from "@/lib/paper-answers";
-import { lineDirection, needsPerLineDirection } from "@/lib/arabic-rtl";
+import {
+  lineAlignment,
+  lineDirection,
+  needsPerLineDirection,
+} from "@/lib/arabic-rtl";
 export default function PaperAnswer({
   explanation,
   answers,
@@ -43,8 +47,7 @@ export default function PaperAnswer({
                   key={j}
                   dir={lineDirection(line)}
                   style={{
-                    textAlign:
-                      lineDirection(line) === "rtl" ? "right" : "left",
+                    textAlign: lineAlignment(line),
                     unicodeBidi: "isolate",
                   }}
                 >

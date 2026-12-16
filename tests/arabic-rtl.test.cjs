@@ -94,6 +94,48 @@ test("Arabic 2nd paper mixed text needs per-line direction", () => {
   );
 });
 
+test("alignment: Arabic-only headings right, Bengali/mixed lines left", () => {
+  // Arabic 2nd paper heading fragments must sit at the right margin,
+  // like Arabic 1st paper headings.
+  assert.equal(rtl.lineAlignment("(الف) القواعد"), "right");
+  assert.equal(rtl.lineAlignment("الدرجات: ٣٠"), "right");
+  assert.equal(rtl.lineAlignment("قسم الصرف"), "right");
+  assert.equal(rtl.lineAlignment("قسم النحو"), "right");
+  assert.equal(rtl.lineAlignment("(ب) اختبار القواعد"), "right");
+  assert.equal(rtl.lineAlignment("(ج) الترجمة والإنشاء"), "right");
+  assert.equal(
+    rtl.lineAlignment("عاصمتنا داكا، اسمها القديم جهانغير نغر"),
+    "right",
+  );
+  assert.equal(
+    rtl.lineAlignment("(ক) إعلال কয় প্রকার ও কী কী? বর্ণনা কর।"),
+    "left",
+  );
+  assert.equal(
+    rtl.lineAlignment("১। যেকোনো ২টি প্রশ্নের উত্তর দাও : ৫×২=১০"),
+    "left",
+  );
+  assert.equal(rtl.lineAlignment("বাংলায় অনুবাদ কর :"), "left");
+  assert.equal(rtl.lineAlignment(""), "left");
+  assert.equal(rtl.lineAlignment("123"), "left");
+});
+
+test("directedLines carries alignment per line", () => {
+  const lines = rtl.directedLines(
+    "(الف) القواعد\nالدرجات: ٣٠\nقسم الصرف\n১। যেকোনো ২টি : ৫×২=১০\n(ক) علم الصرف এর উদ্দেশ্য কী?",
+  );
+  assert.deepEqual(
+    lines.map((l) => l.align),
+    ["right", "right", "right", "left", "left"],
+  );
+});
+
+test("table cell alignment classification", () => {
+  assert.equal(rtl.lineAlignment("المسجد"), "right");
+  assert.equal(rtl.lineAlignment("মসজিদ"), "left");
+  assert.equal(rtl.lineAlignment("الكتاب (বই)"), "left");
+});
+
 test("Bengali-only text (non-Arabic subjects) is untouched", () => {
   assert.equal(rtl.needsPerLineDirection("বাংলা প্রশ্নের উত্তর দাও।"), false);
   assert.equal(rtl.isArabicText("বাংলা প্রশ্ন"), false);

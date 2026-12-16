@@ -29,7 +29,13 @@ import {
 } from "@/lib/default-paper-header";
 import { currentHeader, headerLabels } from "@/lib/paper-header";
 import RichPaperText from "./rich-paper-text";
-import { hasBengaliText, isArabicText } from "@/lib/arabic-rtl";
+import {
+  hasBengaliText,
+  isArabicText,
+  lineAlignment,
+  lineDirection,
+  needsPerLineDirection,
+} from "@/lib/arabic-rtl";
 import { isArabicSectionPaperItem } from "@/lib/madrasa-arabic-model";
 import {
   bn,
@@ -409,6 +415,13 @@ export default function PaperPreview({
       .filter(Boolean)
       .join(" ");
     const rtl = isArabicText(itemText) && !hasBengaliText(itemText);
+    // Mixed Bengali+Arabic item (Arabic 2nd paper): each flow fragment is
+    // a single line, so an Arabic-only heading fragment has no Bengali
+    // and MathText's per-line branch never sees it — it would inherit
+    // this block's LTR alignment and sit at the left margin. Give the
+    // fragment its own direction/alignment below. Pure-Arabic items
+    // (Arabic 1st paper) keep the legacy rendering untouched.
+    const mixedItem = needsPerLineDirection(itemText);
     return (
       <div
         data-question-id={q.id}
@@ -556,7 +569,19 @@ export default function PaperPreview({
                 );
               })()}
             {flow?.fragmentText !== undefined ? (
-              <PaperMathText text={flow.fragmentText} inlineImages />
+              mixedItem ? (
+                <div
+                  dir={lineDirection(flow.fragmentText)}
+                  style={{
+                    textAlign: lineAlignment(flow.fragmentText),
+                    unicodeBidi: "isolate",
+                  }}
+                >
+                  <PaperMathText text={flow.fragmentText} inlineImages />
+                </div>
+              ) : (
+                <PaperMathText text={flow.fragmentText} inlineImages />
+              )
             ) : (
               first && (
               <span>

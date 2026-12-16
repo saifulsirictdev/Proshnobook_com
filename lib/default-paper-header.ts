@@ -1,6 +1,8 @@
 import {
+  convertHeaderDigits,
   defaultPaperHeaderSchema,
   headerLabels,
+  translateHeaderText,
   type HeaderLanguage,
 } from "./paper-header";
 import type { z } from "zod";
@@ -18,8 +20,6 @@ export type DefaultHeaderKey = (typeof defaultHeaderKeys)[number];
 export type DefaultHeaderValues = Record<DefaultHeaderKey, string>;
 export { defaultPaperHeaderSchema };
 export type DefaultPaperHeader = z.infer<typeof defaultPaperHeaderSchema>;
-const bn = (v: string | number) =>
-  String(v).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
 const grades = ["ষষ্ঠ", "সপ্তম", "অষ্টম", "নবম", "দশম", "একাদশ", "দ্বাদশ"];
 /** Bangla display labels for Madrasa category keys stored in the DB. */
 const madrasaClassLabels: Record<string, Record<HeaderLanguage, string>> = {
@@ -72,12 +72,7 @@ export function paperClassLabel(
       : `${grades[Number(match[1]) - 6]} শ্রেণি`;
 }
 function subjectLabel(text: string, language: HeaderLanguage = "bn") {
-  if (language === "en") return text;
-  const first = language === "ar" ? "اللغة الإنجليزية: الورقة الأولى" : "ইংরেজি প্রথম পত্র";
-  const second = language === "ar" ? "اللغة الإنجليزية: الورقة الثانية" : "ইংরেজি দ্বিতীয় পত্র";
-  return text
-    .replace(/^English\s+(?:1st|First)\s+Paper$/i, first)
-    .replace(/^English\s+(?:2nd|Second)\s+Paper$/i, second);
+  return translateHeaderText(text, language);
 }
 const defaultHeaderTexts: Record<
   HeaderLanguage,
@@ -152,32 +147,40 @@ export function automaticDefaultHeader(
   }
   const defaults = defaultHeaderTexts[language];
   return {
-    institute: s.info.inst.trim() || defaults.institute,
-    exam: s.info.exam.trim() || defaults.exam,
+    institute: translateHeaderText(s.info.inst.trim() || defaults.institute, language),
+    exam: translateHeaderText(s.info.exam.trim() || defaults.exam, language),
     className:
       unique(items, "category")
         .map((v) => paperClassLabel(v, language))
         .join(" / ") ||
-      paperClassLabel(s.info.cls.trim(), language) ||
+      translateHeaderText(paperClassLabel(s.info.cls.trim(), language), language) ||
       defaults.className,
     subject:
       unique(items, "subject")
         .map((v) => subjectLabel(v, language))
         .join(" / ") ||
-      s.info.subject.trim() ||
+      translateHeaderText(s.info.subject.trim(), language) ||
       defaults.subject,
     time: s.info.minutes.trim()
-      ? bn(s.info.minutes.trim())
+      ? translateHeaderText(s.info.minutes.trim(), language)
       : headerLabels[language].notSet,
     fullMarks: s.info.marks.trim()
-      ? bn(s.info.marks.trim())
+      ? translateHeaderText(s.info.marks.trim(), language)
       : marks
-        ? bn(marks)
+        ? convertHeaderDigits(String(marks), language)
         : headerLabels[language].notSet,
   };
 }
 export function resolveDefaultHeader(s: PaperSettings, items: PaperItem[]) {
-  return { ...automaticDefaultHeader(s, items), ...s.defaultHeader?.overrides };
+  const language =
+    s.defaultHeader?.language ?? s.header.language ?? "bn";
+  const overrides = Object.fromEntries(
+    Object.entries(s.defaultHeader?.overrides ?? {}).map(([key, value]) => [
+      key,
+      value === undefined ? value : translateHeaderText(value, language),
+    ]),
+  );
+  return { ...automaticDefaultHeader(s, items), ...overrides };
 }
 export function usesDefaultHeader(s: PaperSettings) {
   return !s.header.enabled && s.defaultHeader?.enabled === true;

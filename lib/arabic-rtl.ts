@@ -43,13 +43,27 @@ export function lineDirection(line: string): LineDirection {
   return "ltr";
 }
 
+export type LineAlignment = "left" | "right";
+
+/** Alignment for one line inside a mixed Bengali+Arabic block.
+ * Arabic-only lines (section headings "(الف) القواعد", "الدرجات: ٣٠",
+ * "قسم الصرف", passages) align right, like the Arabic 1st paper;
+ * Bengali/mixed lines align left. Without this, single-line fragments
+ * of a mixed item inherit the LTR block alignment and Arabic headings
+ * sit at the left margin. */
+export function lineAlignment(line: string): LineAlignment {
+  return lineDirection(line) === "rtl" ? "right" : "left";
+}
+
 /** Split text into lines with their directions, preserving blank lines. */
 export function directedLines(
   text: string,
-): { text: string; dir: LineDirection }[] {
-  return (text ?? "")
-    .split("\n")
-    .map((line) => ({ text: line, dir: lineDirection(line) }));
+): { text: string; dir: LineDirection; align: LineAlignment }[] {
+  return (text ?? "").split("\n").map((line) => ({
+    text: line,
+    dir: lineDirection(line),
+    align: lineAlignment(line),
+  }));
 }
 
 /** True when per-line direction must be applied: the text mixes Bengali

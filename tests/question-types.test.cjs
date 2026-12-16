@@ -37,3 +37,27 @@ test("type options normalize safely and combined values preserve exact supported
   assert.ok(filters.questionTypeWhere("SHORT").OR[0].AND[1].NOT);
   assert.equal(filters.questionTypeWhere("MCQ_SHORT").OR.length, 2);
 });
+test("written-only subjects (Arabic 1st/2nd paper) hide type selector and MCQ variant", () => {
+  assert.deepEqual(options.questionTypeOptionsFor(true), []);
+  assert.equal(
+    options.questionTypeOptionsFor(false),
+    options.QUESTION_TYPE_OPTIONS,
+  );
+  assert.deepEqual(
+    options.modelVariantOptionsFor(true).map((o) => o.id),
+    ["CQ"],
+  );
+  assert.deepEqual(
+    options.modelVariantOptionsFor(false).map((o) => o.id),
+    ["MCQ", "CQ"],
+  );
+  assert.equal(options.WRITTEN_QUESTION_TYPE, "SHORT_CQ");
+  assert.equal(options.normalizeQuestionType("SHORT_CQ"), "SHORT_CQ");
+  assert.deepEqual(options.selectedQuestionTypes("SHORT_CQ"), [
+    "SHORT",
+    "CQ",
+  ]);
+  const where = filters.questionTypeWhere("SHORT_CQ");
+  assert.equal(where.OR.length, 2);
+  assert.ok(where.OR.every((branch) => branch.AND[0].correct === ""));
+});

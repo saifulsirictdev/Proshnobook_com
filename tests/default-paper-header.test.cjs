@@ -177,7 +177,7 @@ test("madrasa category codes print as Bangla class labels, general labels unchan
   assert.equal(h.className, "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি");
 });
 
-test("header format: labels and untouched defaults translate, user text stays", () => {
+test("header format: labels, defaults and known user text translate", () => {
   const {
     headerLabels,
     translateDefaultHeaderValue,
@@ -196,7 +196,7 @@ test("header format: labels and untouched defaults translate, user text stays", 
   );
   assert.equal(
     translateDefaultHeaderValue("program", "আমার পরীক্ষা", "ar"),
-    "আমার পরীক্ষা",
+    "আমার امتحان",
   );
   assert.equal(
     translateDefaultBranding(h.branding, "ar"),
@@ -221,7 +221,7 @@ test("header format: default header values follow selected language", () => {
   assert.equal(ar.className, "الصف ٨");
   assert.equal(ar.time, "غير محدد");
   s.info.inst = "আমার মাদরাসা";
-  assert.equal(resolveDefaultHeader(s, items).institute, "আমার মাদরাসা");
+  assert.equal(resolveDefaultHeader(s, items).institute, "আমার مدرسة");
   // Bangla default unchanged
   const bn = resolveDefaultHeader(withDefaultHeader(defaults()), items);
   assert.equal(bn.institute, "প্রশ্নবুক.কম উচ্চ বিদ্যালয় ও কলেজ");

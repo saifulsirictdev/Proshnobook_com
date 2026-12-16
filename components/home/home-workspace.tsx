@@ -2,7 +2,11 @@
 
 import "@/components/chapter-selector.css";
 import "./starter-card.css";
-import { QUESTION_TYPE_OPTIONS } from "@/lib/question-type-options";
+import {
+  questionTypeOptionsFor,
+  WRITTEN_QUESTION_TYPE,
+} from "@/lib/question-type-options";
+import { isMadrasaArabicPaper } from "@/lib/madrasa-arabic-model";
 import HomeChapterDropdown from "./chapter-dropdown";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -316,23 +320,32 @@ export function HomeStarter({
           onChange={setSelectedTopics}
           disabled={!subject}
         />
-        <label>
-          <span className="hm-field-caption">প্রশ্নের ধরন</span>
-          <span className="hm-select-wrap">
-            <select
-              name="questionType"
-              defaultValue="ALL"
-              aria-label="প্রশ্নের ধরন"
-            >
-              {QUESTION_TYPE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={20} aria-hidden="true" />
-          </span>
-        </label>
+        {/* Arabic 1st/2nd paper: written only, no প্রশ্নের ধরন selector. */}
+        {isMadrasaArabicPaper(category, subject) ? (
+          <input
+            type="hidden"
+            name="questionType"
+            value={WRITTEN_QUESTION_TYPE}
+          />
+        ) : (
+          <label>
+            <span className="hm-field-caption">প্রশ্নের ধরন</span>
+            <span className="hm-select-wrap">
+              <select
+                name="questionType"
+                defaultValue="ALL"
+                aria-label="প্রশ্নের ধরন"
+              >
+                {questionTypeOptionsFor(false).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={20} aria-hidden="true" />
+            </span>
+          </label>
+        )}
         <p className="hm-info" role="status">
           <Info size={20} aria-hidden="true" />{" "}
           <span>

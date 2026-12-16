@@ -1,8 +1,9 @@
 import { questionTypeWhere } from "@/lib/question-types";
 import {
   normalizeQuestionType,
+  questionTypeOptionsFor,
   selectedQuestionTypes,
-  QUESTION_TYPE_OPTIONS,
+  WRITTEN_QUESTION_TYPE,
 } from "@/lib/question-type-options";
 import { auth } from "@/auth";
 import { visibleQuestions } from "@/lib/paper-generation";
@@ -10,7 +11,10 @@ import ChapterSelector from "@/components/chapter-selector";
 import "@/components/chapter-selector.css";
 import { normalizeTopics, appendFilterParams } from "@/lib/chapter-filter";
 import { madrasaCategoryKey } from "@/lib/madrasa-data";
-import { arabicSectionSubjectConfig } from "@/lib/madrasa-arabic-model";
+import {
+  arabicSectionSubjectConfig,
+  isMadrasaArabicPaper,
+} from "@/lib/madrasa-arabic-model";
 import { paperClassLabel } from "@/lib/default-paper-header";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -87,7 +91,12 @@ export default async function CreatePage({
   const category = sp.category ?? "";
   const subject = sp.subject ?? "";
   const selectedTopics = normalizeTopics(sp.topic);
-  const questionType = normalizeQuestionType(sp.questionType);
+  // Arabic 1st/2nd paper: written only — no প্রশ্নের ধরন selector, no
+  // MCQ items, whatever the URL says.
+  const arabicPaper = isMadrasaArabicPaper(category, subject);
+  const questionType = arabicPaper
+    ? WRITTEN_QUESTION_TYPE
+    : normalizeQuestionType(sp.questionType);
   const q = (sp.q ?? "").trim();
   const page = Math.max(1, Number(sp.page) || 1);
 
@@ -246,16 +255,18 @@ export default async function CreatePage({
 
       <form method="get" className="mt-4 grid gap-2">
         {sp.append === "1" && <input type="hidden" name="append" value="1" />}
-        <label>
-          প্রশ্নের ধরন
-          <select name="questionType" defaultValue={questionType}>
-            {QUESTION_TYPE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {questionTypeOptionsFor(arabicPaper).length > 0 && (
+          <label>
+            প্রশ্নের ধরন
+            <select name="questionType" defaultValue={questionType}>
+              {questionTypeOptionsFor(arabicPaper).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <input type="hidden" name="category" value={category} />
         <input type="hidden" name="subject" value={subject} />
         <ChapterSelector

@@ -74,7 +74,7 @@ export default function HeaderPreview({
       <div className="header-exam-row">
         <span>{text("time") && `${labels.time}– ${text("time")}`}</span>
         <strong>
-          {sectionTitle || (f.questionType.enabled ? f.questionType.value : "")}
+          {sectionTitle || text("questionType")}
         </strong>
         <span>{text("fullMarks") && `${labels.fullMarks}– ${text("fullMarks")}`}</span>
       </div>

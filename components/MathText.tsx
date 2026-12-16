@@ -45,7 +45,7 @@ export default function MathText({ text, className = "" }: MathTextProps) {
             dir={line.dir}
             style={{
               display: "block",
-              textAlign: line.dir === "rtl" ? "right" : "left",
+              textAlign: line.align,
               unicodeBidi: "isolate",
               whiteSpace: "pre-wrap",
             }}
