@@ -45,25 +45,41 @@ export const MADRASA_ARABIC_NO_MODEL_MESSAGE =
   "এই বিষয়ের জন্য এখনো model তৈরি নেই।";
 
 /**
- * Owner pivot 2026-12-16 evening — দাখিল ৬ষ্ঠ–৮ম আরবি ১ম পত্র ONLY.
+ * Owner pivot 2026-12-16 evening — দাখিল ৬ষ্ঠ–৮ম আরবি ১ম পত্র, extended
+ * the same evening to আরবি ২য় পত্র (class 8 model tests).
  *
- * This one subject no longer uses whole-paper ready JSON for the written
- * (CQ) variant. Its paper is four fixed sections (from the owner's
- * Model_Test.pdf: পূর্ণমান ১০০, সময় ৩ ঘণ্টা); the owner adds one whole
- * section set per category item in the question bank, and Auto Model —
- * like the English item blueprint — randomly picks ONE approved item from
- * EACH section category and assembles the full 100-mark model.
- * The MCQ variant of this subject and every other Arabic paper keep the
- * ready-JSON rule above.
+ * These two subjects no longer use whole-paper ready JSON for the written
+ * (CQ) variant. Each paper is fixed sections (পূর্ণমান ১০০, সময় ৩ ঘণ্টা);
+ * the owner adds one whole section set per category item in the question
+ * bank, and Auto Model — like the English item blueprint — randomly picks
+ * ONE approved item from EACH section category and assembles the full
+ * 100-mark model. The MCQ variant of these subjects and every other
+ * Arabic paper keep the ready-JSON rule above.
+ *
+ * ১ম পত্র sections: الف النص المدروس ৩২ · ب النص غير المدروس ১৮ ·
+ * ج النظم ২০ · د اختبار المفردات والكتابة ৩০.
+ * ২য় পত্র sections: الف القواعد ৩০ (قسم الصرف + قسم النحو) ·
+ * ب اختبار القواعد ৩০ · ج الترجمة والإنشاء ৪০.
  */
-export const ARABIC_1ST_68_CATEGORY = "Madrasa class_6_8";
-// Derived from the catalog so the stored subject string matches verbatim.
-export const ARABIC_1ST_68_SUBJECT =
-  MADRASA_CLASSES.find((c) => c.class === ARABIC_1ST_68_CATEGORY)?.subjects.find(
-    (s) => s.name.startsWith("আরবি ১ম পত্র"),
-  )?.name ?? "";
+export const ARABIC_68_CATEGORY = "Madrasa class_6_8";
+export const ARABIC_1ST_68_CATEGORY = ARABIC_68_CATEGORY;
+// Derived from the catalog so the stored subject strings match verbatim.
+function catalogSubject68(prefixes: string[]): string {
+  return (
+    MADRASA_CLASSES.find((c) => c.class === ARABIC_68_CATEGORY)?.subjects.find(
+      (s) => prefixes.some((prefix) => s.name.startsWith(prefix)),
+    )?.name ?? ""
+  );
+}
+export const ARABIC_1ST_68_SUBJECT = catalogSubject68(["আরবি ১ম পত্র"]);
+export const ARABIC_2ND_68_SUBJECT = catalogSubject68([
+  "আরবি ২য় পত্র",
+  "আরবি ২য় পত্র",
+]);
 
-export const ARABIC_1ST_68_SECTIONS = [
+export type ArabicSection = { id: string; topic: string; marks: number };
+
+export const ARABIC_1ST_68_SECTIONS: readonly ArabicSection[] = [
   { id: "d68_ar1_sec_madrus", topic: "(الف) النص المدروس (৩২ নম্বর)", marks: 32 },
   {
     id: "d68_ar1_sec_ghayr_madrus",
@@ -76,29 +92,119 @@ export const ARABIC_1ST_68_SECTIONS = [
     topic: "(د) اختبار المفردات والكتابة (৩০ নম্বর)",
     marks: 30,
   },
-] as const;
+];
 
-export const ARABIC_1ST_68_TOTAL_MARKS = ARABIC_1ST_68_SECTIONS.reduce(
-  (n, s) => n + s.marks,
-  0,
+export const ARABIC_2ND_68_SECTIONS: readonly ArabicSection[] = [
+  { id: "d68_ar2_sec_qawaid", topic: "(الف) القواعد (৩০ নম্বর)", marks: 30 },
+  {
+    id: "d68_ar2_sec_ikhtibar",
+    topic: "(ب) اختبار القواعد (৩০ নম্বর)",
+    marks: 30,
+  },
+  {
+    id: "d68_ar2_sec_tarjama",
+    topic: "(ج) الترجمة والإنشاء (৪০ নম্বর)",
+    marks: 40,
+  },
+];
+
+const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+export function banglaNumber(n: number): string {
+  return String(n).replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
+}
+
+export type ArabicSectionSubjectConfig = {
+  paper: "1st" | "2nd";
+  category: string;
+  subject: string;
+  /** e.g. "আরবি ১ম পত্র" — derived from the catalog subject string. */
+  shortSubject: string;
+  sections: readonly ArabicSection[];
+  totalMarks: number;
+  minutes: number;
+  /** "(الف) النص المدروس ৩২ · (ب) …" for banners/instructions. */
+  sectionSummary: string;
+};
+
+function sectionConfig(
+  paper: "1st" | "2nd",
+  subject: string,
+  sections: readonly ArabicSection[],
+): ArabicSectionSubjectConfig {
+  return {
+    paper,
+    category: ARABIC_68_CATEGORY,
+    subject,
+    shortSubject: subject.split(" (")[0],
+    sections,
+    totalMarks: sections.reduce((n, s) => n + s.marks, 0),
+    minutes: 180,
+    sectionSummary: sections
+      .map(
+        (s) =>
+          `${s.topic.replace(/ \([^)]*\)$/, "")} ${banglaNumber(s.marks)}`,
+      )
+      .join(" · "),
+  };
+}
+
+export const ARABIC_1ST_68_CONFIG = sectionConfig(
+  "1st",
+  ARABIC_1ST_68_SUBJECT,
+  ARABIC_1ST_68_SECTIONS,
 );
-export const ARABIC_1ST_68_MINUTES = 180;
+export const ARABIC_2ND_68_CONFIG = sectionConfig(
+  "2nd",
+  ARABIC_2ND_68_SUBJECT,
+  ARABIC_2ND_68_SECTIONS,
+);
+export const ARABIC_SECTION_SUBJECTS: readonly ArabicSectionSubjectConfig[] = [
+  ARABIC_1ST_68_CONFIG,
+  ARABIC_2ND_68_CONFIG,
+];
+
+export const ARABIC_1ST_68_TOTAL_MARKS = ARABIC_1ST_68_CONFIG.totalMarks;
+export const ARABIC_1ST_68_MINUTES = ARABIC_1ST_68_CONFIG.minutes;
+export const ARABIC_2ND_68_TOTAL_MARKS = ARABIC_2ND_68_CONFIG.totalMarks;
+export const ARABIC_2ND_68_MINUTES = ARABIC_2ND_68_CONFIG.minutes;
+
+/** Section-subject config for a category/subject pair, or null. */
+export function arabicSectionSubjectConfig(
+  category: string,
+  subject: string,
+): ArabicSectionSubjectConfig | null {
+  return (
+    ARABIC_SECTION_SUBJECTS.find(
+      (config) => config.category === category && config.subject === subject,
+    ) ?? null
+  );
+}
+
+export function isArabicSectionSubject(
+  category: string,
+  subject: string,
+): boolean {
+  return arabicSectionSubjectConfig(category, subject) !== null;
+}
 
 export function isArabic1st68SectionSubject(
   category: string,
   subject: string,
 ): boolean {
   return (
-    category === ARABIC_1ST_68_CATEGORY && subject === ARABIC_1ST_68_SUBJECT
+    category === ARABIC_68_CATEGORY && subject === ARABIC_1ST_68_SUBJECT
   );
 }
 
-/**
- * Admin topic list for this subject: ONLY the four section topics.
- * Catalog topics are already just the sections, but DB scope topics from
- * older stock (e.g. একবচন ও বহুবচন) must not leak back into the list.
- * Every other subject keeps its merged catalog+DB topics unchanged.
- */
+export function isArabic2nd68SectionSubject(
+  category: string,
+  subject: string,
+): boolean {
+  return (
+    category === ARABIC_68_CATEGORY && subject === ARABIC_2ND_68_SUBJECT
+  );
+}
+
 /**
  * A paper item that is one whole Arabic section set. Such items carry
  * their own section heading + الدرجات line, so the paper renderer must
@@ -109,51 +215,63 @@ export function isArabicSectionPaperItem(item: {
   subject?: string;
   topic?: string;
 }): boolean {
-  if (!ARABIC_1ST_68_SECTIONS.some((s) => s.topic === item.topic))
-    return false;
-  return (
-    item.category === ARABIC_1ST_68_CATEGORY ||
-    item.subject === ARABIC_1ST_68_SUBJECT ||
-    (!item.category && !item.subject)
+  return ARABIC_SECTION_SUBJECTS.some(
+    (config) =>
+      config.sections.some((s) => s.topic === item.topic) &&
+      // Subject, when present, must be this paper's subject (both papers
+      // share the category, so category alone cannot tell them apart).
+      (item.subject
+        ? item.subject === config.subject
+        : !item.category || item.category === config.category),
   );
 }
 
-export function restrictArabic1st68Topics(
+/**
+ * Admin topic list for a section subject: ONLY its section topics.
+ * Catalog topics are already just the sections, but DB scope topics from
+ * older stock must not leak back into the list. Every other subject
+ * keeps its merged catalog+DB topics unchanged.
+ */
+export function restrictArabicSectionTopics(
   category: string,
   subject: string,
   topics: string[],
 ): string[] {
-  if (!isArabic1st68SectionSubject(category, subject)) return topics;
-  return ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+  const config = arabicSectionSubjectConfig(category, subject);
+  if (!config) return topics;
+  return config.sections.map((s) => s.topic);
 }
 
+export const restrictArabic1st68Topics = restrictArabicSectionTopics;
+
 /**
- * Preparation exemption for the section subject: returns the section topics
- * to list (requested subset or all four) when AI preparation must be skipped
- * entirely — no generation, no daily preparation-batch quota — or null for
- * every other subject, which keeps the existing preparation flow.
+ * Preparation exemption for the section subjects: returns the section
+ * topics to list (requested subset or all) when AI preparation must be
+ * skipped entirely — no generation, no daily preparation-batch quota —
+ * or null for every other subject, which keeps the existing flow.
  */
 export function arabicSectionPreparationTopics(
   category: string,
   subject: string,
   requested: string[] = [],
 ): string[] | null {
-  if (!isArabic1st68SectionSubject(category, subject)) return null;
-  const sections = ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+  const config = arabicSectionSubjectConfig(category, subject);
+  if (!config) return null;
+  const sections = config.sections.map((s) => s.topic);
   const subset = [...new Set(requested)].filter((topic) =>
-    sections.includes(topic as (typeof sections)[number]),
+    sections.includes(topic),
   );
   return subset.length ? subset : sections;
 }
 
-/** Ready-JSON pool rule, excluding the section-assembled written variant. */
+/** Ready-JSON pool rule, excluding section-assembled written variants. */
 export function isMadrasaArabicReadyJson(
   category: string,
   subject: string,
   variant: string,
 ): boolean {
   if (!isMadrasaArabicPaper(category, subject)) return false;
-  return !(isArabic1st68SectionSubject(category, subject) && variant === "CQ");
+  return !(isArabicSectionSubject(category, subject) && variant === "CQ");
 }
 
 export type ArabicSectionRow = {
@@ -163,13 +281,23 @@ export type ArabicSectionRow = {
   options?: unknown;
 };
 
+const ALL_SECTION_TOPICS = ARABIC_SECTION_SUBJECTS.flatMap((config) =>
+  config.sections.map((s) => s.topic),
+);
+
 /**
  * A section item is a whole written set stored as ONE question-bank row
- * under the section topic: CQ (stimulus + sub-questions) or SHORT (the full
- * section text). MCQ rows are never section items.
+ * under the section topic: CQ (stimulus + sub-questions) or SHORT (the
+ * full section text). MCQ rows are never section items.
  */
-export function isArabicSectionItem(row: ArabicSectionRow): boolean {
-  if (!ARABIC_1ST_68_SECTIONS.some((s) => s.topic === row.topic)) return false;
+export function isArabicSectionItem(
+  row: ArabicSectionRow,
+  sections: readonly ArabicSection[] = [],
+): boolean {
+  const topics = sections.length
+    ? sections.map((s) => s.topic)
+    : ALL_SECTION_TOPICS;
+  if (!topics.includes(row.topic)) return false;
   if (row.correct && row.correct.trim()) return false;
   const o =
     row.options && typeof row.options === "object" && !Array.isArray(row.options)
@@ -185,16 +313,22 @@ export type ArabicSectionPick =
   | { ok: true; ids: string[] }
   | { ok: false; missing: string[] };
 
-/** Pick one random item per section, preserving الف→ب→ج→د order. */
+/**
+ * Pick one random item per section, preserving section order
+ * (الف→ب→ج→د for ১ম পত্র, الف→ب→ج for ২য় পত্র).
+ */
 export function pickArabicSectionItems(
   rows: ArabicSectionRow[],
   random: () => number = Math.random,
+  config: ArabicSectionSubjectConfig = ARABIC_1ST_68_CONFIG,
 ): ArabicSectionPick {
   const ids: string[] = [];
   const missing: string[] = [];
-  for (const section of ARABIC_1ST_68_SECTIONS) {
+  for (const section of config.sections) {
     const pool = rows.filter(
-      (row) => row.topic === section.topic && isArabicSectionItem(row),
+      (row) =>
+        row.topic === section.topic &&
+        isArabicSectionItem(row, config.sections),
     );
     if (!pool.length) {
       missing.push(section.topic);

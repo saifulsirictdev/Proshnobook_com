@@ -1,8 +1,15 @@
 "use client";
 import { useRef, useState } from "react";
-import { arabicSectionImportTemplate } from "@/lib/arabic-section-import";
+import {
+  arabicImportPaperConfig,
+  arabicImportPaperKeys,
+  arabicSectionImportTemplate,
+  type ArabicImportPaper,
+} from "@/lib/arabic-section-import";
 
 type CheckResult = {
+  paper: ArabicImportPaper;
+  subject: string;
   counts: Record<string, number>;
   total: number;
   importable: number;
@@ -21,14 +28,16 @@ type ImportResult = {
   }[];
 };
 
-const SECTION_LABELS: [string, string][] = [
-  ["alif", "(الف) النص المدروس (৩২ নম্বর)"],
-  ["ba", "(ب) النص غير المدروس (১৮ নম্বর)"],
-  ["jim", "(ج) النظم (২০ নম্বর)"],
-  ["dal", "(د) اختبار المفردات والكتابة (৩০ নম্বর)"],
-];
+function sectionLabels(paper: ArabicImportPaper): [string, string][] {
+  const config = arabicImportPaperConfig(paper);
+  return arabicImportPaperKeys(paper).map((key, i) => [
+    key,
+    config.sections[i].topic,
+  ]);
+}
 
 export default function ArabicSectionImportWorkspace() {
+  const [paper, setPaper] = useState<ArabicImportPaper>("1st");
   const [json, setJson] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
@@ -37,13 +46,13 @@ export default function ArabicSectionImportWorkspace() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   function downloadTemplate() {
-    const blob = new Blob([arabicSectionImportTemplate()], {
+    const blob = new Blob([arabicSectionImportTemplate(paper)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "arabic-1st-6-8-section-template.json";
+    a.download = `arabic-${paper}-6-8-section-template.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -94,11 +103,43 @@ export default function ArabicSectionImportWorkspace() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold text-slate-700">কোন পত্র?</span>
+        {(
+          [
+            ["1st", "আরবি ১ম পত্র"],
+            ["2nd", "আরবি ২য় পত্র"],
+          ] as [ArabicImportPaper, string][]
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={paper === value}
+            onClick={() => {
+              setPaper(value);
+              setCheck(null);
+              setResult(null);
+            }}
+            className={
+              paper === value
+                ? "rounded-lg bg-blue-700 px-3 py-2 font-semibold text-white"
+                : "rounded-lg border border-slate-300 px-3 py-2 font-semibold text-slate-700"
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-        দাখিল ৬ষ্ঠ–৮ম আরবি ১ম পত্রের ৪ section-এর প্রশ্ন JSON দিয়ে একসঙ্গে
-        import করুন। প্রতিটা item-এ <b>section</b> (alif / ba / jim / dal),{" "}
-        <b>question</b> (পুরো section-এর প্রশ্ন) আর <b>answer</b> (পুরো উত্তর)
-        থাকবে। এক section-এ অনেক item বা শুধু এক section-এর ফাইলও চলবে।{" "}
+        দাখিল ৬ষ্ঠ–৮ম {arabicImportPaperConfig(paper).shortSubject}-এর{" "}
+        {arabicImportPaperConfig(paper).sections.length} section-এর প্রশ্ন
+        JSON দিয়ে একসঙ্গে import করুন। প্রতিটা item-এ <b>section</b> (
+        {arabicImportPaperKeys(paper).join(" / ")}), <b>question</b> (পুরো
+        section-এর প্রশ্ন) আর <b>answer</b> (পুরো উত্তর) থাকবে। এক
+        section-এ অনেক item বা শুধু এক section-এর ফাইলও চলবে। JSON-এর{" "}
+        <b>subject</b>/<b>paper</b> অনুযায়ী পত্র ঠিক হবে — যাচাইয়ের ফলে
+        পত্রের নাম দেখা যাবে।{" "}
         <b>Import হলেই প্রশ্ন approved হয়ে live হবে</b> এবং Auto Model-এ আসবে।
         উত্তর ছাত্রদের প্রশ্নপত্রে দেখা যাবে না — শুধু উত্তরসহ (qa/ans) format-এ
         আসবে।
@@ -139,7 +180,7 @@ export default function ArabicSectionImportWorkspace() {
           }}
           rows={14}
           dir="auto"
-          placeholder='{"items":[{"section":"alif","question":"...","answer":"..."}]}'
+          placeholder={`{"paper":"${paper}","items":[{"section":"${arabicImportPaperKeys(paper)[0]}","question":"...","answer":"..."}]}`}
           className="mt-1 w-full rounded-xl border border-slate-300 p-3 font-mono text-sm"
         />
       </label>
@@ -152,9 +193,11 @@ export default function ArabicSectionImportWorkspace() {
 
       {check && (
         <div className="rounded-xl border border-slate-200 p-3 text-sm">
-          <p className="font-semibold">যাচাইয়ের ফল</p>
+          <p className="font-semibold">
+            যাচাইয়ের ফল — {check.subject}
+          </p>
           <ul className="mt-2 space-y-1">
-            {SECTION_LABELS.map(([key, label]) => (
+            {sectionLabels(check.paper).map(([key, label]) => (
               <li key={key}>
                 {label}: {check.counts[key] ?? 0}টা
               </li>

@@ -31,9 +31,8 @@ import {
 } from "@/lib/english/admin-scope";
 import { isMadrasaCategory } from "@/lib/madrasa-data";
 import {
-  ARABIC_1ST_68_SECTIONS,
-  isArabic1st68SectionSubject,
-  restrictArabic1st68Topics,
+  arabicSectionSubjectConfig,
+  restrictArabicSectionTopics,
 } from "@/lib/madrasa-arabic-model";
 import { paperClassLabel } from "@/lib/default-paper-header";
 import MathText from "@/components/MathText";
@@ -188,7 +187,7 @@ export function ScopeFields({
         ? hscGroupSubjects(subjects, stream)
         : sscGroupSubjects(subjects, stream)
       : subjects;
-  const topics = restrictArabic1st68Topics(
+  const topics = restrictArabicSectionTopics(
     value.category,
     value.subject,
     unique([
@@ -533,10 +532,14 @@ function Editor({
     partKeys.map((k, i) => [k, partKeys.length === 3 ? [2, 4, 4][i] : i + 1]),
   );
   const parts = (draft.options.subQuestions ?? {}) as Record<string, string>;
-  // দাখিল ৬–৮ আরবি ১ম section item: whole section set + its answer.
+  // দাখিল ৬–৮ আরবি ১ম/২য় section item: whole section set + its answer.
+  const arabicSectionConfig = arabicSectionSubjectConfig(
+    draft.category,
+    draft.subject,
+  );
   const isArabicSectionItem =
-    isArabic1st68SectionSubject(draft.category, draft.subject) &&
-    ARABIC_1ST_68_SECTIONS.some((s) => s.topic === draft.topic);
+    !!arabicSectionConfig &&
+    arabicSectionConfig.sections.some((s) => s.topic === draft.topic);
   const updateText = (field: string, text: string) => {
     if (field === "text")
       patch({
@@ -738,7 +741,7 @@ function Editor({
             {isArabicSectionItem && (
               <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-950">
                 এই অংশের পুরো সেট একসঙ্গে যোগ করুন: ধরন <b>SQ</b> বেছে
-                “প্রশ্ন” ঘরে গদ্যাংশসহ অংশের সব প্রশ্ন লিখুন, আর নিচের
+                “প্রশ্ন” ঘরে অংশের সব প্রশ্ন লিখুন, আর নিচের
                 “উত্তর / সমাধান ও ব্যাখ্যা” ঘরে এই অংশের পুরো উত্তর লিখুন।
                 উত্তর প্রশ্নপত্রে দেখা যাবে না — শুধু উত্তরসহ (qa/ans)
                 format বাছলেই editor/print-এ আসবে।

@@ -12,7 +12,7 @@ import { type AutoModelVariant } from "@/lib/auto-model";
 import { autoModelSettings, arabicSectionModelSettings } from "@/lib/auto-model-paper";
 import {
   isMadrasaArabicPaper,
-  isArabic1st68SectionSubject,
+  isArabicSectionSubject,
   MADRASA_ARABIC_NO_MODEL_MESSAGE,
 } from "@/lib/madrasa-arabic-model";
 import PreparationPopup from "./preparation-popup";
@@ -61,16 +61,16 @@ export default function AutoModelPreparation({
       try {
         setStage(1);
 
-        // দাখিল ৬–৮ আরবি ১ম লিখিত: section-category assembly (one random
-        // approved item per الف/ب/ج/د section), never whole-paper JSON.
-        if (isArabic1st68SectionSubject(category, subject) && variant === "CQ") {
+        // দাখিল ৬–৮ আরবি ১ম/২য় লিখিত: section-category assembly (one
+        // random approved item per section), never whole-paper JSON.
+        if (isArabicSectionSubject(category, subject) && variant === "CQ") {
           const assembled = await assembleArabicSectionModel(category, subject);
           if (!assembled.ok) {
             setError(assembled.error);
             return;
           }
           try {
-            localStorage.setItem("qb:settings", JSON.stringify(arabicSectionModelSettings()));
+            localStorage.setItem("qb:settings", JSON.stringify(arabicSectionModelSettings(category, subject)));
             localStorage.setItem("qb:selected", JSON.stringify(assembled.ids));
             localStorage.removeItem("qb:premade-items");
             localStorage.removeItem("qb:premade-model-id");

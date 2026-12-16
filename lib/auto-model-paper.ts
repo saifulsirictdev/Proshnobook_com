@@ -22,6 +22,10 @@ import {
   mathWrittenHasFigure,
   type AutoModelVariant,
 } from "./auto-model";
+import {
+  ARABIC_1ST_68_CONFIG,
+  arabicSectionSubjectConfig,
+} from "./madrasa-arabic-model";
 
 export function autoModelSettings(
   category: string,
@@ -82,23 +86,30 @@ export function autoModelSettings(
   return s;
 }
 /**
- * Editor settings for the দাখিল ৬–৮ আরবি ১ম পত্র section model:
- * four section items (৩২+১৮+২০+৩০ = ১০০), সময় ৩ ঘণ্টা, Bangla class
- * label instead of the raw "Madrasa class_6_8" code, chapter (section
- * topic) shown so each part is labelled الف/ب/ج/د in the editor.
+ * Editor settings for a দাখিল ৬–৮ আরবি section model (১ম পত্র: four
+ * section items ৩২+১৮+২০+৩০; ২য় পত্র: three section items ৩০+৩০+৪০;
+ * both পূর্ণমান ১০০, সময় ৩ ঘণ্টা), Bangla class label instead of the raw
+ * "Madrasa class_6_8" code, chapter (section topic) shown so each part
+ * is labelled in the editor. Defaults to ১ম পত্র for old callers.
  */
-export function arabicSectionModelSettings(): PaperSettings {
+export function arabicSectionModelSettings(
+  category?: string,
+  subject?: string,
+): PaperSettings {
+  const config =
+    (category && subject
+      ? arabicSectionSubjectConfig(category, subject)
+      : null) ?? ARABIC_1ST_68_CONFIG;
   const s = defaults();
   s.defaultHeader = { enabled: true, overrides: {} };
   s.info = {
     ...s.info,
     cls: "দাখিল ৬ষ্ঠ - ৮ম শ্রেণি",
-    subject: "আরবি ১ম পত্র",
+    subject: config.shortSubject,
     exam: "মডেল টেস্ট — অনুশীলন",
     minutes: "৩ ঘণ্টা",
     marks: "100",
-    instr:
-      "(الف) النص المدروس ৩২ · (ب) النص غير المدروس ১৮ · (ج) النظم ২০ · (د) اختبار المفردات والكتابة ৩০। প্রতিটি অংশের নির্দেশনা অনুযায়ী উত্তর দাও।",
+    instr: `${config.sectionSummary}। প্রতিটি অংশের নির্দেশনা অনুযায়ী উত্তর দাও।`,
     section: "লিখিত প্রশ্ন",
   };
   s.show.chapter = true;
@@ -106,10 +117,10 @@ export function arabicSectionModelSettings(): PaperSettings {
   s.cfg = {
     ...s.cfg,
     expectedMCQ: 0,
-    expectedCQ: 4,
+    expectedCQ: config.sections.length,
     expectedSHORT: 0,
     mcqAnswer: 0,
-    cqAnswer: 4,
+    cqAnswer: config.sections.length,
     shortAnswer: 0,
     cols: 1,
     cqColumns: 1,

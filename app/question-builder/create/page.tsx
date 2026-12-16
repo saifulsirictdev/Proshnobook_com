@@ -10,10 +10,7 @@ import ChapterSelector from "@/components/chapter-selector";
 import "@/components/chapter-selector.css";
 import { normalizeTopics, appendFilterParams } from "@/lib/chapter-filter";
 import { madrasaCategoryKey } from "@/lib/madrasa-data";
-import {
-  ARABIC_1ST_68_SECTIONS,
-  isArabic1st68SectionSubject,
-} from "@/lib/madrasa-arabic-model";
+import { arabicSectionSubjectConfig } from "@/lib/madrasa-arabic-model";
 import { paperClassLabel } from "@/lib/default-paper-header";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -92,11 +89,14 @@ export default async function CreatePage({
   const page = Math.max(1, Number(sp.page) || 1);
 
   const cats = categoryAliases(category);
-  // দাখিল ৬–৮ আরবি ১ম: only the four Alif–Dal section items are listed for
+  // দাখিল ৬–৮ আরবি ১ম/২য়: only the paper-section items are listed for
   // selection (like English question items). Older rows under removed
   // generic topics stay in the DB but are not shown/selectable here.
-  const arabicSections = isArabic1st68SectionSubject(category, subject);
-  const sectionTopics = ARABIC_1ST_68_SECTIONS.map((s) => s.topic);
+  const arabicSectionConfig = arabicSectionSubjectConfig(category, subject);
+  const arabicSections = !!arabicSectionConfig;
+  const sectionTopics = arabicSectionConfig
+    ? arabicSectionConfig.sections.map((s) => s.topic)
+    : [];
   const effectiveTopics = arabicSections
     ? selectedTopics.filter((topic) =>
         sectionTopics.includes(topic as (typeof sectionTopics)[number]),
@@ -236,9 +236,8 @@ export default async function CreatePage({
       </h1>
       {arabicSections && (
         <p className="mt-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
-          (الف) النص المدروس ৩২ · (ب) النص غير المدروس ১৮ · (ج) النظم ২০ · (د)
-          اختبار المفردات والكتابة ৩০ — প্রতিটি অংশের item দেখে বেছে নিন।
-          উত্তর প্রশ্নপত্রে দেখা যাবে না।
+          {arabicSectionConfig?.sectionSummary} — প্রতিটি অংশের item দেখে
+          বেছে নিন। উত্তর প্রশ্নপত্রে দেখা যাবে না।
         </p>
       )}
 

@@ -108,3 +108,80 @@ test("template is valid JSON with the 4 sections in order", () => {
     ["alif", "ba", "jim", "dal"],
   );
 });
+
+test("2nd paper file with paper field and qawaid/ikhtibar/tarjama keys", () => {
+  const parsed = imp.parseArabicSectionImport(
+    JSON.stringify({
+      category: "Madrasa class_6_8",
+      subject: arabic.ARABIC_2ND_68_SUBJECT,
+      paper: "2nd",
+      items: [item("qawaid", 1), item("ikhtibar", 1), item("tarjama", 1), item("qawaid", 2)],
+    }),
+  );
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.paper, "2nd");
+  assert.equal(parsed.subject, arabic.ARABIC_2ND_68_SUBJECT);
+  assert.deepEqual(parsed.counts, { qawaid: 2, ikhtibar: 1, tarjama: 1 });
+  assert.deepEqual(parsed.items.map((i) => i.marks), [30, 30, 40, 30]);
+  assert.equal(parsed.items[0].topic, arabic.ARABIC_2ND_68_SECTIONS[0].topic);
+});
+
+test("2nd paper inferred from subject, short subject, keys and exact topics", () => {
+  const bySubject = imp.parseArabicSectionImport({
+    subject: arabic.ARABIC_2ND_68_CONFIG.shortSubject,
+    items: [item("tarjama", 1)],
+  });
+  assert.equal(bySubject.paper, "2nd");
+  assert.deepEqual(bySubject.errors, []);
+  const byKeys = imp.parseArabicSectionImport({
+    items: [item("ikhtibar", 1)],
+  });
+  assert.equal(byKeys.paper, "2nd");
+  assert.deepEqual(byKeys.counts, { qawaid: 0, ikhtibar: 1, tarjama: 0 });
+  const byTopic = imp.parseArabicSectionImport({
+    items: [item(arabic.ARABIC_2ND_68_SECTIONS[2].topic, 1)],
+  });
+  assert.equal(byTopic.paper, "2nd");
+  assert.equal(byTopic.items[0].sectionKey, "tarjama");
+});
+
+test("mixed papers and paper/subject mismatch rejected, 1st files unchanged", () => {
+  const mixed = imp.parseArabicSectionImport({
+    paper: "2nd",
+    items: [item("qawaid", 1), item("alif", 1)],
+  });
+  assert.equal(mixed.items.length, 1);
+  assert.ok(mixed.errors.some((e) => e.includes("এক ফাইলে এক পত্রের")));
+  const mismatch = imp.parseArabicSectionImport({
+    paper: "1st",
+    subject: arabic.ARABIC_2ND_68_SUBJECT,
+    items: [item("qawaid", 1)],
+  });
+  assert.ok(mismatch.errors.some((e) => e.includes("মিলছে না")));
+  const badPaper = imp.parseArabicSectionImport({
+    paper: "3rd",
+    items: [item("alif", 1)],
+  });
+  assert.ok(badPaper.errors.some((e) => e.includes("paper")));
+  // Backward compat: no paper/subject, 1st keys -> 1st paper as before.
+  const old = imp.parseArabicSectionImport({ items: [item("ba", 1)] });
+  assert.equal(old.paper, "1st");
+  assert.equal(old.subject, arabic.ARABIC_1ST_68_SUBJECT);
+  assert.deepEqual(old.counts, { alif: 0, ba: 1, jim: 0, dal: 0 });
+});
+
+test("2nd paper template is valid JSON, placeholders rejected", () => {
+  const value = JSON.parse(imp.arabicSectionImportTemplate("2nd"));
+  assert.equal(value.paper, "2nd");
+  assert.equal(value.subject, arabic.ARABIC_2ND_68_SUBJECT);
+  assert.deepEqual(
+    value.items.map((i) => i.section),
+    ["qawaid", "ikhtibar", "tarjama"],
+  );
+  const parsed = imp.parseArabicSectionImport(
+    imp.arabicSectionImportTemplate("2nd"),
+  );
+  assert.equal(parsed.paper, "2nd");
+  assert.equal(parsed.items.length, 0);
+  assert.equal(parsed.errors.length, 3);
+});

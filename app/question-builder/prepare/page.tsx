@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { englishSubjectRoute } from "@/lib/english/selection";
-import { isArabic1st68SectionSubject } from "@/lib/madrasa-arabic-model";
+import { isArabicSectionSubject } from "@/lib/madrasa-arabic-model";
 import PaperPreparation from "@/components/paper-preparation";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -21,10 +21,10 @@ export default async function PreparePage({
     typeof p.subject === "string" ? p.subject : "",
   );
   if (englishRoute && p.append !== "1") redirect(englishRoute);
-  // দাখিল ৬–৮ আরবি ১ম section items: plain DB selection like English items.
+  // দাখিল ৬–৮ আরবি ১ম/২য় section items: plain DB selection like English.
   // Never run AI preparation (or its daily batch quota) for this subject.
   if (
-    isArabic1st68SectionSubject(
+    isArabicSectionSubject(
       typeof p.category === "string" ? p.category : "",
       typeof p.subject === "string" ? p.subject : "",
     )

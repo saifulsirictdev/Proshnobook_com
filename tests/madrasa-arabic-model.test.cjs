@@ -238,19 +238,91 @@ test("section pick: missing sections named, MCQ rows never eligible", () => {
   assert.match(arabic.arabicSectionMissingMessage(pick.missing), /النظم/);
 });
 
-test("only dakhil 6-8 arabic 1st written leaves the ready-JSON rule", () => {
+test("only dakhil 6-8 arabic 1st+2nd written leave the ready-JSON rule", () => {
   const cat = arabic.ARABIC_1ST_68_CATEGORY;
-  const sub = arabic.ARABIC_1ST_68_SUBJECT;
-  assert.equal(arabic.isArabic1st68SectionSubject(cat, sub), true);
-  assert.equal(arabic.isMadrasaArabicReadyJson(cat, sub, "CQ"), false);
-  assert.equal(arabic.isMadrasaArabicReadyJson(cat, sub, "MCQ"), true);
+  for (const sub of [arabic.ARABIC_1ST_68_SUBJECT, arabic.ARABIC_2ND_68_SUBJECT]) {
+    assert.equal(arabic.isArabicSectionSubject(cat, sub), true);
+    assert.equal(arabic.isMadrasaArabicReadyJson(cat, sub, "CQ"), false);
+    assert.equal(arabic.isMadrasaArabicReadyJson(cat, sub, "MCQ"), true);
+  }
+  assert.equal(arabic.isArabic1st68SectionSubject(cat, arabic.ARABIC_1ST_68_SUBJECT), true);
+  assert.equal(arabic.isArabic2nd68SectionSubject(cat, arabic.ARABIC_2ND_68_SUBJECT), true);
+  assert.equal(arabic.isArabic2nd68SectionSubject(cat, arabic.ARABIC_1ST_68_SUBJECT), false);
   // Other Arabic papers unchanged for both variants.
   for (const pair of arabic.MADRASA_ARABIC_PAPERS) {
-    if (pair.category === cat && pair.subject === sub) continue;
-    assert.equal(arabic.isArabic1st68SectionSubject(pair.category, pair.subject), false);
+    if (pair.category === cat && arabic.isArabicSectionSubject(pair.category, pair.subject)) continue;
+    assert.equal(arabic.isArabicSectionSubject(pair.category, pair.subject), false);
     assert.equal(arabic.isMadrasaArabicReadyJson(pair.category, pair.subject, "CQ"), true);
     assert.equal(arabic.isMadrasaArabicReadyJson(pair.category, pair.subject, "MCQ"), true);
   }
+});
+
+test("dakhil 6-8 arabic 2nd catalog has only the three section topics", () => {
+  const entry = MADRASA_CLASSES.find((c) => c.class === "Madrasa class_6_8");
+  const subject = entry.subjects.find(
+    (s) => s.name === arabic.ARABIC_2ND_68_SUBJECT,
+  );
+  assert.ok(subject, "subject must exist verbatim in catalog");
+  assert.deepEqual(
+    subject.chapters,
+    arabic.ARABIC_2ND_68_SECTIONS.map((s) => s.topic),
+  );
+  assert.deepEqual(
+    arabic.ARABIC_2ND_68_SECTIONS.map((s) => s.marks),
+    [30, 30, 40],
+  );
+  assert.equal(arabic.ARABIC_2ND_68_TOTAL_MARKS, 100);
+  assert.equal(arabic.ARABIC_2ND_68_MINUTES, 180);
+  assert.equal(arabic.ARABIC_2ND_68_CONFIG.shortSubject.startsWith("আরবি ২"), true);
+});
+
+test("2nd paper section pick: order, missing named, quota exemption, topics", () => {
+  const cat = arabic.ARABIC_1ST_68_CATEGORY;
+  const sub = arabic.ARABIC_2ND_68_SUBJECT;
+  const topics = arabic.ARABIC_2ND_68_SECTIONS.map((s) => s.topic);
+  const rows = topics.flatMap((topic, i) => [
+    { id: `q${i}a`, topic, correct: "", options: {} },
+    { id: `q${i}b`, topic, correct: "", options: {} },
+  ]);
+  assert.deepEqual(
+    arabic.pickArabicSectionItems(rows, () => 0, arabic.ARABIC_2ND_68_CONFIG),
+    { ok: true, ids: ["q0a", "q1a", "q2a"] },
+  );
+  const missing = arabic.pickArabicSectionItems(
+    rows.slice(0, 2),
+    () => 0,
+    arabic.ARABIC_2ND_68_CONFIG,
+  );
+  assert.equal(missing.ok, false);
+  assert.deepEqual(missing.missing, [topics[1], topics[2]]);
+  assert.match(arabic.arabicSectionMissingMessage(missing.missing), /الترجمة/);
+  // MCQ row in a 2nd-paper section is never a section item.
+  const mcqOnly = arabic.pickArabicSectionItems(
+    [{ id: "m", topic: topics[0], correct: "A", options: { A: "ক", B: "খ", C: "গ", D: "ঘ" } }],
+    () => 0,
+    arabic.ARABIC_2ND_68_CONFIG,
+  );
+  assert.deepEqual(mcqOnly.missing, topics);
+  assert.deepEqual(arabic.arabicSectionPreparationTopics(cat, sub), topics);
+  assert.deepEqual(
+    arabic.arabicSectionPreparationTopics(cat, sub, [topics[2], "পুরোনো টপিক"]),
+    [topics[2]],
+  );
+  assert.deepEqual(
+    arabic.restrictArabicSectionTopics(cat, sub, [...topics, "ইলমুস সরফ (সিগাহ, বাহাস ও তাহকিক)"]),
+    topics,
+  );
+  for (const section of arabic.ARABIC_2ND_68_SECTIONS) {
+    assert.equal(
+      arabic.isArabicSectionPaperItem({ category: cat, subject: sub, topic: section.topic }),
+      true,
+    );
+  }
+  // 1st-paper topic under 2nd subject (and vice versa) is not a section item.
+  assert.equal(
+    arabic.isArabicSectionPaperItem({ category: cat, subject: sub, topic: arabic.ARABIC_1ST_68_SECTIONS[0].topic }),
+    false,
+  );
 });
 
 test("section subject is exempt from AI preparation quota, others are not", () => {

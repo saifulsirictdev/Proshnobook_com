@@ -2,21 +2,18 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import {
-  ARABIC_1ST_68_SECTIONS,
   arabicSectionMissingMessage,
-  isArabic1st68SectionSubject,
+  arabicSectionSubjectConfig,
   pickArabicSectionItems,
 } from "@/lib/madrasa-arabic-model";
 
 /**
- * দাখিল ৬ষ্ঠ–৮ম আরবি ১ম পত্র written Auto Model (owner pivot 2026-12-16).
- *
- * Like the English item blueprint: randomly pick ONE approved question-bank
- * item from EACH of the four paper-section categories
- * (الف النص المدروس ৩২ · ب النص غير المدروس ১৮ · ج النظم ২০ ·
- * د اختبار المفردات والكتابة ৩০) and assemble the full 100-mark model.
- * No AI, no quota, no partial model: a section without an approved item
- * stops the model and names the missing section(s).
+ * দাখিল ৬ষ্ঠ–৮ম আরবি ১ম ও ২য় পত্র written Auto Model (owner pivot
+ * 2026-12-16). Like the English item blueprint: randomly pick ONE
+ * approved question-bank item from EACH paper-section category and
+ * assemble the full 100-mark model (১ম: الف/ب/ج/د; ২য়: الف/ب/ج).
+ * No AI, no quota, no partial model: a section without an approved
+ * item stops the model and names the missing section(s).
  */
 export async function assembleArabicSectionModel(
   category: string,
@@ -25,7 +22,8 @@ export async function assembleArabicSectionModel(
   const user = (await auth())?.user;
   if (!user?.id || user.role === "STUDENT")
     return { ok: false as const, error: "শিক্ষক অ্যাকাউন্টে লগইন করুন।" };
-  if (!isArabic1st68SectionSubject(category, subject))
+  const config = arabicSectionSubjectConfig(category, subject);
+  if (!config)
     return {
       ok: false as const,
       error: "এই শ্রেণি–বিষয়ে section model প্রযোজ্য নয়।",
@@ -37,12 +35,12 @@ export async function assembleArabicSectionModel(
         category,
         subject,
         approved: true,
-        topic: { in: ARABIC_1ST_68_SECTIONS.map((s) => s.topic) },
+        topic: { in: config.sections.map((s) => s.topic) },
       },
       select: { id: true, topic: true, correct: true, options: true },
       orderBy: { createdAt: "desc" },
     });
-    const pick = pickArabicSectionItems(rows);
+    const pick = pickArabicSectionItems(rows, Math.random, config);
     if (!pick.ok)
       return {
         ok: false as const,

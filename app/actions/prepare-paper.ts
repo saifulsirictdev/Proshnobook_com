@@ -23,7 +23,7 @@ import { NCTB_CLASSES } from "@/lib/nctb-data";
 import { MADRASA_CLASSES, isMadrasaCategory } from "@/lib/madrasa-data";
 import {
   arabicSectionPreparationTopics,
-  isArabic1st68SectionSubject,
+  isArabicSectionSubject,
 } from "@/lib/madrasa-arabic-model";
 import { homeCategoryMatches } from "@/lib/home-data";
 
@@ -38,7 +38,7 @@ export async function checkPaperTopics(
       ok: false,
       error: "শ্রেণি, বিষয় ও সর্বোচ্চ ১২টি অধ্যায় নির্বাচন করুন।",
     };
-  // দাখিল ৬–৮ আরবি ১ম section items are authored whole sets in the bank:
+  // দাখিল ৬–৮ আরবি ১ম/২য় section items are authored whole sets in the bank:
   // no AI preparation and no daily batch quota, exactly like English items.
   const sectionTopics = arabicSectionPreparationTopics(
     p.data.category,
@@ -99,7 +99,7 @@ export async function preparePaperTopic(
     topic = p.data.topics[0],
     source = pendingSource(user.id);
   // Section-item subject: never AI-generate, never reserve quota batches.
-  if (isArabic1st68SectionSubject(category, subject)) {
+  if (isArabicSectionSubject(category, subject)) {
     const count = await db.question.count({
       where: {
         category: { in: categoryAliases(category) },

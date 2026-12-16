@@ -8,14 +8,11 @@ import {
 } from "@/lib/question-bank-http";
 import { mutateBank } from "@/lib/admin-question-bank";
 import {
-  ARABIC_1ST_68_CATEGORY,
-  ARABIC_1ST_68_SECTIONS,
-  ARABIC_1ST_68_SUBJECT,
-} from "@/lib/madrasa-arabic-model";
-import {
+  arabicImportPaperConfig,
   normalizeSectionQuestion,
   parseArabicSectionImport,
   type ArabicSectionImportItem,
+  type ArabicSectionImportParse,
 } from "@/lib/arabic-section-import";
 import { revalidatePath } from "next/cache";
 
@@ -29,12 +26,15 @@ const inputSchema = z
   })
   .strict();
 
-async function existingKeys(): Promise<Set<string>> {
+async function existingKeys(
+  parsed: ArabicSectionImportParse,
+): Promise<Set<string>> {
+  const config = arabicImportPaperConfig(parsed.paper);
   const rows = await db.question.findMany({
     where: {
-      category: ARABIC_1ST_68_CATEGORY,
-      subject: ARABIC_1ST_68_SUBJECT,
-      topic: { in: ARABIC_1ST_68_SECTIONS.map((s) => s.topic) },
+      category: parsed.category,
+      subject: parsed.subject,
+      topic: { in: config.sections.map((s) => s.topic) },
     },
     select: { topic: true, text: true },
     take: 20001,
@@ -42,13 +42,13 @@ async function existingKeys(): Promise<Set<string>> {
   return new Set(
     rows.map(
       (r: { topic: string; text: string }) =>
-        `${r.topic}\n${normalizeSectionQuestion(r.text)}`,
+        `${parsed.subject}\n${r.topic}\n${normalizeSectionQuestion(r.text)}`,
     ),
   );
 }
 
 function itemKey(item: ArabicSectionImportItem): string {
-  return `${item.topic}\n${normalizeSectionQuestion(item.question)}`;
+  return `${item.subject}\n${item.topic}\n${normalizeSectionQuestion(item.question)}`;
 }
 
 export async function POST(req: Request) {
@@ -66,7 +66,7 @@ export async function POST(req: Request) {
       JSON.parse((await bankRequestBytes(req, 2_100_000)).toString("utf8")),
     );
     const parsed = parseArabicSectionImport(input.json);
-    const existing = await existingKeys();
+    const existing = await existingKeys(parsed);
     const duplicates = parsed.items.filter((item) =>
       existing.has(itemKey(item)),
     );
@@ -76,6 +76,8 @@ export async function POST(req: Request) {
 
     if (input.action === "check") {
       return bankReply({
+        paper: parsed.paper,
+        subject: parsed.subject,
         counts: parsed.counts,
         total: parsed.items.length,
         importable: fresh.length,
@@ -130,8 +132,8 @@ export async function POST(req: Request) {
           {
             operation: "create",
             draft: {
-              category: ARABIC_1ST_68_CATEGORY,
-              subject: ARABIC_1ST_68_SUBJECT,
+              category: item.category,
+              subject: item.subject,
               topic: item.topic,
               type: "SQ",
               lang: "Arabic",
@@ -147,6 +149,7 @@ export async function POST(req: Request) {
             source: "ADMIN_ARABIC_SECTION_IMPORT",
             provenance: {
               kind: "ARABIC_SECTION_IMPORT",
+              paper: item.paper,
               section: item.sectionKey,
               importedAt: new Date().toISOString(),
               providedByAdmin: true,
@@ -183,6 +186,8 @@ export async function POST(req: Request) {
     revalidatePath("/admin/questions/bank");
     const imported = results.filter((r) => r.status === "imported").length;
     return bankReply({
+      paper: parsed.paper,
+      subject: parsed.subject,
       imported,
       skipped: results.filter((r) => r.status === "skipped").length,
       failed: results.filter((r) => r.status === "failed").length,
