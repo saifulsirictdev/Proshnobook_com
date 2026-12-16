@@ -9,6 +9,10 @@ import { resolveSyllabusSelection } from "@/lib/auto-model-syllabus";
 import type { SyllabusSelection } from "@/lib/auto-model-syllabus-schema";
 import { type AutoModelVariant } from "@/lib/auto-model";
 import { autoModelSettings } from "@/lib/auto-model-paper";
+import {
+  isMadrasaArabicPaper,
+  MADRASA_ARABIC_NO_MODEL_MESSAGE,
+} from "@/lib/madrasa-arabic-model";
 import PreparationPopup from "./preparation-popup";
 
 export default function AutoModelPreparation({
@@ -45,8 +49,13 @@ export default function AutoModelPreparation({
     setStage(0);
     setSavedCount(0);
     (async () => {
-      try { resolveSyllabusSelection(selection ?? {category,subject,variant}); }
-      catch { setError("সিলেবাস/মানবণ্টন যাচাই করুন।");return; }
+      // Madrasa Arabic papers are ready-JSON only: no syllabus/DB assembly,
+      // so syllabus resolution must not block the premade pick.
+      const arabicPaper = isMadrasaArabicPaper(category, subject);
+      if (!arabicPaper) {
+        try { resolveSyllabusSelection(selection ?? {category,subject,variant}); }
+        catch { setError("সিলেবাস/মানবণ্টন যাচাই করুন।");return; }
+      }
       try {
         setStage(1);
 
@@ -90,6 +99,16 @@ export default function AutoModelPreparation({
           } catch { /* Existing model/checkout still works with browser storage limits. */ }
           setStage(2);
           router.replace("/question-builder/build");
+          return;
+        }
+        // Madrasa Arabic papers never fall back to DB/AI assembly: an empty
+        // pool means no ready model exists yet for this subject/variant.
+        if (arabicPaper) {
+          setError(
+            premade.error.includes("পুল ফাঁকা")
+              ? MADRASA_ARABIC_NO_MODEL_MESSAGE
+              : premade.error,
+          );
           return;
         }
         // Pool empty for this scope — fall through to the existing DB + AI flow.

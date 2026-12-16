@@ -1,6 +1,8 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import { FileUp, Check, AlertCircle, Download } from "lucide-react";
+import { MADRASA_ARABIC_PAPERS } from "@/lib/madrasa-arabic-model";
+import { madrasaClassLabel } from "@/lib/madrasa-data";
 
 const input =
   "w-full min-w-0 rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-blue-500";
@@ -17,6 +19,7 @@ type Preview = {
   minutes: number;
   totalMarks: number;
   itemCount: number;
+  counts?: { MCQ: number; SHORT: number; CQ: number };
 };
 
 export default function PremadeModelImport() {
@@ -26,6 +29,7 @@ export default function PremadeModelImport() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [arabicScope, setArabicScope] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const itemCount = useMemo(() => {
@@ -108,10 +112,14 @@ export default function PremadeModelImport() {
     reader.readAsText(file);
   }
 
-  async function loadTemplate() {
+  async function loadTemplate(kind?: "arabic-mcq" | "arabic-written") {
     setError("");
     try {
-      const res = await fetch("/api/admin/premade-models/template", {
+      const scope = MADRASA_ARABIC_PAPERS[arabicScope];
+      const query = kind
+        ? `?kind=${kind}&category=${encodeURIComponent(scope.category)}&subject=${encodeURIComponent(scope.subject)}`
+        : "";
+      const res = await fetch(`/api/admin/premade-models/template${query}`, {
         credentials: "same-origin",
       });
       if (!res.ok) throw Error("Template পাওয়া যায়নি।");
@@ -144,9 +152,34 @@ export default function PremadeModelImport() {
             বেছে নিন
           </button>
         </label>
-        <button type="button" className={button} onClick={loadTemplate}>
+        <button type="button" className={button} onClick={() => loadTemplate()}>
           <Download size={16} /> Template ডাউনলোড
         </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+        <span className="text-sm font-medium">মাদরাসা আরবি ready model template:</span>
+        <select
+          aria-label="আরবি শ্রেণি ও বিষয়"
+          className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white p-2.5 text-sm"
+          value={arabicScope}
+          onChange={(e) => setArabicScope(Number(e.target.value))}
+        >
+          {MADRASA_ARABIC_PAPERS.map((pair, index) => (
+            <option key={`${pair.category}-${pair.subject}`} value={index}>
+              {madrasaClassLabel(pair.category)} — {pair.subject}
+            </option>
+          ))}
+        </select>
+        <button type="button" className={button} onClick={() => loadTemplate("arabic-mcq")}>
+          <Download size={16} /> MCQ template
+        </button>
+        <button type="button" className={button} onClick={() => loadTemplate("arabic-written")}>
+          <Download size={16} /> লিখিত template
+        </button>
+        <span className="w-full text-xs text-slate-600">
+          Template-এর উদাহরণ প্রশ্ন বদলে নিজের প্রশ্ন বসান। settings লাগবে না — category, subject, variant, title, minutes, totalMarks আর items দিলেই হবে। Import হলেই model live হবে, তাই সংরক্ষণের আগে যাচাইয়ের ফল দেখে নিন।
+        </span>
       </div>
 
       <label className="block">
@@ -221,7 +254,12 @@ export default function PremadeModelImport() {
             </div>
             <div className="col-span-2 sm:col-span-3">
               <dt className="text-slate-500">প্রশ্ন সংখ্যা</dt>
-              <dd className="font-medium">{preview.itemCount}টি</dd>
+              <dd className="font-medium">
+                {preview.itemCount}টি
+                {preview.counts
+                  ? ` (MCQ ${preview.counts.MCQ}টি · সংক্ষিপ্ত ${preview.counts.SHORT}টি · সৃজনশীল ${preview.counts.CQ}টি)`
+                  : ""}
+              </dd>
             </div>
           </dl>
         </section>

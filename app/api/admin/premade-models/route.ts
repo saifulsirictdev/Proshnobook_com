@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import {
   ensurePremadeTable,
   parsePremadeModel,
-  premadeModelSchema,
+  premadeItemCounts,
   type PremadeModelInput,
 } from "@/lib/premade-model";
 import { bankSameOrigin } from "@/lib/question-bank-origin";
@@ -110,6 +110,7 @@ export async function POST(req: Request) {
           minutes: model.minutes,
           totalMarks: model.totalMarks,
           itemCount: model.items.length,
+          counts: premadeItemCounts(model.items),
         },
       });
     }

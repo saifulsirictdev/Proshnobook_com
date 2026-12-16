@@ -6,6 +6,7 @@ import AutoModelPreparation from "./auto-model-preparation";
 import { autoModelBlueprint, AUTO_MODEL_NOTICE, type AutoModelVariant } from "@/lib/auto-model";
 import { autoModelCatalog, autoModelTopics, resolveSyllabusSelection } from "@/lib/auto-model-syllabus";
 import type { SyllabusSelection } from "@/lib/auto-model-syllabus-schema";
+import { isMadrasaArabicPaper } from "@/lib/madrasa-arabic-model";
 export default function AutoModelSetup({category,subject,variant}:{category:string;subject:string;variant:AutoModelVariant}){
   const catalog=autoModelCatalog(category,subject),topics=autoModelTopics(category,subject),known=autoModelBlueprint(category,subject,variant);
   const [avoidRecent,setAvoidRecent]=useState(true),[recent,setRecent]=useState<string[]>([]);
@@ -32,6 +33,10 @@ export default function AutoModelSetup({category,subject,variant}:{category:stri
     catch{setInspection({key,result:{ok:false,error:"সংযোগে সমস্যা। সফটওয়্যার চালানো হয়নি; আবার স্টক যাচাই করুন।"}});}
     finally{setChecking(false);}
   }
+  // Madrasa Arabic papers: ready JSON model only — no syllabus form, no
+  // stock inspection, no DB assembly. Preparation picks from the pool or
+  // reports that no model exists yet.
+  if(isMadrasaArabicPaper(category,subject))return <AutoModelPreparation category={category} subject={subject} variant={variant}/>;
   if(request)return <AutoModelPreparation category={category} subject={subject} variant={variant} selection={request}/>;
   const toggle=(items:string[],checked:boolean)=>setSelected(old=>checked?[...new Set([...old,...items])]:old.filter(t=>!items.includes(t)));
   const groups=catalog?.subCategories?.length?catalog.subCategories:[{category:"অধ্যায়/টপিক",topics}];

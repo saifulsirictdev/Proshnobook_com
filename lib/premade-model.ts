@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { settingsSchema, type PaperItem, type PaperSettings } from "./paper-builder";
+import { NCTB_CLASSES } from "./nctb-data";
+import { MADRASA_CLASSES, madrasaClassLabel } from "./madrasa-data";
 
 /**
  * Admin-imported ready model tests (premade pool).
@@ -48,11 +50,147 @@ export const premadeModelSchema = z
     minutes: z.number().int().min(1).max(360),
     totalMarks: z.number().int().min(1).max(1000),
     items: z.array(premadeItemSchema).min(1).max(200),
-    settings: settingsSchema,
+    // Optional on import: defaults are filled server-side so a hand-written
+    // JSON only needs category/subject/variant/title/minutes/totalMarks/items.
+    settings: settingsSchema.optional(),
   })
   .strict();
 
-export type PremadeModelInput = z.infer<typeof premadeModelSchema>;
+export type PremadeModelInput = Omit<
+  z.infer<typeof premadeModelSchema>,
+  "settings"
+> & { settings: PaperSettings };
+
+type PremadeItemInput = z.infer<typeof premadeItemSchema>;
+
+/** Subject names valid for a builder category, or null for unknown category. */
+function catalogSubjects(category: string): string[] | null {
+  const madrasa = MADRASA_CLASSES.find((c) => c.class === category);
+  if (madrasa) return madrasa.subjects.map((s) => s.name);
+  const key =
+    category === "SSC"
+      ? "Class 9"
+      : category === "HSC"
+        ? "Class 11-12"
+        : /^\d+$/.test(category)
+          ? `Class ${category}`
+          : category;
+  const nctb = NCTB_CLASSES.find((c) => c.class === key);
+  return nctb ? nctb.subjects.map((s) => s.name) : null;
+}
+
+export type PremadeItemKind = "MCQ" | "SHORT" | "CQ";
+
+/** Item kind, mirroring wallet pricing inference; null = unrecognisable. */
+export function premadeItemKind(item: PremadeItemInput): PremadeItemKind | null {
+  const declared =
+    typeof item.type === "string" ? item.type.trim().toUpperCase() : "";
+  if (declared === "MCQ" || declared === "SHORT" || declared === "CQ")
+    return declared;
+  if (declared === "SQ") return "SHORT";
+  if (declared) return null;
+  if (item.correct?.trim() && item.options) return "MCQ";
+  if (item.subQuestions || item.stimulus?.trim()) return "CQ";
+  return "SHORT";
+}
+
+export function premadeItemCounts(items: PremadeItemInput[]) {
+  const counts = { MCQ: 0, SHORT: 0, CQ: 0 };
+  for (const item of items) {
+    const kind = premadeItemKind(item);
+    if (kind) counts[kind]++;
+  }
+  return counts;
+}
+
+function validatePremadeModel(
+  model: z.infer<typeof premadeModelSchema>,
+): void {
+  const subjects = catalogSubjects(model.category);
+  if (!subjects)
+    throw Error(
+      `শ্রেণি "${model.category}" ক্যাটালগে নেই। শ্রেণির নাম হুবহু ক্যাটালগ অনুযায়ী লিখুন (যেমন "Madrasa class_11_12", "SSC")।`,
+    );
+  if (!subjects.includes(model.subject))
+    throw Error(
+      `বিষয় "${model.subject}" এই শ্রেণির (${model.category}) ক্যাটালগে নেই। বিষয়ের নাম হুবহু মিলিয়ে লিখুন, নইলে model কখনোই Auto Model-এ আসবে না।`,
+    );
+  const seen = new Set<string>();
+  model.items.forEach((item, index) => {
+    const at = `${index + 1} নম্বর প্রশ্ন (id: ${item.id})`;
+    if (seen.has(item.id)) throw Error(`${at}: একই id একাধিকবার আছে।`);
+    seen.add(item.id);
+    if (item.category && item.category !== model.category)
+      throw Error(`${at}: প্রশ্নের category model-এর শ্রেণির সঙ্গে মিলছে না।`);
+    if (item.subject && item.subject !== model.subject)
+      throw Error(`${at}: প্রশ্নের subject model-এর বিষয়ের সঙ্গে মিলছে না।`);
+    const kind = premadeItemKind(item);
+    if (!kind)
+      throw Error(`${at}: type বোঝা যাচ্ছে না। type দিন MCQ, SHORT অথবা CQ।`);
+    if (model.variant === "MCQ" && kind !== "MCQ")
+      throw Error(`${at}: MCQ model-এ শুধু MCQ প্রশ্ন থাকবে।`);
+    if (model.variant === "CQ" && kind === "MCQ")
+      throw Error(`${at}: লিখিত model-এ MCQ প্রশ্ন থাকবে না।`);
+    if (kind === "MCQ") {
+      const options = item.options ?? {};
+      const values = ["A", "B", "C", "D"].map((k) => options[k]?.trim());
+      if (values.some((v) => !v))
+        throw Error(`${at}: MCQ-তে A, B, C, D — চারটি option-ই লাগবে।`);
+      if (new Set(values).size !== 4)
+        throw Error(`${at}: MCQ-র চারটি option আলাদা হতে হবে।`);
+      if (!item.correct || !["A", "B", "C", "D"].includes(item.correct.trim()))
+        throw Error(`${at}: correct-এ সঠিক option-এর অক্ষর দিন (A/B/C/D)।`);
+    }
+    if (kind === "CQ" && item.subQuestions) {
+      const parts = item.subQuestions;
+      if (![parts.k, parts.kh, parts.g, parts.gh].every((p) => p.trim()))
+        throw Error(`${at}: সৃজনশীল প্রশ্নে ক, খ, গ, ঘ — চারটি অংশই লাগবে।`);
+    }
+  });
+  const counts = premadeItemCounts(model.items);
+  if (model.variant === "CQ" && counts.CQ + counts.SHORT === 0)
+    throw Error("লিখিত model-এ অন্তত একটি সৃজনশীল বা সংক্ষিপ্ত প্রশ্ন লাগবে।");
+}
+
+function withSettingsDefaults(
+  model: z.infer<typeof premadeModelSchema>,
+): PremadeModelInput {
+  const settings = settingsSchema.parse(model.settings ?? {});
+  const counts = premadeItemCounts(model.items);
+  if (!settings.info.cls.trim())
+    settings.info.cls = model.category.startsWith("Madrasa ")
+      ? madrasaClassLabel(model.category)
+      : model.category;
+  if (!settings.info.subject.trim()) settings.info.subject = model.subject;
+  if (!settings.info.exam.trim()) settings.info.exam = model.title;
+  if (!settings.info.minutes.trim())
+    settings.info.minutes = String(model.minutes);
+  if (!settings.info.marks.trim())
+    settings.info.marks = String(model.totalMarks);
+  if (!settings.info.section.trim() || settings.info.section === "বহুনির্বাচনি অংশ")
+    settings.info.section =
+      model.variant === "MCQ" ? "বহুনির্বাচনি অংশ" : "সৃজনশীল ও সংক্ষিপ্ত প্রশ্ন";
+  if (!settings.cfg.expectedMCQ) settings.cfg.expectedMCQ = counts.MCQ;
+  if (!settings.cfg.expectedCQ) settings.cfg.expectedCQ = counts.CQ;
+  if (!settings.cfg.expectedSHORT) settings.cfg.expectedSHORT = counts.SHORT;
+  if (!settings.cfg.mcqAnswer) settings.cfg.mcqAnswer = counts.MCQ;
+  if (!settings.cfg.cqAnswer) settings.cfg.cqAnswer = counts.CQ;
+  if (!settings.cfg.shortAnswer) settings.cfg.shortAnswer = counts.SHORT;
+  return { ...model, settings };
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  category: "category (শ্রেণি)",
+  subject: "subject (বিষয়)",
+  variant: 'variant ("MCQ" অথবা "CQ")',
+  title: "title (শিরোনাম)",
+  minutes: "minutes (সময়, মিনিটে সংখ্যা)",
+  totalMarks: "totalMarks (পূর্ণমান, সংখ্যা)",
+  items: "items (প্রশ্নের তালিকা)",
+  settings: "settings",
+  id: "id",
+  text: "text (প্রশ্ন)",
+};
 
 /** Parse and validate an admin-provided premade model JSON string. */
 export function parsePremadeModel(raw: string): PremadeModelInput {
@@ -62,9 +200,24 @@ export function parsePremadeModel(raw: string): PremadeModelInput {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw Error("JSON ফরম্যাট শুদ্ধ নয়। আবার চেষ্টা করুন।");
+    throw Error("JSON ফরম্যাট শুদ্ধ নয়। আবার চেষ্টা করুন।");
   }
-  return premadeModelSchema.parse(parsed);
+  let model: z.infer<typeof premadeModelSchema>;
+  try {
+    model = premadeModelSchema.parse(parsed);
+  } catch (e) {
+    if (e instanceof z.ZodError) {
+      const issue = e.issues[0];
+      const path = issue?.path.join(".") ?? "";
+      const field = FIELD_LABELS[String(issue?.path[0] ?? "")] ?? path;
+      throw Error(
+        `JSON-এ ${field || "কোনো একটি ঘর"} ঠিকমতো দেওয়া হয়নি${path ? ` (${path})` : ""}। ঘরটি যাচাই করে আবার চেষ্টা করুন।`,
+      );
+    }
+    throw e;
+  }
+  validatePremadeModel(model);
+  return withSettingsDefaults(model);
 }
 
 /** Normalize stored items to the editor's PaperItem shape. */

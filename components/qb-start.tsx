@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { autoModelBlueprint, isAcademicCategory, AUTO_MODEL_NOTICE, type AutoModelVariant } from "@/lib/auto-model";
 import { prepareAutoModel } from "@/app/actions/auto-model";
+import { pickPremadeModelAction } from "@/app/actions/premade-model";
+import { isMadrasaArabicPaper, MADRASA_ARABIC_NO_MODEL_MESSAGE } from "@/lib/madrasa-arabic-model";
 import { autoModelSettings } from "@/lib/auto-model-paper";
 import { ACADEMIC_SUBJECT_GROUPS, sscGroupSubjects, hscGroupSubjects } from "@/lib/academic-subject-groups";
 import { QUESTION_TYPE_OPTIONS } from "@/lib/question-type-options";
@@ -108,6 +110,9 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
   const hasSubjectGroups = isSsc || isHsc;
   const academic = isAcademicCategory(category) && !/english|ইংরেজি/i.test(subject) && !append;
   const modelPlan = autoModelBlueprint(category, subject, modelVariant);
+  // Madrasa Arabic 1st/2nd paper: Auto Model serves a ready JSON model from
+  // the admin pool only (random pick); no blueprint, no DB assembly.
+  const arabicPaper = isMadrasaArabicPaper(category, subject);
 
   const selectedClassData = useMemo(() => findClassData(category), [category]);
 
@@ -167,6 +172,38 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
 
   async function go() {
     if (hasSubjectGroups && (!subjectGroup || !subjects.includes(subject))) return;
+    if (academic && selectionMode === "auto" && arabicPaper) {
+      if (modelVariant !== "MCQ" && modelVariant !== "CQ") return;
+      setPrep({ open: true, stage: 0, error: "", gaps: [] });
+      try {
+        const premade = await pickPremadeModelAction(category, subject, modelVariant);
+        if (!premade.ok) {
+          setPrep({
+            open: true,
+            stage: 1,
+            error: premade.error.includes("পুল ফাঁকা")
+              ? MADRASA_ARABIC_NO_MODEL_MESSAGE
+              : premade.error,
+            gaps: [],
+          });
+          return;
+        }
+        localStorage.setItem("qb:settings", JSON.stringify(premade.model.settings));
+        localStorage.setItem("qb:selected", JSON.stringify(premade.model.items.map((q: { id: string }) => q.id)));
+        localStorage.setItem("qb:premade-items", JSON.stringify(premade.model.items));
+        localStorage.setItem("qb:premade-model-id", premade.model.id);
+        setPrep({ open: true, stage: 2, error: "", gaps: [] });
+        router.replace("/question-builder/build");
+      } catch {
+        setPrep({
+          open: true,
+          stage: 1,
+          error: "সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+          gaps: [],
+        });
+      }
+      return;
+    }
     if (academic && selectionMode === "auto") {
       if (!modelPlan) return;
       setPrep({ open: true, stage: 0, error: "", gaps: [] });
@@ -422,7 +459,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
         {selectionMode==="auto" && <>
           <p className="text-sm font-semibold text-slate-700">{hasSubjectGroups ? "৫" : "৪"} · মডেলের ধরন</p>
           <div className="grid grid-cols-2 gap-3">{[{id:"MCQ",title:"MCQ",desc:"নৈর্ব্যক্তিক"},{id:"CQ",title:"CQ",desc:"সৃজনশীল / লিখিত"}].map(o=><button type="button" key={o.id} aria-pressed={modelVariant===o.id} onClick={()=>setModelVariant(o.id)} className={`rounded-lg border p-3 text-left ${modelVariant===o.id?"border-emerald-600 bg-emerald-100 text-emerald-950":"border-slate-200 bg-white"}`}><b>{o.title}</b><span className="block text-xs">{o.desc}</span></button>)}</div>
-          {modelPlan ? <div className="rounded-lg border border-emerald-200 bg-white p-3 text-sm"><h3 className="font-bold text-emerald-900">{modelPlan.title}</h3><p className="my-2">পূর্ণমান {modelPlan.totalMarks} · সময় {modelPlan.minutes}</p><p>{modelPlan.offered}</p>{subject === "পদার্থবিজ্ঞান" && <p className="mt-2 text-xs text-slate-600">আপনার নির্ধারিত অধ্যায়-কোটা ও পূর্ণ ১৪ অধ্যায়ের অনুশীলনভিত্তিক কাঠামো। MCQ-তে প্রতি অধ্যায় ১–২টি একটি ভারসাম্যপূর্ণ বাছাই-পদ্ধতি; সরকারি অধ্যায়-কোটা নয়।</p>}<p className="mt-2">{modelPlan.instructions}</p><p className="mt-3 text-xs text-slate-500">{AUTO_MODEL_NOTICE}</p></div> : modelVariant && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">এই শ্রেণি ও বিষয়ের নিজস্ব পূর্ণ মডেল কাঠামো এখনও প্রস্তুত নয়। অন্য বিষয়ের কাঠামো এখানে ব্যবহার করা হবে না। আপাতত Chapter থেকে প্রশ্ন বাছুন।</p>}
+          {arabicPaper && modelVariant ? <div className="rounded-lg border border-emerald-200 bg-white p-3 text-sm"><h3 className="font-bold text-emerald-900">{subject} — {modelVariant === "MCQ" ? "MCQ" : "লিখিত"} ready model</h3><p className="my-2">প্রস্তুত model থেকে random একটি হুবহু editor-এ খুলবে। পূর্ণমান ও সময় model-এর ভেতরেই নির্ধারিত।</p><p className="mt-3 text-xs text-slate-500">{AUTO_MODEL_NOTICE}</p></div> : modelPlan ? <div className="rounded-lg border border-emerald-200 bg-white p-3 text-sm"><h3 className="font-bold text-emerald-900">{modelPlan.title}</h3><p className="my-2">পূর্ণমান {modelPlan.totalMarks} · সময় {modelPlan.minutes}</p><p>{modelPlan.offered}</p>{subject === "পদার্থবিজ্ঞান" && <p className="mt-2 text-xs text-slate-600">আপনার নির্ধারিত অধ্যায়-কোটা ও পূর্ণ ১৪ অধ্যায়ের অনুশীলনভিত্তিক কাঠামো। MCQ-তে প্রতি অধ্যায় ১–২টি একটি ভারসাম্যপূর্ণ বাছাই-পদ্ধতি; সরকারি অধ্যায়-কোটা নয়।</p>}<p className="mt-2">{modelPlan.instructions}</p><p className="mt-3 text-xs text-slate-500">{AUTO_MODEL_NOTICE}</p></div> : modelVariant && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">এই শ্রেণি ও বিষয়ের নিজস্ব পূর্ণ মডেল কাঠামো এখনও প্রস্তুত নয়। অন্য বিষয়ের কাঠামো এখানে ব্যবহার করা হবে না। আপাতত Chapter থেকে প্রশ্ন বাছুন।</p>}
         </>}
       </fieldset>}
       {(!english || append) && (!academic || selectionMode === "chapter") && <>
@@ -498,7 +535,7 @@ export default function QbStart({ pairs }: { pairs: Pair[] }) {
 
       <button
         type="button"
-        disabled={!subject || (hasSubjectGroups && (!subjectGroup || !subjects.includes(subject))) || (academic && (!selectionMode || (selectionMode === "auto" && !modelPlan))) || (!!english && !append && (!englishMode || (englishMode === "topic" && ((english.paper === 1 && !englishTopicKind) || !englishTopic))))}
+        disabled={!subject || (hasSubjectGroups && (!subjectGroup || !subjects.includes(subject))) || (academic && (!selectionMode || (selectionMode === "auto" && !modelPlan && !(arabicPaper && modelVariant)))) || (!!english && !append && (!englishMode || (englishMode === "topic" && ((english.paper === 1 && !englishTopicKind) || !englishTopic))))}
         onClick={go}
         className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white disabled:opacity-50"
       >
