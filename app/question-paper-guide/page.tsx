@@ -46,6 +46,7 @@ export default function QuestionPaperGuide() {
         <Link className="qm-action-link" href="/question-builder">ডাটাবেজ থেকে তৈরি</Link>
         <Link className="qm-action-link" href="/ready-papers">PDF লাইব্রেরি</Link>
         <Link className="qm-action-link" href="/teachers/proshnobook">অফিসিয়াল প্রকাশনা</Link>
+        <Link className="qm-action-link" href="/madrasa-arabic-question-paper">মাদরাসা আরবি প্রশ্নপত্র তৈরি</Link>
       </nav>
       {questions.map(([q, a]) => (
         <section key={q} className="rounded-xl border p-5">

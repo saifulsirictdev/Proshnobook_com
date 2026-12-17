@@ -57,10 +57,13 @@ export default function PdfLibraryHome({ papers, catalog, initial }: {
         </Link>
         <Link href="/question-builder?category=Madrasa" className="ph-create-card ph-create-madrasa">
           <span className="ph-create-icon"><GraduationCap size={26} aria-hidden="true" /></span>
-          <span className="ph-create-copy"><small>আরবি প্রশ্ন তৈরি করুন</small><strong>মাদরাসা প্রশ্ন তৈরি করুন</strong><span>দাখিল ও আলিম শ্রেণির আরবি প্রশ্ন সাজান</span></span>
+          <span className="ph-create-copy"><small>আরবি প্রশ্ন তৈরি করুন</small><strong>মাদরাসা প্রশ্ন তৈরি করুন</strong><span>দাখিল ৮ম ও ৯ম–১০ম আরবি ১ম/২য় পত্র — এক click-এ full model</span></span>
           <ArrowUpRight className="ph-create-arrow" size={23} aria-hidden="true" />
         </Link>
       </section>
+      <p className="ph-madrasa-seo-link">
+        <Link href="/madrasa-arabic-question-paper">মাদরাসা আরবি প্রশ্নপত্র তৈরি সম্পর্কে বিস্তারিত জানুন →</Link>
+      </p>
 
       <section className="ph-library-section" id="paper-library" aria-labelledby="ph-library-title">
         <div className="ph-section-heading">

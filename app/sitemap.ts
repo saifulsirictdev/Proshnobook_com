@@ -25,6 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const fixed = [
     "",
     "/question-paper-guide",
+    "/madrasa-arabic-question-paper",
     "/question-builder",
     "/ready-papers",
     "/about-us",
