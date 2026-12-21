@@ -25,9 +25,35 @@ export type QuizItem = {
   subQuestions?: Record<string, string>;
 };
 
+// Best-effort per-user throttle (per server instance): AI generation costs
+// money, so cap calls even for signed-in users.
+const generateQuizCalls = new Map<string, number[]>();
+const GENERATE_QUIZ_LIMIT = 30;
+const GENERATE_QUIZ_WINDOW_MS = 60 * 60 * 1000;
+
 export async function generateQuiz(
   raw: unknown,
 ): Promise<{ ok: true; items: QuizItem[] } | { ok: false; error: string }> {
+  const session = await auth();
+  const role = session?.user?.role;
+  if (!session?.user?.id || (role !== "ADMIN" && role !== "TEACHER"))
+    return {
+      ok: false,
+      error: "প্রশ্ন তৈরি করতে অ্যাডমিন বা শিক্ষক হিসেবে লগইন করুন।",
+    };
+
+  const now = Date.now();
+  const recent = (generateQuizCalls.get(session.user.id) ?? []).filter(
+    (t) => now - t < GENERATE_QUIZ_WINDOW_MS,
+  );
+  if (recent.length >= GENERATE_QUIZ_LIMIT)
+    return {
+      ok: false,
+      error: "এক ঘণ্টায় অনেকবার প্রশ্ন তৈরি হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।",
+    };
+  recent.push(now);
+  generateQuizCalls.set(session.user.id, recent);
+
   const p = Input.safeParse(raw);
   if (!p.success)
     return { ok: false, error: "ফর্মের তথ্যে ভুল আছে। আবার চেষ্টা করুন।" };

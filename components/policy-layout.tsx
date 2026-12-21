@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
-export const POLICY_UPDATED = "2026-11-10";
+export const POLICY_UPDATED = "2026-12-21";
 export default function PolicyLayout({
   title,
   children,

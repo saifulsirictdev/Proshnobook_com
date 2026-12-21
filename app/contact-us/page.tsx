@@ -25,6 +25,30 @@ export default async function Contact() {
         ।
       </p>
       <PolicySection title="প্রকাশিত যোগাযোগের মাধ্যম">
+        <p>
+          <strong>SAIFUL ISLAM</strong> — Founder and CEO, Proshnobook.com
+          <br />
+          Assistant Teacher (ICT), নবীগঞ্জ, হবিগঞ্জ
+          <br />
+          মোবাইল:{" "}
+          <a className="underline" href="tel:+8801521759959">
+            01521759959
+          </a>
+          ,{" "}
+          <a className="underline" href="tel:+8801773729897">
+            01773729897
+          </a>{" "}
+          (
+          <a
+            className="underline"
+            href="https://wa.me/8801773729897"
+            target="_blank"
+            rel="noreferrer"
+          >
+            WhatsApp
+          </a>
+          )
+        </p>
         {validEmail && (
           <p>
             ইমেইল:{" "}
@@ -44,13 +68,6 @@ export default async function Contact() {
             </a>
           </p>
         )}
-        {!validEmail && !validPhone && (
-          <p role="status">
-            সাইট কর্তৃপক্ষের যোগাযোগের ইমেইল/ফোন এখনও প্রকাশ করা হয়নি। এই পাতায় কোনো
-            নতুন support ইমেইল অনুমান করে দেওয়া হচ্ছে না। সাধারণ অনুরোধ নিচের সহায়তা
-            পাতায় পাঠাতে পারবেন।
-          </p>
-        )}
         <p>
           এখানে প্রকাশিত মাধ্যম ছাড়া অন্য কারও কাছে login password, PIN, OTP বা
           গোপন payment তথ্য দেবেন না। এই পাতা নিজে বার্তা পাঠানোর form নয়। নির্দিষ্ট
@@ -66,8 +83,7 @@ export default async function Contact() {
         <p>
           লগইন প্রয়োজন। অনুরোধ শুধু আপনি ও দায়িত্বপ্রাপ্ত অ্যাডমিন দেখতে পারেন।
           ইমেইল/SMS notification নেই; উত্তর দেখতে এই সহায়তা পাতায় ফিরুন। Login
-          করতে না পারলে প্রকাশিত ইমেইল/ফোন থাকলে ব্যবহার করুন; সেটিও না থাকলে
-          account-বিহীন যোগাযোগের মাধ্যম এখনও নেই।
+          করতে না পারলে উপরের মোবাইল/WhatsApp নম্বরে যোগাযোগ করুন।
         </p>
       </PolicySection>
       <PolicySection title="কেনা প্রশ্নপত্রে সমস্যা">

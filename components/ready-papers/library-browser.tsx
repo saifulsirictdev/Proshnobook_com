@@ -21,6 +21,7 @@ import {
   type LibraryPaper,
 } from "@/lib/ready-library-search";
 import type { ReadyCatalog } from "./class-subject";
+import { cleanReadyPaperTitle } from "@/lib/ready-paper-display";
 export default function LibraryBrowser({
   papers,
   catalog,
@@ -226,9 +227,9 @@ export default function LibraryBrowser({
               <Link
                 className="rp-book-cover-link"
                 href={`/ready-papers/${p.id}`}
-                aria-label={`${p.title} — প্রথম পৃষ্ঠা ও প্রশ্নপত্র দেখুন`}
+                aria-label={`${cleanReadyPaperTitle(p.title)} — প্রথম পৃষ্ঠা ও প্রশ্নপত্র দেখুন`}
               >
-                <PaperCover id={p.id} title={p.title} />
+                <PaperCover id={p.id} title={cleanReadyPaperTitle(p.title)} />
                 <span className="rp-book-badges">
                   <span className="rp-paper-badge">
                     {p.kind === "BOARD" ? "বোর্ড প্রশ্ন" : "স্কুল মডেল টেস্ট"}
@@ -244,7 +245,7 @@ export default function LibraryBrowser({
                   {p.grade} · {p.subject}
                 </div>
                 <h2>
-                  <Link href={`/ready-papers/${p.id}`}>{p.title}</Link>
+                  <Link href={`/ready-papers/${p.id}`}>{cleanReadyPaperTitle(p.title)}</Link>
                 </h2>
                 <p className="rp-paper-source">
                   <School size={15} aria-hidden="true" />
@@ -253,7 +254,7 @@ export default function LibraryBrowser({
                 {p.groupTitle && (
                   <p className="rp-paper-group">
                     <Layers size={14} aria-hidden="true" />
-                    {p.groupTitle} · পৃষ্ঠা {p.pageStart}–{p.pageEnd}
+                    {cleanReadyPaperTitle(p.groupTitle)} · পৃষ্ঠা {p.pageStart}–{p.pageEnd}
                   </p>
                 )}
               </div>
@@ -261,7 +262,7 @@ export default function LibraryBrowser({
                 <Link
                   className="rp-paper-open"
                   href={`/ready-papers/${p.id}`}
-                  aria-label={`${p.title} — প্রশ্নপত্র দেখুন`}
+                  aria-label={`${cleanReadyPaperTitle(p.title)} — প্রশ্নপত্র দেখুন`}
                 >
                   প্রশ্নপত্র দেখুন
                   <ArrowUpRight size={18} />
