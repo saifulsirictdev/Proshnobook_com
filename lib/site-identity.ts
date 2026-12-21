@@ -26,6 +26,13 @@ export function websiteIdentity() {
       description: BRAND.description,
       disambiguatingDescription:
         "শিক্ষকদের পরীক্ষার প্রশ্নপত্র তৈরি, প্রকাশ ও সংগ্রহের প্ল্যাটফর্ম; সাধারণ প্রশ্নোত্তর আলোচনা ফোরাম নয়।",
+      founder: {
+        "@type": "Person",
+        name: "SAIFUL ISLAM",
+        jobTitle: "Founder and CEO",
+        description: "Assistant Teacher (ICT), Nabiganj, Habiganj",
+        telephone: ["+8801521759959", "+8801773729897"],
+      },
     },
   };
 }

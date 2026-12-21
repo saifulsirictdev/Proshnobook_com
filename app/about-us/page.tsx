@@ -20,6 +20,37 @@ export default function About() {
           মিলতে পারে; বর্তমান সুবিধা ও নিয়ম এই সাইটের সংশ্লিষ্ট পাতায় দেখুন।
         </p>
       </PolicySection>
+      <PolicySection title="প্রতিষ্ঠাতা ও CEO">
+        <p>
+          <strong>SAIFUL ISLAM</strong>
+          <br />
+          Founder and CEO, Proshnobook.com
+          <br />
+          Assistant Teacher (ICT)
+          <br />
+          নবীগঞ্জ, হবিগঞ্জ
+        </p>
+        <p>
+          মোবাইল:{" "}
+          <a className="underline" href="tel:+8801521759959">
+            01521759959
+          </a>
+          ,{" "}
+          <a className="underline" href="tel:+8801773729897">
+            01773729897
+          </a>{" "}
+          (
+          <a
+            className="underline"
+            href="https://wa.me/8801773729897"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            WhatsApp
+          </a>
+          )
+        </p>
+      </PolicySection>
       <PolicySection title="কী কী করা যায়">
         <ul className="list-disc space-y-2 pl-5">
           <li>

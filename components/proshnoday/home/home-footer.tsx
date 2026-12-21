@@ -133,6 +133,8 @@ export default async function HomeFooter() {
 
         <div className="qk-copy">
           © {year} {siteName}। সর্বস্বত্ব সংরক্ষিত।
+          <br />
+          Founder &amp; CEO: SAIFUL ISLAM
         </div>
       </div>
     </footer>
