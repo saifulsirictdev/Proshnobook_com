@@ -162,6 +162,8 @@ export default async function SiteFooter() {
       {/* Copyright */}
       <div className="border-t border-white/10 py-6 text-center text-xs text-slate-500">
         © {new Date().getFullYear()} {BRAND.nameBn}। সর্বস্বত্ব সংরক্ষিত।
+        <br />
+        Founder &amp; CEO: SAIFUL ISLAM
       </div>
     </footer>
   );
